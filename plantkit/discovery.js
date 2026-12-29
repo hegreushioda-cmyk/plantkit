@@ -288,15 +288,15 @@ function inferVersions(rows){
 // Independent evidence groups, not a probability of scientific importance.
 const facets=[
  [
-   ['根瘤共生',/\b(?:root[- ]nodul\w*|nodulation|nodules?|symbiosomes?|rhizobi(?:a|um|al)|nod factors?)\b/i],
+   ['根瘤共生',/\b(?:root[- ]nodul\w*|nodulation|nodules?|symbiosomes?|infection threads?|rhizobi(?:a|um|al)|nod factors?)\b/i],
    ['固氮过程',/\b(?:(?:symbiotic|biological|symbiosis of) nitrogen fixation|nitrogen[- ]fixing|nitrogenase|nitrogen fixation|N2 fixation|SNF)\b/i],
-   ['豆科植物',/\b(?:legumes?|leguminous|medicago|lotus japonicus|soybean|glycine max|chickpea|pea|alfalfa|phaseolus)\b/i],
+   ['豆科植物',/\b(?:legumes?|leguminous|medicago|lotus japonicus|soybean|glycine max|chickpea|cicer|pea|alfalfa|phaseolus)\b/i],
    ['结瘤与调控',/\b(?:NSP[12]|nodulin\w*|NIN|Nod factor\w*|NFR[15]|SYMRK|symbiotic signal\w*|nodule development|autoregulation of nodulation|transcription(?:al)?(?: factor)?\w*|signall?ing|nod gene\w*|bacteroid\w*|symbiosome\w*)\b/i]
  ],
  [
    ['受体与共受体',/\b(?:receptors?|co-?receptor\w*|receptor-like kinase\w*|LRR-RLK\w*|RLKs?|PRRs?|BAK1|SERK\d*|FERONIA|MIK2|FLS2|PXY|PSKR1?|EFR|DCC)\b/i],
    ['配体与小肽',/\b(?:ligand\w*|peptides?|CLE\d+|SCOOP\w*|SCREW\w*|flg22|phytosulfokine\w*|RALF\w*|netrin\w*|elicitor\w*)\b/i],
-   ['植物信号',/\b(?:Arabidopsis|plant (?:immunity|immune|development|growth|peptide|receptor|cell|signall?ing|hormone\w*)|ethylene receptor|stomata\w*|Nicotiana|rice|root growth|leucine-rich repeat|vascular cambium|phytosulfokine\w*|FERONIA)\b/i],
+   ['植物信号',/\b(?:Arabidopsis|plant (?:immunity|immune|development|growth|peptide|receptor|cell|signall?ing|hormone\w*)|ethylene receptor|stomata\w*|Nicotiana|rice|wheat|Triticum|root growth|leucine-rich repeat|vascular cambium|phytosulfokine\w*|FERONIA)\b/i],
    ['识别与复合物',/\b(?:binding|recogni[sz]\w*|perception|complex (?:assembly|formation)|co-?receptor\w*|ectodomain\w*|phosphorylat\w*|interacts? with|conformational)\b/i]
  ],
  [
@@ -309,22 +309,46 @@ const facets=[
 const profileTerms=[/\b(?:NSP[12]|Nod factor\w*|root nodul\w*|nodulation|nodule development|symbiosome\w*|symbiotic nitrogen fixation)\b/i,
   /\b(?:SCREW\w*|SCOOP\w*|MIK2|BAK1|SERK\d*|FLS2|RALF\w*|phytosulfokine\w*|receptor[- ]like kinase\w*|plant peptide\w*)\b/i,
   /\b(?:SPINDLY|fucosyltransferase\w*|O-fucosylation|glycosyltransferase\w*|substrate (?:specificity|recognition)|active site\w*)\b/i];
+const nonBotanicalPlantRe=/\b(?:wastewater|water|sewage|treatment|power|manufacturing|industrial|pilot|processing|chemical|nuclear|coal|gas|assembly|production|thermal|biogas|composting|desalination)\s+(?:treatment\s+)?plants?\b|\b(?:unrelated to|independent of|distinct from|absent in|not (?:related to|involved in|from)|non-)\s*plants?\b/gi;
+const negatedClauseRe=/\bwithout\s+(?:discussing|examining|addressing|evaluating|studying|covering)\s+[^.;,]{1,60}/gi;
+const nonPlantCollocationRe=/\b(?:white|brown|cooked|steamed)?\s*rice\s+(?:consumption|intake|diet|diets|meal|meals)\b|\bdietary\s+rice\b|\bpea[- ]sized\b|\bnon-legumes?\b|\b(?:bone|titanium|orthopae?dic|dental|implant|pedicle|surgical|spinal|fracture|femur)\s+(?:\w+\s+){0,2}screws?\b|\bscrew\s+(?:fixation|constructs?|implants?)\b/gi;
+const strongSymbiosisRe=/\b(?:root[- ]nodul\w*|nodulation|symbiosom\w*|rhizobi\w*|sinorhizobi\w*|bradyrhizobi\w*|mesorhizobi\w*|nod factors?|legumes?|leguminous|medicago|lotus japonicus|soybean|glycine max|chickpea|cicer|alfalfa|phaseolus|pisum|nsp[12]|nfr[15]|symrk|nitrogenase|nitrogen[- ]fixing|(?:symbiotic|biological) nitrogen fixation|bacteroid\b|infection threads?)\b/i;
+const strongBotanicalRe=/\b(?:Arabidopsis|Oryza|rice|wheat|Triticum|maize|Zea mays|soybean|Glycine max|Medicago|Lotus japonicus|legumes?|leguminous|chickpea|Cicer|alfalfa|Phaseolus|Nicotiana|tomato|Solanum|barley|Hordeum|sorghum|cotton|Gossypium|Brassica|chloroplast\w*|plastid\w*|photosynthe\w*|stomata\w*|rhizobi\w*|sinorhizobi\w*|bradyrhizobi\w*|symbiosome\w*|nodulation|root[- ]nodul\w*|in planta|host plant|plant (?:immunity|immune|development|growth|peptide|receptor|cell|signall?ing|hormone\w*|enzyme\w*|proteome|cell wall)|phytocytokine\w*|phytosulfokine\w*|RALF\w*|SCOOP\w*|MIK2|FERONIA|FLS2|PXY|PSKR1?|SERK\d*|receptor[- ]like kinase\w*|LRR-RLK\w*|SPINDLY|O-fucosylation)\b/i;
+const medicalNoduleRe=/\b(?:pulmonary|lung|thyroid|hepatic|liver|lymph|renal|breast|prostate|rheumatoid|cutaneous|subcutaneous)\s+nodules?(?:\s+development)?\b|\bnodule\s+in\s+the\s+(?:left|right)?\s*(?:thyroid|lung|liver)\b|\b(?:skilled nursing facility|papillary carcinoma|cirrhosis|liver nodules?)\b/i;
+const nonTargetOrgTitleRe=/\b(?:human|patients?|clinical|mammalian|mouse|mice|murine|rats?|cancer|carcinoma|tumor|tumour|diabetes|cirrhosis|bacterial|Streptomyces|porcine|orthopae?dic)\b/i;
+const hardwareCtxRe=/\b(?:orthopae?dic|bone\s+screw|pedicle\s+screw|dental\s+implant|spinal\s+fixation|femur)\b/i;
+const industrialPlantCtxRe=/\b(?:wastewater|sewage|treatment\s+plant|power\s+plant|manufacturing\s+plant|chemical\s+plant)\b/i;
+const dietaryMedicalCtxRe=/\b(?:type 2 diabetes|insulin|glucagon|human cohort|prospective human|clinical records|skilled nursing facility)\b/i;
+const softwareResourceTitleRe=/\b(?:web[- ]?(?:server|database|portal)|(?:python|r)\s+package|command[- ]?line\s+(?:tool|toolkit|package)|benchmark(?:ing)?\s+(?:dataset|suite)|docking\s+workflow|database\s+and\s+(?:python|r)\s+package)\b|:\s*(?:a|an)\s+(?:\w+\s+){0,2}(?:software|database|package|toolkit|workflow|web[- ]?server)\b/i;
+const maskNoise=s=>s.replace(nonBotanicalPlantRe,' ').replace(negatedClauseRe,' ').replace(nonPlantCollocationRe,' ');
 function signals(row){
   if(!row.abstractText&&row.matched?.length)return row.matched;
-  const title=plain(row.title),abstract=plain(row.abstractText),text=title+' '+abstract;
+  const rawTitle=plain(row.title),rawAbstract=plain(row.abstractText),rawText=rawTitle+' '+rawAbstract;
+  const title=maskNoise(rawTitle),abstract=maskNoise(rawAbstract),text=title+' '+abstract;
+  const hasSymbiosis=strongSymbiosisRe.test(text);
+  const hasBotanical=strongBotanicalRe.test(text);
+  const isSoftwareTitle=softwareResourceTitleRe.test(rawTitle);
+  const isMedicalNodule=!hasSymbiosis&&medicalNoduleRe.test(rawText);
+  const isNonPlantTitle=nonTargetOrgTitleRe.test(rawTitle)&&!hasBotanical;
+  const isHardware=!hasBotanical&&hardwareCtxRe.test(rawText);
+  const isIndustrialPlant=!hasBotanical&&industrialPlantCtxRe.test(rawText);
+  const isDietaryMedical=!hasBotanical&&dietaryMedicalCtxRe.test(rawText);
   return facets.map((list,i)=>{
+    const netrin=i===1&&/\bnetrin\w*\b/i.test(text)&&/\bDCC\b/i.test(text);
+    if(isSoftwareTitle||(i===0&&isMedicalNodule)||(i===1&&!netrin&&(isNonPlantTitle||isDietaryMedical||isHardware))||(i===2&&(isNonPlantTitle||isIndustrialPlant))){
+      return {area:i,matches:[],direct:'',level:0,coreTitle:false};
+    }
     const matches=list.map(([label,re],n)=>{
       const headline=title.match(re),m=headline||abstract.match(re);
       return m?{n,label,term:m[0],where:headline?'题名':'摘要'}:null;
     }).filter(Boolean);
     const hit=n=>matches.some(m=>m.n===n);
     const direct=text.match(profileTerms[i])?.[0]||'';
-    const netrin=i===1&&/\bnetrin\w*\b/i.test(text)&&/\bDCC\b/i.test(text);
-    const main=[hit(0)&&(hit(1)||hit(2)||hit(3)),hit(0)&&(hit(2)||netrin)&&(hit(1)||hit(3)||direct),hit(0)&&hit(3)&&(hit(1)||hit(2))][i];
+    const main=[hit(0)&&(hit(1)||hit(2)||hit(3))||(hit(1)&&hit(2)&&hit(3)),hit(0)&&(hit(2)||netrin)&&(hit(1)||hit(3)||direct),hit(0)&&hit(3)&&(hit(1)||hit(2))][i];
     const coreTitle=matches.some(m=>m.where==='题名'&&m.n!==[2,2,3][i]);
     const focused=[hit(0)&&hit(3)&&!!direct,hit(0)&&hit(1)&&hit(3),hit(0)&&hit(1)&&hit(2)][i];
     // Plant-derived substrates alone do not establish a plant enzyme study.
-    const otherOrganism=i===2&&/\b(?:fungal|insects?|Spodoptera)\b/i.test(title)&&
+    const otherOrganism=i===2&&/\b(?:fungal|insects?|Spodoptera)\b/i.test(rawTitle)&&
       !/\b(?:Arabidopsis|chloroplast|plant enzyme|plant-derived enzyme|plant immunity|plant receptor)\b/i.test(text);
     const strong=!otherOrganism&&main&&focused&&(coreTitle||profileTerms[i].test(title));
     const level=strong?3:main?(otherOrganism?1:2):(direct&&coreTitle||matches.length>=2&&coreTitle?1:0);
