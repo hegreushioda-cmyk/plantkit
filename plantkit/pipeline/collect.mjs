@@ -8,6 +8,7 @@ import {getOpenAlex} from './openalex.mjs';
 import {collectOpenAlexCitations, collectSemanticRecs} from './sources/citation.mjs';
 import {collectPreprintsExt, collectSecondaryJournals} from './sources/preprints.mjs';
 import {fetchPmcFullText} from './pmc-fulltext.mjs';
+import {buildRunReport, formatRunSummary} from './run-report.mjs';
 
 const D = globalThis.PlantDiscovery;
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
@@ -220,7 +221,15 @@ if (profile === 'ci' && !args.includes('--skip-fulltext')) {
 }
 
 console.log({ tiers: data.states.cross?.tiers, backfill: data.backfill, totalRows: data.rows.length });
-if (!args.includes('--fresh')) data.states = { ...stored?.states, ...data.states };
+const isFresh = args.includes('--fresh');
+if (!isFresh) data.states = { ...stored?.states, ...data.states };
+const previousRows = !isFresh && Array.isArray(stored?.rows) ? stored.rows : null;
+data.runReport = buildRunReport(previousRows, data.rows, { fresh: isFresh });
+const runSummary = formatRunSummary(data.runReport, data.states);
+console.log(runSummary);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, runSummary + '\n\n'); } catch {}
+}
 
 const write = (p, v) => { fs.writeFileSync(p + '.tmp', JSON.stringify(v)); fs.renameSync(p + '.tmp', p); };
 write(fullPath, data);
