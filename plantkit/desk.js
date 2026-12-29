@@ -109,13 +109,28 @@ function renderTargets(){
     searchEndpoints.map(([label,url])=>`<a target="_blank" class="link" rel="noopener noreferrer" href="${esc(q?url+encodeURIComponent(q):new URL(url).origin+new URL(url).pathname)}">${label}${icon('windows')}</a>`).join('');
 }
 $('#cross').oninput=renderTargets;
+$('#toggleRelay').onclick=()=>{
+  const box=$('#relay');
+  box.hidden=!box.hidden;
+  $('#toggleRelay').setAttribute('aria-expanded',String(!box.hidden));
+  if(!box.hidden)$('#cross').focus();
+};
 $('#cross').onkeydown=e=>{if(e.key==='Enter')plantSearch('paper',e.target.value.trim())};
 renderTargets();
 function markNavigation(page){
-  $$('.site-head button[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===(page==='structure'?'protein':page)));
+  const selected=({structure:'protein',manual:'tools'})[page]||page;
+  $$('.site-head button[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===selected));
 }
-const names={home:'植物分子文献与研究工具',papers:'文献检索',saved:'我的文献',tools:'工具库',notes:'研究笔记',structure:'结构速查',protein:'蛋白与结构',reader:'论文速览'};
-const pageHashes={papers:'#papers',home:'#home',saved:'#saved',tools:'#tools',notes:'#notes',structure:'#structure',protein:'#protein',reader:'#read'};
+const names={home:'植物分子文献与研究工具',papers:'文献检索',saved:'我的文献',tools:'工具库',manual:'工具手册',notes:'研究笔记',structure:'结构速查',protein:'蛋白与结构',reader:'论文速览'};
+const pageHashes={papers:'#papers',home:'#home',saved:'#saved',tools:'#tools',manual:'#manual',notes:'#notes',structure:'#structure',protein:'#protein',reader:'#read'};
+const guideView=PlantManual.mount($('#manualPage'),{embedded:true});
+function openGuide(key){
+  const fromTools=deskMode.page==='tools';
+  const prior=activeState && sessionPages.get(activeState.id);
+  const origin=fromTools?{top:window.scrollY,focus:key}:deskMode.page==='manual'?prior?.origin:null;
+  if(fromTools&&prior)prior.focus=key;
+  navigate('manual',{guide:PlantManual.validKey(key),origin});
+}
 let activeState,serial=0;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 function showPage(state,restore=false){
@@ -141,6 +156,7 @@ function showPage(state,restore=false){
     }
   }
   if(page==='tools'){render()}
+  if(page==='manual')guideView.show(opts.guide||'');
   if(page==='notes'&&!$('#notebook').childElementCount)window.openNotes($('#notebook'));
   if(['structure','protein'].includes(page)&&(!deskMode.lookup||deskMode.lookupPage!==page||opts.run&&deskMode.lookupId!==id)){
     deskMode.lookup?.();$('#proteinPage').replaceChildren();
@@ -151,7 +167,11 @@ function showPage(state,restore=false){
     const rec=readers.get(id);
     if(rec)deskMode.reader=window.mountReader($('#readerPage'),rec,()=>history.back());
   }
-  const top=restore?pageScroll.get(id)||0:0;
+  const top=restore?pageScroll.get(id)||0:opts.top||0;
+  if(page==='tools'&&opts.focus!==undefined){
+    const target=$$('[data-guide]',$('#toolsPage')).find(b=>b.dataset.guide===opts.focus);
+    target?.focus({preventScroll:true});
+  }
   window.scrollTo(0,top);
   requestAnimationFrame(()=>{if(activeState===state)window.scrollTo(0,top)});
 }
@@ -164,7 +184,7 @@ function navigate(page,opts={},replace=false){
   if(opts.record)readers.set(state.id,opts.record);
   const op=replace?'replaceState':'pushState';
   // Fragments work both on the hosted site and when the file is opened directly.
-  const suffix=opts.record?.pmid?'='+encodeURIComponent(opts.record.pmid):opts.shared?'?'+opts.shared:'';
+  const suffix=opts.guide?'/'+opts.guide:opts.record?.pmid?'='+encodeURIComponent(opts.record.pmid):opts.shared?'?'+opts.shared:'';
   history[op](state,'',pageHashes[page]+suffix);
   showPage(state);
 }
@@ -183,6 +203,8 @@ window.addEventListener('popstate',e=>{
 });
 function fromURL(){
   const hash=location.hash.slice(1),pmid=hash.match(/^read=(\d{5,9})$/)?.[1];
+  if(!hash&&document.body.dataset.start==='tools'){navigate('tools',{},true);return}
+  if(hash.startsWith('manual/')){navigate('manual',{guide:PlantManual.validKey(hash.slice(7))},true);return}
   if(hash.startsWith('papers?')){navigate('papers',{shared:hash.slice(7),run:true},true);return}
   if(pmid){
     const target=frontier.lookup({pmid})||labPapers.find(r=>r.pmid===pmid)||readingList.all().find(r=>r.pmid===pmid);
@@ -273,6 +295,20 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('a,button');
   if(!b)return;
   const d=b.dataset;
+  if(d.guide!==undefined){
+    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+    e.preventDefault();openGuide(d.guide);return;
+  }
+  if(d.guideBack!==undefined){
+    e.preventDefault();
+    navigate('tools',sessionPages.get(activeState.id)?.origin||{});
+    return;
+  }
+  if(d.guideUse){
+    visit(d.guideUse);
+    if(!b.href)navigate(d.guideUse==='paper'?'papers':d.guideUse);
+    return;
+  }
   if(d.page){e.preventDefault();navigate(d.page)}
   if(d.pdb){e.preventDefault();e.stopPropagation();plantSearch('structure',d.pdb);return}
   if(d.uniprot){e.preventDefault();e.stopPropagation();plantSearch('protein',d.uniprot);return}

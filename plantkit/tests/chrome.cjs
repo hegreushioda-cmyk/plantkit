@@ -25,6 +25,17 @@ const shot=async name=>fs.writeFileSync(path.join(os.tmpdir(),name+'.png'),Buffe
 const click=async s=>js(`document.querySelector('${s}').click()`);
 async function size(width,height){await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})}
 await call('Runtime.enable');await call('Network.enable');await call('Page.enable');
+// The expected seven-day counts and highlighted DOIs belong to the checked-in snapshot.
+// Keep its date window stable across midnight and reloads, only in the local fixture.
+const fixtureTime=Date.parse(require('../data/discovery.json').updatedAt);
+assert(Number.isFinite(fixtureTime),'snapshot needs an update timestamp');
+const clockOffset=fixtureTime-Date.now();
+await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+ if(location.protocol==='file:'){
+   const now=Date.now;
+   Date.now=()=>now()+(${clockOffset});
+ }
+`});
 await size(1440,960);
 await call('Page.navigate',{url:require('url').pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href});
 await wait("!!document.querySelector('#featured .front-card')");await delay(220);
@@ -210,7 +221,7 @@ await click('[data-feed=latest]');await click('#featured .entry-title');await cl
 await js("$('#decisionNote').value='QA';$('#decisionTags').value='QA';$('#decisionState').value='reading'");
 await click('#saveDecision');await click('#shelf');await layout('saved');
 assert(await js("readingList.all()[0].note==='QA'"));
-await js("window.files={};HTMLAnchorElement.prototype.click=async function(){if(this.download)files[this.download.split('.').pop()]=await (await fetch(this.href)).text()}");
+await js("window.files={};HTMLAnchorElement.prototype.click=async function(){if(!this.download)return HTMLElement.prototype.click.call(this);files[this.download.split('.').pop()]=await (await fetch(this.href)).text()}");
 await click('.lit-backup-out');await wait("!!files.json");
 await click('.lit-choose'); await click('#export');await wait("files.ris?.includes('TY  -')");
 await js("const dt=new DataTransfer();dt.items.add(new File([files.json],'qa.json'));const inp=$('.lit-backup input');inp.files=dt.files;inp.dispatchEvent(new Event('change'))");
@@ -220,6 +231,24 @@ assert(await js("$('#notesFeed').innerText.includes('QA')"));
 await js("(async()=>{const dt=new DataTransfer();dt.items.add(new File([await (await fetch($('#template').href)).blob()],'blank.xlsx'));const inp=$('#notebook input[type=file]');inp.files=dt.files;inp.dispatchEvent(new Event('change'))})()");
 await wait("document.querySelector('.note-head strong')?.textContent==='blank.xlsx'");
 await click('nav [data-page=tools]');await layout('tools');assert(await js("$$('.card').length===24"));
+assert(await js(`$$('.card').every((card,i)=>{
+  const chapter=PlantManual.ordered[i];
+  return card.dataset.tool===chapter.id && card.querySelector('.open').hash==='#manual/'+chapter.id &&
+    card.querySelector('p').textContent===chapter.title && !!card.querySelector('.guide-direct');
+})`),'each card should lead to its tutorial, with a separate launch control');
+  await click('#toolsPage [data-guide=""]');
+  assert(await js(`$('.hm-samples [download]').href===handbookData.web+'handbook.pdf'`));
+  await click('.hm-samples [data-guide="pymol/2"]');
+  assert(await js(`$('.hm-demos [download]').href===handbookData.web+'pymol-8wec.zip'`));
+  await click('[data-guide-back]');
+await js("$('#query').value='去重';$('#query').dispatchEvent(new Event('input'))");
+await click('.card .guide-read');
+assert(await js("location.hash==='#manual/zotero/1' && $('.hm-lesson h1').textContent.includes('去重')"));
+await click('.hm-lessons [data-guide="zotero/3"]');await layout('manual');
+assert(await js("location.hash==='#manual/zotero/3' && $('.hm-example code').textContent.includes('Refresh')"));
+await click('[data-guide-back]');
+assert(await js("location.hash==='#tools' && $('#query').value==='去重' && document.activeElement.dataset.guide==='zotero/1'"));
+await click('#erase');
 await click('nav [data-page=protein]');await layout('protein');
 async function lookupDemo(q){
  await js("$('.lk-form input').value='"+q+"';$('.lk-form form').requestSubmit()");

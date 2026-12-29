@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>植研集 · 科研工具手册</title>
+<style>/* css */</style>
+</head>
+<body class="hm-standalone">
+<main id="manualPage" class="handbook"></main>
+<div id="printBook"></div>
+<noscript>请启用 JavaScript 阅读本机手册，或打开配套 PDF。</noscript>
+<script>
+'use strict';
+/* code */
+const guideView=PlantManual.mount(document.querySelector('#manualPage'));
+function loadGuide(){
+  const key=location.hash.replace(/^#manual\/?/,'');
+  guideView.show(key);
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',loadGuide);
+// An in-page link to the active chapter does not trigger hashchange.
+document.querySelector('#manualPage').addEventListener('click',event=>{
+  const link=event.target.closest('a[data-guide]');
+  if(link&&link.hash===location.hash&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+    event.preventDefault();
+    loadGuide();
+  }
+});
+loadGuide();
+</script>
+</body>
+</html>

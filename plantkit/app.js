@@ -71,15 +71,36 @@ function show(title,html='',wide=false){
 $('#dismiss').onclick=()=>dialog.close();
 dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
 dialog.addEventListener('close',()=>{onLeave?.();onLeave=null;content.replaceChildren();});
-const all=()=>[...mine,...tools];
+const all=()=>[...mine,...PlantManual.catalog];
 const find=id=>all().find(t=>t.id===id);
 $('.filters').innerHTML=categories.map((c,i)=>`<button data-cat="${i}">${c}</button>`).join('');
-function item(t){
+function item(t,lesson){
   const starred=stars.includes(t.id);
   const title=esc(t.name),id=t.id;
   const label=starred?'取消收藏':'收藏';
   const repoLabel=t.repo?`${t.part} · ${t.repo}`:'';
   const type=(!t.url?'站内使用':['zotero','pymol'].includes(id)?'需安装':t.custom?'自定义':'');
+  const chapter=PlantManual.chapter(id);
+  if(chapter&&!t.custom){
+    const topic=lesson?.index?lesson:null;
+    const key=topic?.key||id;
+    const number=topic?'第 '+topic.no+' 节':'第 '+chapter.no+' 章';
+    const sub=topic?'':chapter.more?.length?`<span>含 ${chapter.more.length} 节专题</span>`:'';
+    const direct=t.url
+      ? `<a class="guide-direct" href="${esc(t.url)}" data-link="${id}" target="_blank" rel="noopener noreferrer" aria-label="前往 ${title} 官网">${chapter.kind==='桌面软件'?'下载页':'官网'}${icon('windows')}</a>`
+      : `<button type="button" class="guide-direct" data-go="${id}" aria-label="使用${title}">直接使用</button>`;
+    return `<article class="card guided cat${t.cat}" data-tool="${id}">
+      <div class="card-top"><span class="mark">${window.toolMarks[id]}</span>
+        <div class="tool-caption"><span>${number} · ${esc(chapter.kind)}</span><h2>${title}</h2></div></div>
+      <p>${esc(topic?.title||chapter.title)}</p>
+      <div class="card-foot">
+        <a href="#manual/${key}" class="open guide-read" data-guide="${key}" aria-label="看教程 · ${title} · ${number}">${icon('book')}看教程${sub}</a>
+        ${direct}
+        ${t.repo?`<a class="gh" href="https://github.com/${t.repo}" title="${repoLabel}" aria-label="${title} 的 GitHub 仓库，${repoLabel}" rel="noopener noreferrer" target="_blank">${icon('gh')}</a>`:''}
+      </div>
+      <button class="star" data-star="${id}" title="${label}" aria-label="${label} ${title}" aria-pressed="${starred}">${icon('star')}</button>
+    </article>`;
+  }
   return `<article class="card cat${t.cat}">
     <div class="card-top"><span class="mark${t.custom?' generic':''}">${t.custom?icon('globe'):window.toolMarks[id]}</span>
      <h2>${t.url?`<a class="open" data-link="${id}" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer" title="在新标签页打开 ${title}">${title}${icon('windows')}</a>`:`<button class="open" data-go="${id}">${title}</button>`}</h2>
@@ -97,15 +118,25 @@ function render(){
   const q=query.value.trim(),terms=q.split(/\s+/).map(normalize);
   let list=tab==='all'?all():(tab==='star'?stars:recent).map(find).filter(Boolean);
   const base=list.length;
-  list=list.filter(t=>(!category||t.cat===category)&&(!code||t.repo)&&terms.every(word=>
-    normalize([t.name,t.desc,t.keywords,categories[t.cat],t.repo,t.part,t.repo?'github':'',t.url?'':'站内工具'].join(' ')).includes(word)));
+  const lessons=new Map();
+  if(q){
+    for(const p of PlantManual.search(q,{cards:true})){
+      if(!lessons.has(p.ch.id))lessons.set(p.ch.id,p);
+    }
+  }
+  list=list.filter(t=>(!category||t.cat===category)&&(!code||t.repo)&&(lessons.has(t.id)||terms.every(word=>
+    normalize([t.name,t.desc,t.keywords,categories[t.cat],t.repo,t.part,t.repo?'github':'',t.url?'':'站内工具'].join(' ')).includes(word))));
+  if(q&&tab==='all'){
+    const order=new Map([...lessons.keys()].map((id,i)=>[id,i]));
+    list.sort((a,b)=>(order.get(a.id)??order.size)-(order.get(b.id)??order.size));
+  }
   $$('#toolsPage [data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
   $$('#toolsPage [data-cat]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.cat===category));
   $$('#toolsPage [data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
   $('#onlyCode').setAttribute('aria-pressed',code);
   $('#erase').hidden=!query.value;$('#discover kbd').hidden=!!query.value;
   grid.className='tools '+view;
-  grid.innerHTML=list.map(item).join('');
+  grid.innerHTML=list.map(t=>item(t,lessons.get(t.id))).join('');
   const empty=$('#empty');
   empty.hidden=!!list.length;
   const filtered=q||category||code;

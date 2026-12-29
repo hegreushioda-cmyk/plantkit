@@ -45,8 +45,9 @@
  <div id="homePage" class="pane">
   <div class="workspace">
     <aside class="ws-rail" aria-label="研究导航">
-      <div id="channels" role="tablist" aria-label="切换前沿板块"></div>
+      <div class="rail-top"><div id="channels" role="tablist" aria-label="切换前沿板块"></div></div>
       <div class="rail-links">
+        <a class="link mobile-manual" href="#manual" data-guide="">查手册</a>
         <button class="link" data-feed="history"><i data-icon="clock"></i>最近阅读</button>
         <button id="moreLab" class="link">深度检索 →</button>
       </div>
@@ -62,7 +63,7 @@
           </div>
           <div id="frontFocus"></div>
         </section>
-        <section><h2>快捷工具</h2><div id="shortcuts"></div></section>
+        <section><h2 class="manual-quick">快捷工具 <a href="#manual" data-guide="">查手册 →</a></h2><div id="shortcuts"></div></section>
         <section><h2>常用词</h2>
           <div class="quick"><button data-search="BAK1">BAK1</button><button data-search="SPINDLY">SPINDLY</button><button data-search="NSP1 AND NSP2">NSP1/2</button><button data-search="SCREW AND Arabidopsis">SCREW</button></div>
         </section>
@@ -105,10 +106,13 @@
     <div id="notesFeed"></div>
  </div>
  <div id="toolsPage" class="pane" hidden>
-  <div class="section-title"><h1>工具库</h1><button id="add" class="primary"><i data-icon="plus"></i>添加工具</button></div>
+  <div class="section-title tools-heading"><h1>工具库</h1>
+    <a class="soft" href="#manual" data-guide=""><i data-icon="book"></i>手册目录</a>
+    <button id="add" class="ghost"><i data-icon="plus"></i>添加工具</button>
+  </div>
   <div class="tool-search">
    <form id="discover" role="search"><i data-icon="search"></i>
-    <input id="query" aria-label="搜索工具" placeholder="搜索工具名称或功能" autocomplete="off" maxlength="160" spellcheck="false">
+    <input id="query" aria-label="搜索工具或教程" placeholder="搜工具或教程，如去重、PyMOL" autocomplete="off" maxlength="160" spellcheck="false">
     <kbd>/</kbd><button id="erase" type="button" title="清空搜索" hidden><i data-icon="x"></i></button>
    </form>
    <div class="tool-tabs">
@@ -117,11 +121,11 @@
     <button data-tab="recent"><i data-icon="clock"></i>最近使用</button>
    </div>
   </div>
-  <div id="relay"></div>
  <div class="toolbar">
    <div class="filters" role="group" aria-label="筛选分类"></div>
    <div class="options">
      <button id="onlyCode" title="只显示提供 GitHub 链接的工具" aria-pressed="false"><i data-icon="gh"></i>GitHub</button>
+     <button id="toggleRelay" aria-controls="relay" aria-expanded="false"><i data-icon="search"></i>跨库检索</button>
      <span class="split"></span>
      <div class="views" role="group" aria-label="切换视图">
        <button data-view="grid" aria-label="卡片视图" title="卡片视图"><i data-icon="grid"></i></button>
@@ -129,11 +133,13 @@
      </div>
    </div>
  </div>
+ <div id="relay" hidden></div>
  <div id="resultBar" hidden><span></span><button id="reset" class="link">重置筛选</button></div>
  <div id="status" class="sr" aria-live="polite"></div>
  <section class="tools" aria-label="研究工具"></section>
  <div id="empty" hidden><i data-icon="search"></i><h2></h2><p></p><div></div></div>
  </div>
+ <div id="manualPage" class="pane handbook" hidden></div>
  <div id="readerPage" class="pane" hidden></div>
  <footer class="site-foot"><span id="footCopy">植研集 PlantKit</span><span id="count" hidden></span><button class="link" id="about"><i data-icon="info"></i>使用说明与来源</button></footer>
 </main>

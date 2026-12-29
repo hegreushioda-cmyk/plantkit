@@ -2,9 +2,9 @@
 
 # 植研集 PlantKit
 
-[打开植研集](https://hegreushioda-cmyk.github.io/plantkit/)
+[打开植研集](https://hegreushioda-cmyk.github.io/plantkit/) · [工具库](https://hegreushioda-cmyk.github.io/plantkit/#tools) · [科研工具手册](https://hegreushioda-cmyk.github.io/plantkit/handbook.html) · [下载 PDF](https://hegreushioda-cmyk.github.io/plantkit/handbook.pdf)
 
-植研集是直接打开网页就能用的科研小帮手。现在可以在工作台和工具库里清理 PDF 断行文字、对比清单、整理引用并导出已匹配条目给 Zotero，也可以追新论文、看最新蛋白结构、做本地 PDF 精读、用专题周报整理近 7 天的汇报文章。日常工具的输入只在本页处理，不会保存你粘贴的内容，主动选择联网补全时只把有效论文编号发给 Europe PMC，详情和离线用法见[植研集使用说明](plantkit/README.md)。
+植研集用于追踪论文、核对结构记录、精读本地 PDF 和准备组会。工具库提供 24 章指南和 10 节操作专题。点工具卡片先读教程，了解适用场景、操作步骤与结果核对方法。需要直接使用时点卡片右下的官网、下载页或站内入口。详见[植研集使用说明](plantkit/README.md)。
 
 ## 核心特性
 
@@ -30,4 +30,4 @@ node build.mjs
 node --test tests/*.test.mjs
 ```
 
-构建产物输出到 `plantkit/dist/index.html`（并在仓库根目录同步生成离线单文件版 `植研集.html`）。浏览器中的阅读记录、笔记、收藏、画像与本地 PDF 仅保存在本机，不会上传到仓库。
+构建后可单独打开 `plantkit/dist/index.html` 或根目录的 `植研集.html`。独立手册位于 `plantkit/dist/handbook.html`，可以离线搜索和打印。另运行 `node build.mjs --tools-first` 会生成打开即进入工具库的 `plantkit/dist/tools.html`。浏览器中的阅读记录、笔记、收藏、画像与本地 PDF 仅保存在本机，不会上传到仓库。

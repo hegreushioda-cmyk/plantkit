@@ -1,0 +1,1667 @@
+{
+  "date": "2026-12-29",
+  "web": "https://hegreushioda-cmyk.github.io/plantkit/",
+  "groups": [
+    {
+      "title": "文献与笔记",
+      "tag": "从检索到引用",
+      "intro": "补查迟收录论文，追踪引用，整理文献库和组会出处。",
+      "ids": [
+        "paper",
+        "pubmed",
+        "openalex",
+        "zotero",
+        "zotbib",
+        "notes"
+      ]
+    },
+    {
+      "title": "物种与位点",
+      "tag": "对齐编号和版本",
+      "intro": "把拟南芥、水稻和豆科记录对应到正确物种、组装与注释版。",
+      "ids": [
+        "tair",
+        "gene",
+        "rice",
+        "legume"
+      ]
+    },
+    {
+      "title": "注释与证据",
+      "tag": "区分证据来源",
+      "intro": "核对蛋白条目、结构域、GO 证据、定位与通路来源。",
+      "ids": [
+        "uniprot",
+        "interpro",
+        "go",
+        "suba",
+        "plantreactome"
+      ]
+    },
+    {
+      "title": "结构记录",
+      "tag": "确认图与记录对应",
+      "intro": "区分模型、实验结构和电镜图，判断比较结果能支持什么。",
+      "ids": [
+        "structure",
+        "pdb",
+        "emdb",
+        "afdb",
+        "foldseek"
+      ]
+    },
+    {
+      "title": "可视化",
+      "tag": "让图能复核",
+      "intro": "查看三维结构、保留会话、制作可复现的图，核对表达图色标。",
+      "ids": [
+        "molstar",
+        "icn3d",
+        "pymol",
+        "eplant"
+      ]
+    }
+  ],
+  "entries": {
+    "paper": {
+      "kind": "站内",
+      "demo": ["按 DOI 复查", "https://hegreushioda-cmyk.github.io/plantkit/#papers?text=10.1038%2Fs41477-024-01836-3&year=&order=relevance"],
+      "title": "按研究方向追新，补查延迟收录的论文",
+      "tags": "追文献 保存筛选 检索式 近7天 最近收录",
+      "why": "植研集把课题组方向、Europe PMC 检索和本地待读表放在同一页。适合定期复跑同一组筛选，并保留检索条件。",
+      "alternative": "要限定 PubMed 特有的字段或核对 MeSH 主题词，用 PubMed。要追谁引用了某一篇，用 OpenAlex。",
+      "example": "10.1038/s41477-024-01836-3",
+      "steps": [
+        [
+          "先做一次已知文献核对",
+          "进入「深度检索」，清除方向、期刊和时间限制，粘贴示例 DOI 检索。核对首作者 Wu、期刊 Nature Plants 和 PMID 39511418。"
+        ],
+        [
+          "替换成日常主题",
+          "清掉 DOI，选一个研究方向，加英文关键词。需要时再限定期刊、作者、文献类型。手机端在「更多筛选」里展开。"
+        ],
+        [
+          "留两次结果",
+          "先按「最新发表」查近 7 天，再用同一主题和时段查「最近收录」。展开「查看检索式」，确认日期字段已切换。"
+        ],
+        [
+          "带走可复用的结果",
+          "勾选有用的条目，加入待读或导出 RIS。「保存筛选」仅存当前浏览器。「复制筛选链接」会带上检索词和条件，分享前检查内容。"
+        ]
+      ],
+      "deliver": "保留一份检索条件和去重后的题录。把首次发表日与首次收录日分栏，补录旧文就不会被当成当周新发表。",
+      "caution": "精确编号没有命中时先清除叠加条件，尤其是方向和年份。来源报错时单独记录，不把访问失败写成零结果。",
+      "refs": [
+        [
+          "EMBL-EBI · Europe PMC 课程",
+          "https://www.ebi.ac.uk/training/online/courses/europepmc-quick-tour/",
+          "用检索、引用网络和数据库交叉链接定位原文。"
+        ],
+        [
+          "示例题录 · Europe PMC",
+          "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A39511418+AND+SRC%3AMED&format=json",
+          "在公开记录中复核 DOI、PMID 和期刊。"
+        ]
+      ],
+      "related": [
+        "pubmed",
+        "openalex",
+        "zotero"
+      ],
+      "more": [
+        {
+          "title": "复现实例 · 同一周为什么一查有、一查无",
+          "tags": "晚收录 补查漏检 首发日期 收录时间 FIRST_IDATE FIRST_PDATE",
+          "why": "周报需要同时回答两件事。哪些论文在这周首发？哪些在更早发表、这周才进入检索库？用同一个 PMID 做对照，可以排除主题词变化的影响。",
+          "example": "EXT_ID:39511418 AND SRC:MED AND FIRST_IDATE:[2024-11-11 TO 2024-11-17]",
+          "steps": [
+            [
+              "固定范围",
+              "先点下方两条复查链接，或在深度检索中清除方向、作者和期刊，年份选不限，按相关度排序。两次都保持相同条件。"
+            ],
+            [
+              "查首次收录",
+              "粘贴示例，查看实际检索式。FIRST_IDATE 是 Europe PMC 首次收录日期。核对时命中一条，首次收录为 2024 年 11 月 13 日。"
+            ],
+            [
+              "只换日期字段",
+              "把 FIRST_IDATE 换成 FIRST_PDATE，其余不改。结果为零。把首发窗口移到 11 月 4 至 10 日，能再查到这篇。"
+            ],
+            [
+              "把方法带回日常",
+              "用括号包住自己的主题式，替换前两个限定条件。两轮按 DOI 或同来源 PMID 合并，保留命中理由。不同版本需再核对。"
+            ]
+          ],
+          "deliver": "周报可写「Wu 等，11 月 7 日首发，11 月 13 日补录」。植研集抓取日是第三个时间点，单列记录。",
+          "caution": "先排除网络错误。若首发、收录两轮都为空，单查 PMID 检查检索库是否可用，再看有没有残留的筛选条件。",
+          "refs": [
+            [
+              "复查 · 首次收录",
+              "https://hegreushioda-cmyk.github.io/plantkit/#papers?text=EXT_ID%3A39511418%20AND%20SRC%3AMED%20AND%20FIRST_IDATE%3A%5B2024-11-11%20TO%202024-11-17%5D&year=&order=relevance",
+              "打开已填好时间与题录条件的植研集检索。"
+            ],
+            [
+              "复查 · 首次发表",
+              "https://hegreushioda-cmyk.github.io/plantkit/#papers?text=EXT_ID%3A39511418%20AND%20SRC%3AMED%20AND%20FIRST_PDATE%3A%5B2024-11-11%20TO%202024-11-17%5D&year=&order=relevance",
+              "同一 PMID、同一时间窗，只改日期字段。"
+            ],
+            [
+              "Europe PMC · 原始日期",
+              "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A39511418%20AND%20SRC%3AMED&resultType=core&format=json",
+              "比对 firstPublicationDate 和 firstIndexDate。"
+            ]
+          ]
+        }
+      ]
+    },
+    "pubmed": {
+      "kind": "网站",
+      "title": "复核 PMID、标题摘要和主题词，再导出题录",
+      "tags": "MeSH 高级检索 PubMed导出 NBIB",
+      "why": "PubMed 适合把精确题录、字段限定、索引词和检索历史串在一起。做可复查的检索时，可以记录系统实际执行的查询。",
+      "alternative": "要把发表和入库分开看，植研集可在同一方向切换两个日期字段。查完整引文关系可另用 OpenAlex。",
+      "example": "(MIK2[tiab] AND SCOOPs[tiab]) AND 2024[dp]",
+      "steps": [
+        [
+          "定位基准论文",
+          "直接搜 39511418，核对题名、作者、DOI 和期刊。PMID 对应题录，PMCID 对应 PubMed Central 全文记录，二者分开记。"
+        ],
+        [
+          "拆开检索条件",
+          "粘贴示例。[tiab] 限定标题或摘要等字段，[dp] 限定出版日期。进 Advanced，在 History and Search Details 展开实际检索式，检查系统如何解释检索词。"
+        ],
+        [
+          "从结果补词",
+          "打开目标论文，看 Similar articles 和 MeSH terms。把适合的同义词用 OR 括起来，再与另一组概念用 AND 连接。新记录可能还没有 MeSH。"
+        ],
+        [
+          "带出选中的题录",
+          "勾选目标条目，选 Send to → Citation manager，确认范围后 Create file。将 .nbib 文件交给 Zotero 导入，复核导入数。"
+        ]
+      ],
+      "deliver": "留存检索式、日期、筛选条件和导出文件。抽查第一篇的 PMID 与 DOI，避免把相近标题误作同一文献。",
+      "caution": "过滤器可能沿用前一次的设置。搜索量异常时先清除过滤器。Free full text 会缩小范围，做查全检索时先别勾。",
+      "refs": [
+        [
+          "NLM · PubMed 用户手册",
+          "https://pubmed.ncbi.nlm.nih.gov/help/",
+          "字段、检索细则和导出。核对日未能从本机直连。"
+        ],
+        [
+          "哈佛图书馆 · 检索",
+          "https://guides.library.harvard.edu/c.php?g=310308&p=9009447",
+          "查看组合检索与主题检索方法。"
+        ],
+        [
+          "哈佛图书馆 · 结果处理",
+          "https://guides.library.harvard.edu/c.php?g=310308&p=2071644",
+          "核对 Send to、引用导出和相关文献。"
+        ]
+      ],
+      "related": [
+        "paper",
+        "openalex",
+        "zotero"
+      ]
+    },
+    "openalex": {
+      "kind": "网站",
+      "demo": ["示例论文", "https://openalex.org/works/W4404144108"],
+      "title": "把“谁引用它”和“它引用谁”分开追",
+      "tags": "引文追踪 引用次数 引用关系 被引文献 参考文献 OQL",
+      "why": "OpenAlex 以作品编号连接作者、机构和引用记录，适合沿同一篇论文向前或向后追踪。跨库比较时先固定论文版本和检索日。",
+      "alternative": "只查一条生物学题录，用 PMID 更直接。要按关键词和发表时间做固定主题跟踪，优先用植研集。",
+      "example": "get works citing (W4404144108), most cited first",
+      "steps": [
+        [
+          "把论文固定到编号",
+          "在 OpenAlex 搜 DOI 10.1038/s41477-024-01836-3，核对题名、年份及第一作者。这个例子的作品编号为 W4404144108。"
+        ],
+        [
+          "查后来引用它的文献",
+          "打开论文的引用次数链接，或在 OQL 标签页粘贴示例。citing 表示结果中的文章引用了指定作品。按需要限定年份和文献类型。"
+        ],
+        [
+          "反查原文参考文献",
+          "用 get works cited by (W4404144108) 反查。抽看一篇是否出现在原论文参考文献中，避免把 Related works 的相关推荐混入。"
+        ],
+        [
+          "记录与导出",
+          "记录作品编号、查询方向、时间和条件。需要表格时用 Export 选择 CSV，网站可能要求免费账号。保留 DOI 列再与自己的文献库比对。"
+        ]
+      ],
+      "deliver": "得到两份有方向的清单。组会上写明“截至某日 OpenAlex 收录的引用”，避免把会变化的数字当成固定事实。",
+      "caution": "同一成果的预印本、正式论文或更正可能有不同编号。先核对版本，再解释计数差异。网页访问受限时可先核对下方作品页与查询文档。",
+      "refs": [
+        [
+          "原始作品 · W4404144108",
+          "https://openalex.org/works/W4404144108",
+          "核对 DOI、作品编号和题名。"
+        ],
+        [
+          "OpenAlex · 追踪引用",
+          "https://help.openalex.org/how-to/following-citations/",
+          "正向、反向查询和按年份分组的完整示例。"
+        ],
+        [
+          "OpenAlex · 网页快速指南",
+          "https://help.openalex.org/quickstart/",
+          "网页筛选、排序和导出条件。"
+        ]
+      ],
+      "related": [
+        "paper",
+        "pubmed",
+        "zotero"
+      ]
+    },
+    "zotero": {
+      "kind": "桌面软件",
+      "title": "把论文、批注和 Word 引文放在同一套文献库里",
+      "tags": "Zotero安装 插件 Connector 文献管理",
+      "why": "同一批论文要反复阅读、插入文档、改引用格式时，Zotero 能把题录、附件、笔记和动态引文连起来，避免每次重排。",
+      "alternative": "只需给一页幻灯片补一两条书目，可直接用 ZoteroBib。已经在 Zotero 里的文献，选中后直接生成书目更快。",
+      "example": "10.1038/s41477-024-01836-3",
+      "steps": [
+        [
+          "按平台安装",
+          "从下载页装桌面端。Windows 运行安装器，macOS 将应用拖到“应用程序”，Linux 按官方安装说明操作。再给常用浏览器装 Zotero Connector。"
+        ],
+        [
+          "建一个试用分类",
+          "在「我的文库」中新建分类“组会试读”。保持桌面端打开。用工具栏的魔棒「通过标识符添加条目」粘贴示例 DOI，按回车。"
+        ],
+        [
+          "检查文献与附件",
+          "选中期刊论文主条目，核对作者、期刊、卷期、页码和 DOI。可合法取得的 PDF 放在主条目下。仅有题录时不必为缺 PDF 重复导入。"
+        ],
+        [
+          "接通写作流程",
+          "重启 Word，查看 Zotero 选项卡。在空白副本里插一条引文和参考文献，刷新后核对。后续按需读本章的导入、批注、写作和备份专题。"
+        ]
+      ],
+      "deliver": "分类里有一条可检索的主记录，Word 里的对应引用可以刷新。先用这一条跑通，确认后再批量迁移。",
+      "caution": "浏览器插件和桌面端承担不同任务。抓取失败先检查插件权限和当前页面是否为论文详情页。机构访问权限不会随文献记录自动转移。",
+      "refs": [
+        [
+          "Zotero 官方 · 安装",
+          "https://www.zotero.org/support/installation",
+          "按桌面系统与浏览器分开核对。"
+        ],
+        [
+          "Zotero 官方 · 完整导览",
+          "https://www.zotero.org/support/quick_start_guide",
+          "从建库、整理、附件到写作和同步。"
+        ],
+        [
+          "中文社区 · Zotero 百科全书",
+          "https://zotero-chinese.com/user-guide/",
+          "按任务分章的中文图文教程，含常见问题。"
+        ]
+      ],
+      "related": [
+        "paper",
+        "zotbib",
+        "notes"
+      ],
+      "more": [
+        {
+          "title": "多来源导入、校正与去重",
+          "tags": "导入文献 合并重复项 合并文献 批量导入 RIS BibTeX 去重",
+          "why": "从不同数据库汇总一组文章时，先在临时分类验收，再整理到正式课题。每个检索批次留一份原始导出文件，方便差错追踪。",
+          "example": "10.1038/s41477-024-01836-3\n10.1038/s41467-022-35234-0",
+          "steps": [
+            [
+              "按输入类型选入口",
+              "零散 DOI 或 PMID 可逐行粘到魔棒输入框。浏览论文落地页时用 Connector，留意图标和目标分类。优先抓有完整元数据的详情页。"
+            ],
+            [
+              "导入文件",
+              "拿到 .ris、.bib 或 PubMed 的 .nbib 时，用 文件 → 导入 → 文件，选原文件。若向导提供新建分类选项，按来源和日期命名，核对预期条数。"
+            ],
+            [
+              "检查错项",
+              "抽看首尾和几条中间记录。核对文献类型、作者顺序、刊名与 DOI。只有 PDF 时检查是否已识别主条目，需要时为附件创建父条目。"
+            ],
+            [
+              "审慎合并",
+              "进入 Duplicate Items。核对 DOI、版本、作者与年份，选保留的元数据版本，确认后 Merge。预印本、正式版、更正或同题会议摘要先分开。"
+            ]
+          ],
+          "deliver": "导入、重复和待核对数量能对上。原条目保存的附件与笔记仍可访问。已有正文引文时优先用合并功能，避免直接删条目。",
+          "caution": "分类是文献的组织方式，删除分类内的关联与移入回收站效果不同。批量修改前先备份。",
+          "refs": [
+            [
+              "中文社区 · 添加条目",
+              "https://zotero-chinese.com/user-guide/add-items",
+              "浏览器、编号、文件导入与附件整理。"
+            ],
+            [
+              "官方 · 标准文件导入",
+              "https://www.zotero.org/support/kb/importing_standardized_formats",
+              "从已有书目文件导入，避免全库反复导出再导入。"
+            ],
+            [
+              "官方 · 重复条目",
+              "https://www.zotero.org/support/duplicate_detection",
+              "识别、选版本、合并字段。"
+            ]
+          ]
+        },
+        {
+          "title": "把 PDF 批注变成可回溯的读书笔记",
+          "tags": "PDF批注 高亮 摘录 阅读笔记 批注导出",
+          "why": "需要从一段组会结论追到论文原页时，保留题录、页码和批注之间的联系，比复制一段无来源的文字更有用。",
+          "example": "原文依据 / 所在图页 / 我的解释 / 待核对",
+          "steps": [
+            [
+              "先定位版本",
+              "从主条目打开附件，核对是预印本、作者稿还是出版版。记下文件版本及印刷页码。PDF 阅读器显示的页序可能把封面也算进去。"
+            ],
+            [
+              "给批注分工",
+              "选一段原文高亮，把解释写进评论。图片可用区域批注，补上图号或分面。用少量固定标签，例如“待核对”“组会”。"
+            ],
+            [
+              "汇成有来源的笔记",
+              "右击主条目，选 Add Note from Annotations。只取少量证据时，在笔记打开状态下选定批注并 Add to Note，保留引文和页码。"
+            ],
+            [
+              "验证回跳",
+              "从笔记中的批注链接回到原页。跨文章的综合笔记逐条保留来源。引用一段话时，区分作者原话与自己的概括。"
+            ]
+          ],
+          "deliver": "每个关键判断都能回到特定文献和图页。导出文字后仍能用 DOI、图号和页码定位。",
+          "caution": "内置阅读器的批注通常保存在 Zotero 数据库。复制磁盘上的原 PDF 可能看不到批注。确需导出含批注的副本时，用 PDF 导出功能并用另一阅读器复核。",
+          "refs": [
+            [
+              "官方 · PDF 阅读与笔记",
+              "https://www.zotero.org/support/pdf_reader",
+              "高亮、区域批注、导出和笔记回跳。"
+            ],
+            [
+              "中文社区 · 阅读与笔记",
+              "https://zotero-chinese.com/user-guide/",
+              "通过章节目录查找阅读器与笔记的操作。"
+            ]
+          ]
+        },
+        {
+          "title": "在 Word 里维护动态引文和文末书目",
+          "tags": "Word引用 插入参考文献 文献格式 参考文献格式 怎么引用 刷新 引用排错 引文样式",
+          "why": "在一份空白副本里完成插入、移动、更新和切换样式四项检查，再对正式稿操作。以下以桌面版 Word 的 Zotero 选项卡为例。",
+          "example": "Add/Edit Citation → Add/Edit Bibliography → Refresh",
+          "steps": [
+            [
+              "确定引文样式",
+              "打开 Word 和 Zotero。Document Preferences 中选期刊或导师指定的样式和语言。缺样式时从 Zotero 的样式管理器查找并安装。"
+            ],
+            [
+              "插入并编辑引文",
+              "光标放在引用处，点 Add/Edit Citation，按作者或题名定位。需要页码时点已选引文，在定位字段填页码。同一处引用多篇，在同一个引文框内添加。"
+            ],
+            [
+              "生成文末书目",
+              "在参考文献位置点 Add/Edit Bibliography。移动一处引用，在 Zotero 主条目修正题录后点 Refresh。换一种样式，确认正文和文末一起变化。"
+            ],
+            [
+              "交付可编辑母稿",
+              "保留带动态字段的原稿。只有收件方明确要求纯文本时，另存副本，在副本中执行 Unlink Citations，重新打开核对。"
+            ]
+          ],
+          "deliver": "选择正文引文能再次编辑，书目没有手打的重复行。缺作者、年份等问题回文献库修正后刷新。",
+          "caution": "Unlink Citations 会移除动态字段。插件缺失时先重启，再从 Zotero 设置中的“引用/文字处理软件”检查安装，按官方排错页处理。",
+          "refs": [
+            [
+              "中文社区 · Word 图文教程",
+              "https://zotero-chinese.com/user-guide/ms-word-plugin",
+              "插入多篇、页码、调整样式。"
+            ],
+            [
+              "官方 · Word 插件",
+              "https://www.zotero.org/support/word_processor_plugin_usage",
+              "各命令含义、书目维护和引文字段。"
+            ],
+            [
+              "官方 · 插件排错",
+              "https://www.zotero.org/support/word_processor_plugin_troubleshooting",
+              "插件未出现、文档报错和诊断路径。"
+            ]
+          ]
+        },
+        {
+          "title": "同步、备份与换机验收",
+          "tags": "换电脑 迁移文献库 附件丢失 恢复备份",
+          "why": "同步解决多处访问，独立备份负责误删恢复。跨设备前先分清题录、存储型附件和链接型附件各自在哪。",
+          "example": "zotero.sqlite　+　storage　+　数据目录其余内容",
+          "steps": [
+            [
+              "清点存储位置",
+              "在设置的 Advanced 中用 Show Data Directory 定位实际目录。检查若干 PDF 的显示文件位置。链接型附件可能保存在这个目录之外，另列清单。"
+            ],
+            [
+              "做一份静态备份",
+              "关闭 Zotero 后复制整个数据目录到独立位置，并备份外部链接文件夹。用日期标注版本。保留原件，不覆盖唯一副本。"
+            ],
+            [
+              "按需开启同步",
+              "核对账户和库的归属。数据同步与附件同步分别设置。确认文件服务、空间和课题组授权，未获准外传的材料留在本地。"
+            ],
+            [
+              "抽样验收",
+              "在目标设备检查分类、几条带 PDF 的记录、批注回跳和一份 Word 副本。缺附件时先分辨是下载策略、配额问题还是外部路径变化。"
+            ]
+          ],
+          "deliver": "至少有一份关闭应用后复制的可恢复备份。记录备份日期、数据目录与附件路径，确认另一设备能读到预期内容。",
+          "caution": "不要把正在使用的数据库目录放到通用同步盘中实时同步。RIS 或 BibTeX 无法完整保存库内关系、附件和批注。",
+          "refs": [
+            [
+              "官方 · 数据目录与备份",
+              "https://www.zotero.org/support/zotero_data",
+              "查找目录、迁移、完整备份和恢复。"
+            ],
+            [
+              "官方 · 同步机制",
+              "https://www.zotero.org/support/sync",
+              "区分题录和文件同步。"
+            ],
+            [
+              "中文社区 · 备份",
+              "https://zotero-chinese.com/user-guide/backup",
+              "图示核对本地备份范围。"
+            ]
+          ]
+        }
+      ]
+    },
+    "zotbib": {
+      "kind": "在线工具",
+      "title": "把几条论文链接整理成格式统一的临时书目",
+      "tags": "在线生成参考文献 快速引用 引用格式",
+      "why": "临时做组会、海报或报告，ZoteroBib 能直接在浏览器生成书目，无需安装与登录。已有 DOI 时可少做一次手工录入。",
+      "alternative": "如果同一批论文还要长期维护、批注或跟正文联动，直接进 Zotero。",
+      "example": "10.1038/s41477-024-01836-3",
+      "steps": [
+        [
+          "检查现有列表",
+          "打开页面，先看已有条目数。ZoteroBib 默认把书目留在当前浏览器。希望与已有书目隔离时，新开隐私窗口，结束前导出。"
+        ],
+        [
+          "添加一条可对照的文献",
+          "把 DOI 或论文落地页网址粘进输入框，提交检索。没有 DOI 时可试 PMID 或标题。多条结果中选与原文版本一致的一条。"
+        ],
+        [
+          "校正后再排版",
+          "打开条目检查作者顺序、题名、期刊、年卷期和 DOI。识别错误时编辑，找不到时选 Manual Entry。选目标引用样式，查看排序与作者缩写。"
+        ],
+        [
+          "按用途导出",
+          "Copy to Clipboard 会复制当前书目，先核对条数。要继续管理可下载 RIS 或 BibTeX，导入 Zotero 后再确认条目类型。"
+        ]
+      ],
+      "deliver": "示例应指向 Wu 等，Nature Plants，2024 年，第 10 卷，1984–1998 页。题名与 DOI 比标点和缩写更适合核实身份。",
+      "caution": "Link to this version 会上传当前书目副本以生成链接。只做个人整理时无需使用。自动抓取会把提交的编号或网址交给外站。",
+      "refs": [
+        [
+          "ZoteroBib · 完整 FAQ",
+          "https://zbib.org/faq",
+          "输入方式、导出、临时保存、分享与故障说明。"
+        ],
+        [
+          "Zotero · 生成书目",
+          "https://www.zotero.org/support/creating_bibliographies",
+          "已有文献库时用 Quick Copy 或从条目生成书目。"
+        ]
+      ],
+      "related": [
+        "zotero",
+        "pubmed",
+        "paper"
+      ]
+    },
+    "notes": {
+      "kind": "站内",
+      "title": "用 Excel 对齐对象、文献证据和组会顺序",
+      "tags": "组会提纲 笔记模板 Excel模板",
+      "why": "研究笔记按对象编号连接两张工作表。适合在自己的 Excel 记录里按别名找证据，并把指定条目排成组会提纲。",
+      "alternative": "单篇论文的标注、页码回跳用 Zotero。植研集「我的文献」中的备注另外保存，不会自动写进 Excel。",
+      "example": "AT-01　/　拟南芥　/　BAK1　/　At4g33430　/　Q94F62　/　SERK3",
+      "steps": [
+        [
+          "沿用空白模板",
+          "在「研究笔记」下载 Excel 模板，另存工作副本。保留「研究对象」「文献证据」的表名与第 4 行表头，从第 5 行开始，编号列用文本格式。"
+        ],
+        [
+          "先给对象唯一编号",
+          "在「研究对象」一行中给“对象编号”填 AT-01，按列填物种、基因名、基因 ID、蛋白 ID 和别名。示例按字段填写，不要把整串放进一个格。"
+        ],
+        [
+          "每条证据单独一行",
+          "在「文献证据」复用 AT-01。把作者结论、出处或 DOI、图号或页码、自己的问题分栏。拟汇报的行填互不重复的组会顺序 1 至 6。"
+        ],
+        [
+          "加载并检查",
+          "保存未加密的 .xlsx，文件不超过 12 MB。点「选择文件」，搜 SERK3，再切到「组会提纲」核对顺序并复制。修改原表后重新选择。"
+        ]
+      ],
+      "deliver": "按别名能找回同一个对象及其证据。提纲保留出处和图页，个人解读单列。网页只读取所选文件，不写回工作簿。",
+      "caution": "显示“待核对”先查空号、重复号和两表编号是否一致。只改变大小写仍会被视作同一编号。相同的组会序号会被跳过。",
+      "refs": [
+        [
+          "植研集 · 研究笔记",
+          "https://hegreushioda-cmyk.github.io/plantkit/#notes",
+          "下载原始空白模板，检查两张表和列名。"
+        ],
+        [
+          "植研集 · 使用说明",
+          "https://github.com/hegreushioda-cmyk/plantkit/blob/main/plantkit/README.md",
+          "本地保存范围、导出与数据管理。"
+        ]
+      ],
+      "related": [
+        "paper",
+        "zotero",
+        "uniprot"
+      ]
+    },
+    "tair": {
+      "kind": "网站",
+      "title": "把拟南芥论文中的别名落到同一个基因位点",
+      "why": "TAIR 以拟南芥为中心组织基因名称、位点、基因模型、注释与原始文献。旧论文只给符号或历史别名时，适合先统一位点。",
+      "alternative": "如果需要确认某个蛋白条目与 PDB 编号的关系，带着位点去 UniProt。其他物种应换用该物种的数据库。",
+      "example": "AT4G33430",
+      "steps": [
+        [
+          "确定检索对象",
+          "从 Gene Search 的按名称检索进入，使用示例 AGI 位点号。只有符号时先试 BAK1，再查别名 SERK3。核对返回对象的物种和名称类型。"
+        ],
+        [
+          "区分位点和模型",
+          "进入 Locus 详情，记录完整位点、符号和同义名。遇到带点号的基因模型，另存完整模型编号。引用转录本时保留后缀。"
+        ],
+        [
+          "沿注释查来源",
+          "查看 Gene Models、功能注释和文献。选择与自己问题相关的一条注释，核对证据代码、参考文献和对象。记录引用的数据库版本或访问日。"
+        ],
+        [
+          "同时处理多条",
+          "以确认过的 AGI 位点清单进入 Gene List 或批量下载。先用两条核对返回列，再核对未匹配和一对多情况。部分功能可能要求账户或订阅。"
+        ]
+      ],
+      "deliver": "对这条拟南芥记录，BAK1 与 SERK3 指向 At4g33430。汇总表保留原始写法、统一位点、模型及证据来源四项。",
+      "caution": "同名符号可能命中多个对象。TAIR 主页本次对自动访问返回 403，帮助页可读。可先用 UniProt 的位点交叉引用核对，再回原站确认完整记录。",
+      "refs": [
+        [
+          "TAIR · Gene Search 详解",
+          "https://phoenixbioinformatics.atlassian.net/wiki/spaces/COM/pages/42217049/Gene+Search+and+Results",
+          "按名称、别名、UniProt ID 和 AGI 列表检索。"
+        ],
+        [
+          "TAIR · 批量下载",
+          "https://phoenixbioinformatics.atlassian.net/wiki/spaces/COM/pages/42217397/Bulk+downloading+Gene+Data",
+          "查看可用输出类型和清单入口。"
+        ],
+        [
+          "TAIR · 帮助中心",
+          "https://phoenixbioinformatics.atlassian.net/wiki/spaces/COM/pages/42216088/TAIR+Help+Pages",
+          "获取用户手册、专题说明和官方讲座。"
+        ]
+      ],
+      "related": [
+        "uniprot",
+        "gene",
+        "suba"
+      ]
+    },
+    "gene": {
+      "kind": "网站",
+      "title": "把 GeneID、组装号和注释版本放进同一份记录",
+      "why": "NCBI Datasets 按物种、基因和组装记录组织数据包，适合跨物种核对来源，并给下载时的公开元数据留下可追溯的版本信息。",
+      "alternative": "查拟南芥历史命名优先 TAIR。需要物种专有的注释说明或编号对应表，可转 RAP-DB、LegumeInfo。",
+      "example": "829480",
+      "steps": [
+        [
+          "按编号核对基因",
+          "在 Datasets 进入 Gene 搜索，使用数字 GeneID 829480，或在 NCBI Gene 按相同编号查看。确认物种 Arabidopsis thaliana 和 BAK1 相关名称。"
+        ],
+        [
+          "记录标识层次",
+          "把 GeneID、At4g33430 以及 UniProt 号分列保存。前者标识 NCBI 基因记录。它不能单独说明引用了哪个组装版本。"
+        ],
+        [
+          "另查组装记录",
+          "在 Genome 入口按物种检索，若论文已给完整 accession 就按原号核对。比较 assembly name、RefSeq 或 GenBank 来源及版本尾号，并看注释发布信息。"
+        ],
+        [
+          "交接元数据",
+          "在表格或下载选项中优先保留数据报告。若得到标准数据包，查阅 README 与报告文件，记下导出日期、筛选条件和完整 accession。"
+        ]
+      ],
+      "deliver": "一行记录能回答“哪个物种、哪个基因、哪个组装、哪个注释版”。论文没写版本时标记未注明，另列本次查询版本。",
+      "caution": "GCA 与 GCF 分别对应 GenBank 和 RefSeq 的组装标识。核实配对关系后再换用。本次核对未能直连 NCBI 主站，保留官方说明，并附可访问的项目文档。",
+      "refs": [
+        [
+          "NCBI · Datasets 文档",
+          "https://www.ncbi.nlm.nih.gov/datasets/docs/v2/",
+          "网页入口、数据包与字段说明。主站连接受限。"
+        ],
+        [
+          "NCBI · 项目总览",
+          "https://github.com/ncbi/datasets",
+          "从 Data Packages 查 Gene 和 Genome 报告定义。"
+        ],
+        [
+          "UniProt · 示例交叉引用",
+          "https://rest.uniprot.org/uniprotkb/Q94F62.json?fields=accession,organism_name,gene_names,xref_geneid,xref_tair",
+          "核对 Q94F62 对应的 GeneID 与 TAIR 位点，JSON 格式。"
+        ]
+      ],
+      "related": [
+        "tair",
+        "rice",
+        "legume"
+      ]
+    },
+    "rice": {
+      "kind": "网站",
+      "demo": ["核对 Hd1 别名", "https://www.uniprot.org/uniprotkb/Q9FDX8/entry"],
+      "title": "核对水稻文献中的 RAP、旧版 LOC 与转录本编号",
+      "why": "RAP-DB 以水稻参考组装和人工整理的注释为主线。查日本晴参考背景下的位点名称和模型时，先保留论文所用版本，再与当前记录对照。",
+      "alternative": "核对性状名、基因符号和文献可以查 Oryzabase。临时核实跨库别名可看 UniProt。最终按原论文引用的数据库和版本记录。",
+      "example": "Os06g0275000",
+      "steps": [
+        [
+          "识别原编号",
+          "先在笔记中原样保留论文的完整 ID、品种和参考组装。示例是 Hd1 的 RAP 位点。带 t 和模型尾号的转录本另列，避免只替换字母。"
+        ],
+        [
+          "从位点进入详情",
+          "在 RAP-DB 的基因或文本检索入口搜示例，核对名称、所在染色体、参考版本和关联文献。进入基因组浏览器时检查当前组装与轨道标签。"
+        ],
+        [
+          "对照另一种写法",
+          "旧文献若写 LOC_Os06g16370，按站内编号转换或对应表核对。可用 Q9FDX8 的基因名列表交叉检查这两个编号。保留原编号与映射来源。"
+        ],
+        [
+          "记录不能确定的映射",
+          "一对多时逐行列出候选，不合并转录本。维护期间可先查下面的交叉记录，待 RAP-DB 恢复后再补原站版本。"
+        ]
+      ],
+      "deliver": "示例对照为 Hd1、Os06g0275000、LOC_Os06g16370。它说明存在跨库对应，不能据此认定每个模型边界都一致。",
+      "caution": "2026-12-29 访问时跳到 NARO 年末维护公告，公告所列时段为 12 月 29 日至次年 1 月 3 日，各系统可能不同。页面恢复时间以原站为准。",
+      "refs": [
+        [
+          "RAP-DB · 说明论文全文（PDF）",
+          "https://pmc-oa-opendata.s3.amazonaws.com/PMC13396045.1/PMC13396045.1.pdf",
+          "Kawahara 等，2026。查编号对应表 S1 的依据。PMID 42201463。"
+        ],
+        [
+          "UniProt · Hd1 对应记录",
+          "https://www.uniprot.org/uniprotkb/Q9FDX8/entry",
+          "在 Gene Names 中核对两种位点编号。"
+        ],
+        [
+          "Oryzabase · 基因检索",
+          "https://shigen.nig.ac.jp/rice/oryzabase/gene/advanced/search",
+          "从符号及别名补查水稻基因信息。"
+        ]
+      ],
+      "related": [
+        "gene",
+        "uniprot",
+        "plantreactome"
+      ]
+    },
+    "legume": {
+      "kind": "网站",
+      "demo": ["查看注释目录", "https://data.legumeinfo.org/Glycine/max/annotations/"],
+      "title": "确定豆科数据来自哪个物种、材料和注释版",
+      "why": "LegumeInfo 同时提供豆科物种目录、组装、注释集合和跨版本对应工具。论文只写了“大豆参考基因组”时，可以先查有哪些不同版本。",
+      "alternative": "如果文章给的是 NCBI assembly accession，可先用 Datasets 确定原始记录，再回 LIS 对照材料与该站的集合名。",
+      "example": "Wm82.gnm4.ann1.T8TQ",
+      "steps": [
+        [
+          "按物种进入",
+          "从 Genomics 选 Glycine，再定位 Glycine max。核对是栽培大豆还是近缘种。先记下材料 Williams 82（Wm82），再选组装。"
+        ],
+        [
+          "核对注释集合",
+          "从 Download 或 LIS Datastore 进入 Glycine / max / annotations。在目录中找示例全名，并对照 Wm82.gnm2.ann1.RVB6。两者材料相同，组装不同。"
+        ],
+        [
+          "按需查基因",
+          "在 Gene Search 选准确物种与可用的注释集，用论文原编号查。转到详细页记录完整标识。需查跨版本对应时用 Pangene Lookup，保留候选及来源版本。"
+        ],
+        [
+          "追到说明文件",
+          "打开目标集合下的 MANIFEST、CHANGES 或说明文件，记录名称、来源、发布日期和推荐引用。引用某张图时也记录浏览器实际加载的组装。"
+        ]
+      ],
+      "deliver": "资料表保存物种、材料、组装、注释集和原始编号。示例中 gnm4 与 ann1 分别标示组装与注释版本，整串一起保存。",
+      "caution": "核对日站方提示部分应用可能暂时不可用。搜索失败先核对数据目录和集合名。无匹配的旧 ID 单列待核对，不能据此判断基因不存在。",
+      "refs": [
+        [
+          "LIS · Glycine 资料页",
+          "https://www.legumeinfo.org/genomics/glycine",
+          "按物种和材料找可用的浏览器与组装。"
+        ],
+        [
+          "LIS · 大豆注释索引",
+          "https://data.legumeinfo.org/Glycine/max/annotations/",
+          "实际比对集合全名、版本和说明文件。"
+        ],
+        [
+          "LIS · Pangene Lookup",
+          "https://www.legumeinfo.org/tools/search/pangene.html",
+          "查跨集合对应关系，遇到一对多时保留所有候选。"
+        ]
+      ],
+      "related": [
+        "gene",
+        "tair",
+        "rice"
+      ]
+    },
+    "uniprot": {
+      "kind": "网站",
+      "demo": ["对照 Q94F62", "https://www.uniprot.org/uniprotkb/Q94F62/entry"],
+      "title": "按物种、位点和审阅状态确定可引用的蛋白条目",
+      "why": "UniProtKB 把蛋白编号、基因别名、注释证据和外部数据库放在一条记录上。读不同论文时，可以沿同一条交叉引用核对名字与结构编号。",
+      "alternative": "要查基因模型、转录本或位点命名，回对应的物种库。只需快速核对名称和已有实验结构时可先用植研集「蛋白信息」。",
+      "example": "(gene_exact:BAK1) AND (organism_id:3702)",
+      "steps": [
+        [
+          "优先用已有编号",
+          "有 accession 时直接搜 Q94F62。只有名称时在 UniProtKB 选择拟南芥，或者用示例的物种与名称条件，保留全部结果再看审阅状态。"
+        ],
+        [
+          "核实身份",
+          "对照 Organism、Gene Names、主 accession 与别名。Q94F62 和 F4JIX9 都可对应拟南芥 BAK1 和 At4g33430，分别为已审阅与未经人工审阅条目。"
+        ],
+        [
+          "按问题查证据",
+          "读具体注释时展开证据与文献。核对结构时到 Structure 或 Cross-references 查 PDB 编号，进入原始记录核对组分。Q94F62 关联 8WEC。"
+        ],
+        [
+          "保存可追踪的结果",
+          "清单保留原始编号、规范名称、物种、位点和出处。批量核对时自选结果列并导出表格，把一对多关系单独留列。"
+        ]
+      ],
+      "deliver": "统计拟南芥基因位点时，示例可以计作一个位点。讨论具体蛋白条目时，保留两个原编号及各自引用。",
+      "caution": "Reviewed 说明记录经过人工审阅。每项功能或定位仍有自己的证据来源。不能据此推断两篇研究用了相同材料。",
+      "refs": [
+        [
+          "EMBL-EBI · UniProt 课程",
+          "https://www.ebi.ac.uk/training/online/courses/uniprot-quick-tour/",
+          "理解各库的用途、查找、结果列与数据获取。"
+        ],
+        [
+          "UniProt · 检索专题",
+          "https://www.ebi.ac.uk/training/online/courses/uniprot-quick-tour/searching-data/",
+          "按字段缩小范围，结合物种筛选。"
+        ],
+        [
+          "示例条目 · Q94F62",
+          "https://www.uniprot.org/uniprotkb/Q94F62/entry",
+          "核对 BAK1 的名称、交叉引用与结构记录。"
+        ]
+      ],
+      "related": [
+        "tair",
+        "interpro",
+        "structure"
+      ]
+    },
+    "interpro": {
+      "kind": "网站",
+      "title": "读懂蛋白条目中的结构域、重复和家族注释",
+      "why": "InterPro 整合多个成员数据库的注释。适合把论文中使用不同命名体系的条目放在同一层次上比较，并追到对应条目的定义。",
+      "alternative": "需要蛋白整体的人工整理说明时，先看 UniProt。需要核实某张结构图实际包含哪部分时，回原始 PDB 记录。",
+      "example": "Q94F62",
+      "steps": [
+        [
+          "从已有蛋白记录进入",
+          "在 InterPro 的文本检索中输入 UniProt 编号。查看 Protein 结果，先确认物种、蛋白名和 accession。输入 IPR 编号时打开的是注释条目。"
+        ],
+        [
+          "按类型拆开阅读",
+          "在蛋白总览和匹配图上区分 Family、Domain、Repeat 与 Homologous superfamily。查看图例与数据库来源。相近颜色不代表同一种注释。"
+        ],
+        [
+          "对照两个示例",
+          "打开 IPR000719，核对其类型为 Domain，名称为 Protein kinase domain。再看 IPR001611，它的类型是 Repeat。二者分类层级不同。"
+        ],
+        [
+          "追到来源",
+          "在目标 IPR 详情中读描述、整合的成员数据库和文献。记录蛋白 accession、IPR 号、类型、来源和访问日，需要时通过 Download 保留对应结果。"
+        ]
+      ],
+      "deliver": "在笔记中把“该蛋白有此类注释”和“论文给出了直接功能证据”分栏。引用 IPR 时保留条目全名和类型。",
+      "caution": "同一个区域可能同时被多个成员库标注。重叠条目数量不能当成独立实验次数，也不宜把所有条目统称为结构域。",
+      "refs": [
+        [
+          "InterPro · 网站查询",
+          "https://interpro-documentation.readthedocs.io/en/latest/searchways.html",
+          "从文本或数据库编号进入已知记录。"
+        ],
+        [
+          "InterPro · 条目类型",
+          "https://interpro-documentation.readthedocs.io/en/latest/entries_info.html",
+          "家族、结构域、位点和层次关系的定义。"
+        ],
+        [
+          "EMBL-EBI · 完整导览",
+          "https://www.ebi.ac.uk/training/online/courses/interpro-quick-tour/",
+          "练习浏览、理解条目和下载结果。"
+        ]
+      ],
+      "related": [
+        "uniprot",
+        "go",
+        "pdb"
+      ]
+    },
+    "go": {
+      "kind": "网站",
+      "demo": ["QuickGO 词条", "https://www.ebi.ac.uk/QuickGO/term/GO:0005886"],
+      "title": "从 GO 术语追到具体注释、关系和证据代码",
+      "why": "AmiGO 2 可以分别检索术语、基因产物和注释。写综述时，需要说明“为什么给这个对象贴上这个术语”，就要读注释行。",
+      "alternative": "只核实 GO 编号的名称和定义，可以直接看 QuickGO。若要比较拟南芥定位研究，再查 SUBA 的证据分类。",
+      "example": "GO:0005886",
+      "steps": [
+        [
+          "确认术语定义",
+          "检索示例编号并打开术语页。应见 plasma membrane 和 Cellular Component。核对定义、同义词、父子关系及是否已废弃。"
+        ],
+        [
+          "从术语切到注释",
+          "进入 Annotations 或对应注释列表，限定物种和基因产物，记录是直接注释到当前术语，还是结果包含下位术语。"
+        ],
+        [
+          "逐行核实",
+          "读 relation、evidence、reference 和 assigned by。先检查 NOT 修饰符。IDA 表示直接测定证据，IEA 表示电子注释，二者的来源与含义不同。"
+        ],
+        [
+          "保存检索范围",
+          "保留 GO ID、对象编号、物种、关系、证据代码、出处、筛选条件和下载日期。核对导出的行数是注释条数还是不同对象数。"
+        ]
+      ],
+      "deliver": "能写出一条带证据代码和出处的具体注释。若只有词条定义，结论停在“该术语表示什么”。",
+      "caution": "缺少注释不能推出某种功能不存在。该站核对时有访问验证，备用 QuickGO 可核实术语。方法与证据代码按 GO 官方说明解释。",
+      "refs": [
+        [
+          "GO · 注释阅读指南",
+          "https://geneontology.org/docs/go-annotations/",
+          "了解关系、NOT 修饰符及注释规则。"
+        ],
+        [
+          "GO · 证据代码表",
+          "https://geneontology.org/docs/guide-go-evidence-codes/",
+          "对照实验、推断、作者声明和电子注释。"
+        ],
+        [
+          "QuickGO · GO:0005886",
+          "https://www.ebi.ac.uk/QuickGO/term/GO:0005886",
+          "备用术语页，可核对名称与定义。"
+        ]
+      ],
+      "related": [
+        "suba",
+        "uniprot",
+        "interpro"
+      ]
+    },
+    "suba": {
+      "kind": "网站",
+      "demo": ["打开 Factsheet", "https://suba.live/factsheet.html?id=AT4G33430.1"],
+      "title": "判断拟南芥定位结论来自预测、实验还是综合判断",
+      "why": "SUBA5 把拟南芥蛋白的不同定位来源分开呈现。适合检查一条看似一致的定位结论，究竟依赖多少独立文献。",
+      "alternative": "需要规范术语与证据代码时查 AmiGO。需要看组织中的表达图时用 ePlant，表达强弱不能直接回答亚细胞定位。",
+      "example": "AT4G33430.1",
+      "steps": [
+        [
+          "确定查询对象",
+          "在 Quick Search 输入完整编号，打开对应 Factsheet。先确认模型后缀与名称。只有位点号时核对可能存在的多个模型。"
+        ],
+        [
+          "读综合结果",
+          "在 Subcellular Consensus 中看 SUBAcon，再与 Predictors、External Curations 分开记录。示例的综合定位显示 plasma membrane。"
+        ],
+        [
+          "追到实验文献",
+          "进入 Experimental Localisations and PPI，分看 FP 和 MS/MS 记录。跟到 PMID，记住原论文的研究对象和证据类型。PPI 记录本身不能替代定位证据。"
+        ],
+        [
+          "整理冲突",
+          "把预测、实验类别、引用和综合判断分别列出。按 PMID 合并同一论文的重复来源，保留相互矛盾和条件不同的结果。"
+        ]
+      ],
+      "deliver": "示例可写为“SUBAcon 的定位共识为质膜”，另附核实过的实验出处。若只读了共识栏，不把它写成自己的实测结论。",
+      "caution": "多个预测工具可能复用了相同信息。共识值、预测票数和独立论文数是三种不同信息。未匹配时先检查位点与模型后缀。",
+      "refs": [
+        [
+          "SUBA5 · 官方完整手册",
+          "https://suba.live/help/complete.html",
+          "从快速检索、条件组合到结果表与详情页。"
+        ],
+        [
+          "SUBA5 · 示例 Factsheet",
+          "https://suba.live/factsheet.html?id=AT4G33430.1",
+          "查综合结果、外部注释和实验来源。"
+        ]
+      ],
+      "related": [
+        "go",
+        "tair",
+        "eplant"
+      ]
+    },
+    "plantreactome": {
+      "kind": "网站",
+      "title": "读通路图时区分人工整理和跨物种推断",
+      "why": "Plant Reactome 把过程拆成有出处的具体事件，也提供基于参考物种的投射。对照不同植物的资料时，可检查图中某一事件的依据。",
+      "alternative": "查术语含义用 GO，查蛋白条目用 UniProt。如果问题是证据来自哪篇实验论文，应沿事件参考文献回原文。",
+      "example": "photosynthesis",
+      "steps": [
+        [
+          "固定通路和物种",
+          "在 Pathway Browser 以示例词检索。查看结果类型，选择通路，再查看当前 Species。先记录参考物种、通路名和稳定编号。"
+        ],
+        [
+          "从图进入单个事件",
+          "在左侧层级展开目标分支，选择图内的反应或事件，读详情、说明和 References。区分整个通路的综述文献与该事件的直接文献。"
+        ],
+        [
+          "核对来源性质",
+          "看是否标为 inferred、orthology 或其他投射信息。进入另一物种前先记下参考事件。站方说明以人工整理的水稻通路为重要参考。"
+        ],
+        [
+          "保存可追溯出处",
+          "记录目标物种、稳定编号、参考事件、推断标记、原始文章和访问日期。保存图时保留物种标签及图例。"
+        ]
+      ],
+      "deliver": "同一行清楚列出“哪种植物、哪个事件、参考来源、证据类型”。把目标物种已有研究与参考物种投射分开陈述。",
+      "caution": "图中出现节点不能单独证明目标物种里已被实验证实。图中缺少某条记录也可能来自注释或版本差异。",
+      "refs": [
+        [
+          "Plant Reactome · 用户指南",
+          "https://plantreactome.gramene.org/Website/index.php?option=com_content&view=article&id=39&Itemid=303&lang=en",
+          "从资料库、通路图进入事件记录。"
+        ],
+        [
+          "官方 · 推断机制",
+          "https://plantreactome.gramene.org/index.php?option=com_content&view=article&id=68&Itemid=270&lang=en",
+          "理解参考物种、同源投射与推断限制。"
+        ],
+        [
+          "官方 · 课程与录像",
+          "https://plantreactome.gramene.org/index.php?option=com_content&view=article&id=116&Itemid=445&lang=en",
+          "从知识库概览进一步学习图与资料来源。"
+        ]
+      ],
+      "related": [
+        "rice",
+        "go",
+        "uniprot"
+      ]
+    },
+    "structure": {
+      "kind": "站内",
+      "demo": ["看原始记录", "https://www.rcsb.org/structure/8WEC"],
+      "title": "拿到 PDB 编号，快速核对结构和配套论文",
+      "why": "结构速查把 RCSB PDB 的题名、方法、分辨率、首次公开日和论文放在一屏，适合读图注时核对编号。查询需要联网。",
+      "alternative": "要查组装体、链、验证报告和修订记录时直接转 RCSB PDB。只有基因名时先从「蛋白信息」取得线索。",
+      "example": "8WEC",
+      "steps": [
+        [
+          "选择合适入口",
+          "在「蛋白与结构」打开「结构速查」。点拟南芥示例 8WEC，或输入四位编号。对应的扩展形式 pdb_00008wec 也可用。"
+        ],
+        [
+          "核对三项",
+          "依次看条目标题、实验方法与分辨率。本例标题包含 MIK2、BAK1 和 SCOOP12，方法为 X-RAY DIFFRACTION，分辨率为 3.1 Å。"
+        ],
+        [
+          "确认出处",
+          "在「关联论文」核对题名和 DOI，用「在站内查阅」回到题录。若显示多条结构，按论文图注逐个核对所用编号。"
+        ],
+        [
+          "按用途继续",
+          "点「查看三维结构」检查展示，点「RCSB PDB 记录」看原始条目。要从 BAK1 反查，切到「蛋白信息」，限定拟南芥，打开 Q94F62 的实验结构列表。"
+        ]
+      ],
+      "deliver": "保留 PDB 8WEC、DOI 10.1038/s41477-024-01836-3 和方法。示例结构于 2024-11-06 公开，论文于 11 月 7 日在线发表。",
+      "caution": "查不到时分开处理编号无效、网络失败和预览图片加载失败。图片打不开时仍可检查原始条目。离线文件不会自动带齐结构数据库。",
+      "refs": [
+        [
+          "植研集 · 蛋白信息",
+          "https://hegreushioda-cmyk.github.io/plantkit/#protein",
+          "先核对物种和蛋白编号，再找对应 PDB。"
+        ],
+        [
+          "RCSB · 8WEC 原始条目",
+          "https://www.rcsb.org/structure/8WEC",
+          "核实标题、方法、公开日和关联论文。"
+        ],
+        [
+          "RCSB · 8WEC 三维视图",
+          "https://www.rcsb.org/3d-view/8WEC",
+          "核对显示中的具体组装体。"
+        ]
+      ],
+      "related": [
+        "pdb",
+        "uniprot",
+        "molstar"
+      ]
+    },
+    "pdb": {
+      "kind": "网站",
+      "demo": ["打开 8WEC", "https://www.rcsb.org/structure/8WEC"],
+      "title": "同篇论文有多条结构，哪一条能支持这张图？",
+      "tags": "PDB 晶体结构 Biological Assembly 结构下载",
+      "why": "RCSB PDB 可以把实验记录、分子组成、组装体、原始论文和验证资料放在同一条目中核对。当 DOI 对应多个编号时，先确认图里实际展示的对象。",
+      "alternative": "只核对编号和论文时先用结构速查。查电镜密度图用 EMDB。检索页也可能包含计算模型，需先识别记录类别。",
+      "example": "8WEC",
+      "steps": [
+        [
+          "按记录核实题名",
+          "搜索编号，查看标题、物种与 Literature 的 Primary Citation。示例指向 Wu 等 2024 年的论文。同一 DOI 还关联 8WEB 等其他结构。"
+        ],
+        [
+          "确认实体与组装",
+          "在 Macromolecules 按实体核对名称、链和物种。再看 Biological Assembly 及其编号。非对称单元与生物学组装体可能不同。"
+        ],
+        [
+          "核对证据类型",
+          "在 Experimental Data Snapshot 查看 Method 和 Resolution，必要时打开验证报告。Starting Model 描述起始模型，不能用来代替实验方法。"
+        ],
+        [
+          "留下可复查出处",
+          "保留 PDB ID、组装体、原论文 DOI 和图号。需要文件时在 Download Files 中区分完整条目和按组装体提供的文件，保留文件类型。"
+        ]
+      ],
+      "deliver": "8WEB 的 1.95 Å 条目是 MIK2 胞外结构域。8WEC 的 3.10 Å 条目同时有 MIK2、BAK1 胞外结构域与 SCOOP12。核对三者复合物时应先检查组成。",
+      "caution": "分辨率高不能替代组分匹配。若引用的是已发表配图，回原图注核实具体编号和版权许可，避免把自绘与转载混在一起。",
+      "refs": [
+        [
+          "PDB-101 · 组装体",
+          "https://pdb101.rcsb.org/learn/guide-to-understanding-pdb-data/biological-assemblies",
+          "对照 biological assembly 和 asymmetric unit。"
+        ],
+        [
+          "RCSB · 结构质量指南",
+          "https://www.rcsb.org/docs/general-help/assessing-the-quality-of-3d-structures",
+          "解释不同方法的质量指标和验证报告。"
+        ],
+        [
+          "PDB-101 · 视频课程",
+          "https://pdb101.rcsb.org/learn/videos",
+          "按主题学习检索、展示和记录解读。"
+        ]
+      ],
+      "related": [
+        "structure",
+        "emdb",
+        "pymol"
+      ]
+    },
+    "emdb": {
+      "kind": "网站",
+      "demo": ["查看电镜图记录", "https://www.ebi.ac.uk/emdb/EMD-6617"],
+      "title": "把冷冻电镜密度图与对应的坐标模型配对",
+      "why": "EMDB 记录三维电镜图、公开元数据和验证报告。PDB 标识坐标模型。需要说明论文配图究竟来自哪一张图、用了哪个模型时，两边都要保留。",
+      "alternative": "仅查论文和坐标信息可以先用 RCSB PDB。遇到 EMD 编号或需要核实图数据版本时回 EMDB。",
+      "example": "EMD-6617",
+      "steps": [
+        [
+          "定位原始记录",
+          "在 EMDB 输入完整 EMD 编号。没有编号时可在高级检索按出版物、作者或关联模型查，再核对对象和标题。"
+        ],
+        [
+          "核实样本与方法",
+          "阅读 Overview 与 Sample，记录物种、EM method、分辨率及公开日期。示例是菠菜 PSII-LHCII，单颗粒电镜，页面列示 3.2 Å。"
+        ],
+        [
+          "双向核对模型",
+          "在 Fitted models 找 3JCU，转到 PDB 条目，再核实它指向 EMD-6617。若列出多个模型，按原文说明记录各自对应关系。"
+        ],
+        [
+          "选择报告",
+          "在 Validation 或 Download 区分 Map-only 和 Map-model 类报告。前者关注图本身，后者针对具体图与模型。引用时写明检查了哪份。"
+        ]
+      ],
+      "deliver": "保留“EMD-6617 / PDB 3JCU / Spinacia oleracea / 3.2 Å”和原文出处。图本身与拟合模型分别保存标识。",
+      "caution": "全局分辨率无法说明所有局部区域同样清楚。未列出模型时保留图编号，不要从题名相似的另一篇论文补填。",
+      "refs": [
+        [
+          "EMDB · EMD-6617",
+          "https://www.ebi.ac.uk/emdb/EMD-6617",
+          "核对示例的 Overview、Fitted models 和验证文件。"
+        ],
+        [
+          "EMDB · 检索字段指南",
+          "https://www.ebi.ac.uk/emdb/documentation/search",
+          "核实编号、实验类型或出版物的检索入口。"
+        ],
+        [
+          "EMDB · 官方教程集",
+          "https://www.ebi.ac.uk/emdb/tutorials",
+          "专题讲解与演示，按记录和验证需求选读。"
+        ]
+      ],
+      "related": [
+        "pdb",
+        "molstar",
+        "structure"
+      ]
+    },
+    "afdb": {
+      "kind": "网站",
+      "title": "看预测模型时，分清局部置信度与区域相对位置",
+      "why": "AlphaFold DB 适合查已公开的预测模型及其置信度。写作或做图时，应把模型来源、版本和不确定性与实验结构分开标注。",
+      "alternative": "如果要引用实验方法、组装体或原始结构论文，查 PDB。需要确认检索对象的物种与编号，先查 UniProt。",
+      "example": "Q94F62",
+      "steps": [
+        [
+          "按蛋白编号定位",
+          "用 UniProt accession 查询公开记录，确认物种和条目。示例的预测模型编号是 AF-Q94F62-F1。记录页若显示多个版本，标明实际引用的版本。"
+        ],
+        [
+          "读局部图例",
+          "看结构着色旁的 pLDDT 图例。在这个尺度上，分值越高，模型对局部结构越有信心。保留图例，不把颜色解释成表达量或实测分辨率。"
+        ],
+        [
+          "检查区域间关系",
+          "查看 Predicted Aligned Error（PAE）图，按两个轴的标注解释。两个区域各自局部置信度高，并不保证它们的相对位置可靠。"
+        ],
+        [
+          "写清来源",
+          "记录模型 ID、版本、访问日、所展示内容和置信度说明。如果同图还有 PDB 结构，分别标明预测与实验来源。"
+        ]
+      ],
+      "deliver": "图注应能区分“Q94F62 的预测模型”和“8WEC 的实验复合物”。保留原图例及依据，勿把 pLDDT 当作以 Å 表示的分辨率。",
+      "caution": "低置信度表示该模型在这里不确定。单凭低分不能断言特定构象或功能。预测图也不能替代已发表的直接证据。",
+      "refs": [
+        [
+          "EMBL-EBI · 查询预测模型",
+          "https://www.ebi.ac.uk/training/online/courses/alphafold/accessing-and-predicting-protein-structures-with-alphafold/accessing-predicted-protein-structures-in-the-alphafold-database/",
+          "定位已有记录、页面信息与数据库导航。"
+        ],
+        [
+          "EMBL-EBI · pLDDT 专题",
+          "https://www.ebi.ac.uk/training/online/courses/alphafold/inputs-and-outputs/evaluating-alphafolds-predicted-structures-using-confidence-scores/plddt-understanding-local-confidence/",
+          "阅读局部置信度和颜色。"
+        ],
+        [
+          "EMBL-EBI · PAE 专题",
+          "https://www.ebi.ac.uk/training/online/courses/alphafold/inputs-and-outputs/evaluating-alphafolds-predicted-structures-using-confidence-scores/pae-a-measure-of-global-confidence-in-alphafold-predictions/",
+          "理解相对位置为何需要单独判断。"
+        ]
+      ],
+      "related": [
+        "uniprot",
+        "pdb",
+        "molstar"
+      ]
+    },
+    "foldseek": {
+      "kind": "在线工具",
+      "title": "阅读公开结构检索结果，判断相似性覆盖了什么",
+      "why": "Foldseek 的检索结果适合补充文献中的结构比较。阅读结果时要把来源、对应范围与评分放在一起，才能知道作者描述的是局部相似还是更广的对应。",
+      "alternative": "已知确切 PDB 编号时直接查原始条目。单纯想展示一条结构时，用 Mol*。查蛋白的整理注释用 UniProt。",
+      "example": "Query　/　Target　/　数据库与日期　/　覆盖范围　/　评分定义",
+      "steps": [
+        [
+          "从公开示例进入",
+          "打开作者的演示视频，对照网页示例结果或论文已公开的结果表。先记示例的查询对象、数据库和检索口径，区分实验结构库与预测模型库。"
+        ],
+        [
+          "读结果列表",
+          "在命中表中找到 Query、Target 与匹配区间。回查目标编号，核实物种、原始数据库和结构来源。编号可能带有链标记，按原样保留。"
+        ],
+        [
+          "对照结果详情",
+          "逐行查看对应范围和可视化，判断显示的是整条记录还是其中一部分。读 E-value、相似性评分或其他列之前，先确认列名、定义和归一化对象。"
+        ],
+        [
+          "留存判断依据",
+          "在可用的表格或报告导出中保留表头、查询日期、数据库名称和两个原始编号。若只有图，补上相关原文和结果行出处。"
+        ]
+      ],
+      "deliver": "对每个引用写明比较对象、覆盖范围、评分名称和原始记录。只把证据支持的范围概括为结构相似。",
+      "caution": "局部结构相似不能单独证明功能、配体或生物学作用相同。网页任务可能是暂存的。公开示例即可练习，不必提交未发表文件。",
+      "refs": [
+        [
+          "项目组 · 操作视频",
+          "https://www.youtube.com/watch?v=k5Rbi22TtOA",
+          "从演示看界面、结果展示和阅读顺序。"
+        ],
+        [
+          "Foldseek · 项目手册",
+          "https://github.com/steineggerlab/foldseek",
+          "参照 Output Search 和 Interactive HTML 章节核对输出。"
+        ],
+        [
+          "Foldseek · 维护者 Wiki",
+          "https://github.com/steineggerlab/foldseek/wiki",
+          "按软件版本和字段查补充说明。"
+        ]
+      ],
+      "related": [
+        "pdb",
+        "afdb",
+        "interpro"
+      ]
+    },
+    "molstar": {
+      "kind": "在线工具",
+      "demo": ["查看 8WEC", "https://www.rcsb.org/3d-view/8WEC"],
+      "title": "在浏览器里核对结构、分子组成与显示范围",
+      "why": "Mol* 适合在无需安装桌面软件的情况下旋转结构、识别链与组装体，并保存当前视图。RCSB 的 3D View 使用 Mol*，部分控件名称与独立版不同。",
+      "alternative": "要把选择与序列注释联动，可用 iCn3D。需要用命令批量重现同一出图样式时，用 PyMOL。",
+      "example": "8WEC",
+      "steps": [
+        [
+          "打开一个已知条目",
+          "在独立查看器的 Download Structure 选择 PDB 来源并填入示例，或点「查看 8WEC」打开 RCSB 3D View。先确认标题和当前 Assembly。"
+        ],
+        [
+          "建立整体视图",
+          "拖动旋转、滚轮缩放，需要时用 Reset Camera 回到全景。先按链观察颜色与图例，再用序列面板核对目标实体。"
+        ],
+        [
+          "控制显示范围",
+          "进入 Selection Mode，先指定选择层级，再选目标链。到 Components 看当前显示的组分，临时隐藏其他组分。恢复全景后确认没有误删对象。"
+        ],
+        [
+          "留下可复查的图",
+          "从截图菜单导出图像。图外记录 PDB ID、组装体、显示的链、着色依据和视角说明。希望以后继续编辑时还要保存会话。"
+        ]
+      ],
+      "deliver": "得到一张全景、一张有明确范围的局部展示和一份会话。每张图都能解释表示了哪些对象、隐去了哪些对象。",
+      "caution": "观察方向变化不代表结构发生变化。若切换组装体、选择层级或表示方式，重新确认当前图层。移动端空间有限时可用下方教程对照桌面控件。",
+      "refs": [
+        [
+          "RCSB · Mol* 界面总览",
+          "https://www.rcsb.org/docs/3d-viewers/mol*/getting-started",
+          "看面板、操作方式和整体展示视频。"
+        ],
+        [
+          "RCSB · 选择操作",
+          "https://www.rcsb.org/docs/3d-viewers/mol*/making-selections",
+          "区分默认模式、选择模式和层级。"
+        ],
+        [
+          "RCSB · 常用操作",
+          "https://www.rcsb.org/docs/3d-viewers/mol*/common-actions",
+          "调整显示、视角、截图与保存。"
+        ]
+      ],
+      "related": [
+        "pdb",
+        "icn3d",
+        "pymol"
+      ],
+      "more": [
+        {
+          "title": "交接一张视图 · 截图、状态和会话怎么选",
+          "why": "同事要继续调整视角，与只需一张幻灯片插图，交付物不同。这里以 RCSB 的 Mol* 界面为例，独立版可在状态或会话控制中找到相应选项。",
+          "example": "8WEC_assembly1_overview.molx",
+          "steps": [
+            [
+              "先定展示范围",
+              "在 8WEC 的三维视图中核对当前组装体。如果文件名要写 assembly1，确认当前确实是 Assembly 1。记录实际显示的链和图例。"
+            ],
+            [
+              "仅交付图片",
+              "在 Screenshot 菜单检查导出范围、尺寸和背景，再下载图片。用普通图片查看器复核标题、图例和被裁掉的边缘。"
+            ],
+            [
+              "需要重建视图",
+              "在状态保存区域选 State，通常得到 .molj。它记录加载与显示指令，重新打开时仍依赖原数据来源。若原文件只在自己电脑上，另一台设备可能找不到。"
+            ],
+            [
+              "需要连同数据交接",
+              "选 Session，通常得到 .molx，包含结构数据和显示设置。用 Open 在新的空白查看器中读回，对照原截图的组装体、可见对象和视角。"
+            ]
+          ],
+          "deliver": "图片供阅读，会话供继续操作。保留来源页和文件名，便于软件版本变化后找回原记录。",
+          "caution": "保存会话可能把原始数据一起交给接收者。分享前只保留有权分享的内容。截图和自行记录的相机角度无法完整替代会话。",
+          "refs": [
+            [
+              "RCSB · Mol* 情景问答",
+              "https://www.rcsb.org/docs/3d-viewers/mol*/faqs-scenarios",
+              "查看保存、重开、多个视角和常见显示问题。"
+            ],
+            [
+              "RCSB · 操作速查",
+              "https://www.rcsb.org/docs/3d-viewers/mol*/mol*-cheat-sheet",
+              "查看控制键和界面位置。"
+            ],
+            [
+              "打开示例 · 8WEC",
+              "https://www.rcsb.org/3d-view/8WEC",
+              "用公开记录演练保存和读回。"
+            ]
+          ]
+        }
+      ]
+    },
+    "icn3d": {
+      "kind": "在线工具",
+      "title": "把三维展示、二维示意和一维注释对到同一对象",
+      "why": "iCn3D 的不同视图共享选择范围。别人给了一幅结构图，想核对着色对应哪条链、哪些注释时，可以在同一个查看器来回确认。",
+      "alternative": "只浏览结构或组装体时优先用 RCSB 内嵌的 Mol*。需要一组版式固定的独立插图时可选 PyMOL。",
+      "example": "8WEC",
+      "steps": [
+        [
+          "载入已公开结构",
+          "在入口用 PDB ID 和 Load 打开示例，或从 File 的编号入口加载。对照原始条目确认组装范围与链标识。"
+        ],
+        [
+          "展开联动视图",
+          "在 Analysis 中找 Seq. & Annotations 和 2D Diagram。不同版本可能写成 Sequences & Annotations。核对当前面板显示的对象。"
+        ],
+        [
+          "检查选择与样式",
+          "在序列区选一条链或使用 Defined Sets，在三维窗口观察高亮。用 Style、Color 调整当前选择。若只想检查所选对象，临时打开 View Only Selection。"
+        ],
+        [
+          "保存并重开",
+          "恢复希望交付的显示范围。选 File → Save File → iCn3D PNG Image，另存原始文件。用 File → Open File 导入这张原始 PNG，检查视图是否还原。"
+        ]
+      ],
+      "deliver": "一张可读的静态图、一份可恢复的原始 PNG，以及 PDB 编号与所选范围。操作日志能辅助复现。",
+      "caution": "默认可能选中全部对象。若改色范围不对，先查当前选择。核对日 NCBI 页面直连受限，以上位置依据项目方手册与公开教程。",
+      "refs": [
+        [
+          "NCBI · iCn3D 操作指南",
+          "https://github.com/ncbi/icn3d",
+          "含加载、选择、保存和分享，主站受限时可查。"
+        ],
+        [
+          "NCBI · 视频和课件",
+          "https://www.ncbi.nlm.nih.gov/Structure/icn3d/icn3d.html#videos",
+          "官方课程入口，当前网络未直连成功。"
+        ],
+        [
+          "LibreTexts · iCn3D 系列",
+          "https://bio.libretexts.org/Bookshelves/Biochemistry/Fundamentals_of_Biochemistry_(Jakubowski_and_Flatt)/Fundamentals_of_Biochemistry_Vol._V_-_Problems/iCn3D_Molecular_Modeling_Tutorials",
+          "按课程章节练习界面、选择和图像阅读。"
+        ]
+      ],
+      "related": [
+        "molstar",
+        "pdb",
+        "pymol"
+      ],
+      "more": [
+        {
+          "title": "交付可重开的 iCn3D 图，避免丢失视图状态",
+          "why": "普通截图只保留像素。iCn3D 自己生成的特定 PNG 能带回显示指令。公开链接、可重开 PNG 和用于排版的副本应分开处理。",
+          "example": "8WEC_original.png　/　8WEC_layout.png",
+          "steps": [
+            [
+              "记录当前选择",
+              "确认三维窗口、注释面板与选中链一致。预留一张全景作为对照。把编号、显示范围和颜色含义写在独立图注里。"
+            ],
+            [
+              "保留原始 PNG",
+              "使用程序的 iCn3D PNG Image，保留下载原件以及随附的 HTML（如生成）。另复制一份供裁切、标字和压缩。"
+            ],
+            [
+              "分开验证两种用途",
+              "在空白 iCn3D 页面通过 File → Open File 载入原始 PNG。查看同一对象、视角和颜色能否恢复。排版副本只用普通图片查看器检查。"
+            ],
+            [
+              "确需分享时",
+              "对公开记录可查看 File → Share Link 生成的指令与链接。先核实链接中包含的识别信息和原数据是否仍可在线访问。非公开资料不使用公开链接。"
+            ]
+          ],
+          "deliver": "将原始可重开图、排版副本、来源编号与图注一起归档。仅有 PDF 里的图片时，不假定仍能导入还原。",
+          "caution": "社交软件重压缩、截图、转码可能丢掉内嵌信息。即使指令还在，重载远程数据也可能需要联网。",
+          "refs": [
+            [
+              "NCBI · Save your work",
+              "https://github.com/ncbi/icn3d",
+              "在项目说明中查保存、重开和原始链接。"
+            ],
+            [
+              "LibreTexts · 系列教程",
+              "https://bio.libretexts.org/Bookshelves/Biochemistry/Fundamentals_of_Biochemistry_(Jakubowski_and_Flatt)/Fundamentals_of_Biochemistry_Vol._V_-_Problems/iCn3D_Molecular_Modeling_Tutorials",
+              "对照截图和练习检查自己的操作。"
+            ]
+          ]
+        }
+      ]
+    },
+    "pymol": {
+      "kind": "桌面软件",
+      "demo": ["下载示例 CIF", "https://files.rcsb.org/download/8WEC-assembly1.cif"],
+      "title": "做一张能重新生成的组会结构图",
+      "tags": "PyMOL安装 结构出图 论文配图",
+      "why": "PyMOL 可以把选定的显示方式、颜色、相机角度和输出尺寸保存到会话或命令文件。需要多轮改图、固定样式或交接重绘时尤其合适。",
+      "alternative": "只读一张结构图，Mol* 可直接用。需要联动一维注释与三维展示，先试 iCn3D。",
+      "example": "8WEC-assembly1.cif",
+      "steps": [
+        [
+          "确认版本与许可",
+          "官网下载页提供平台安装包，先核实课题组或个人的使用许可。商业发行版与开源版本的安装及支持不同。按下方官方说明选择对应系统版本。"
+        ],
+        [
+          "保留原始来源",
+          "在 RCSB 的 8WEC 记录用 Download Files 选 Biological Assembly 1 的 CIF 文件。若下载的是 .gz，先解压，保留原始文件名、条目地址、组装号与日期。"
+        ],
+        [
+          "新会话中打开",
+          "先保存手头工作，再用 File → Open 读入文件。核对对象和链。若要逐行复现下一节命令，直接从空白窗口执行 load，不要重复打开。"
+        ],
+        [
+          "分别留存源文件、脚本、会话和图片",
+          "把原始公开记录、命令脚本 .pml、可继续编辑的会话 .pse 和最终图片分开保存。另留一条简短图注，写明颜色、数据来源和软件版本。"
+        ]
+      ],
+      "deliver": "目标是得到一张能解释每种颜色的图、一份可重新打开的会话，以及能从原始资料重新生成视图的命令记录。",
+      "caution": "只从可信来源打开脚本和会话。以下专题用公开结构做显示与出图练习。PyMOL 会执行命令，使用独立空目录，避免覆盖已有同名文件。",
+      "refs": [
+        [
+          "PyMOL 官方 · 安装与支持",
+          "https://pymol.org/pymol-support/",
+          "操作系统要求、许可及常见启动问题。"
+        ],
+        [
+          "PyMOL Wiki · 系统练习",
+          "https://pymolwiki.org/Practical_Pymol_for_Beginners",
+          "社区编写，含界面、选择、显示与制图练习。"
+        ],
+        [
+          "官方 · 命令参考",
+          "https://pymol.org/pymol-command-reference/",
+          "按命令名核对参数，不同发行版以本机 help 为准。"
+        ]
+      ],
+      "related": [
+        "pdb",
+        "molstar",
+        "icn3d"
+      ],
+      "more": [
+        {
+          "title": "准备视图 · 从公开的 8WEC 组装体开始",
+          "demo": ["下载示例 CIF", "https://files.rcsb.org/download/8WEC-assembly1.cif"],
+          "tags": "打开CIF 设置背景 load cartoon",
+          "why": "这一节固定输入文件、对象名和显示方式。命令均输入 PyMOL 的命令行。先确认当前目录能找到文件，后两节沿用同一会话。",
+          "example": "load 8WEC-assembly1.cif, fig8\nhide everything, fig8\nshow cartoon, fig8\nbg_color white\norient fig8",
+          "steps": [
+            [
+              "检查工作目录",
+              "将解压后的 8WEC-assembly1.cif 放进专用文件夹。在 PyMOL 命令行输入 pwd 看当前目录。若不同，使用 cd 切换到该文件夹，或在 load 后写完整路径。"
+            ],
+            [
+              "加载并命名",
+              "执行第一行。对象列表中应有 fig8。这里用明确的短名，后续命令不依赖软件从文件名自动推断的名称。"
+            ],
+            [
+              "只改变表示方式",
+              "第二行隐藏该对象的当前表示，第三行显示 cartoon。检查是否出现整体轮廓。bg_color white 改背景，orient 重新设置观察方向。"
+            ],
+            [
+              "核对输入文件",
+              "打开序列栏或对象信息，确认本例组装体的蛋白链为 A、B、C。程序还可能列出非蛋白链，不应按链名总数推断蛋白数。"
+            ]
+          ],
+          "deliver": "白底、卡通表示、一个名为 fig8 的对象。核实输入来源后再运行下一节的配色。",
+          "caution": "如果看见重复对象，先检查是否既用菜单打开又执行了 load。无图时核对路径、对象是否启用和当前显示方式。",
+          "refs": [
+            [
+              "RCSB · 8WEC",
+              "https://www.rcsb.org/structure/8WEC",
+              "从 Download Files 选择正确的组装体。"
+            ],
+            [
+              "PDB-101 · 组装体",
+              "https://pdb101.rcsb.org/learn/guide-to-understanding-pdb-data/biological-assemblies",
+              "查清输入文件与网页预览的范围差别。"
+            ],
+            [
+              "官方 · 命令参考",
+              "https://pymol.org/pymol-command-reference/",
+              "查 load、hide、show、orient 的用法。"
+            ]
+          ]
+        },
+        {
+          "title": "按链着色，保存可以回到的视角",
+          "tags": "按链上色 改颜色 配色 视角 锁定角度 get_view",
+          "why": "在同一个 fig8 对象上，先把链与图例对应，再保存视角。这里的颜色只用于区分对象，没有表达活性、置信度或强度。",
+          "example": "color forest, fig8 and chain A\ncolor marine, fig8 and chain B\ncolor orange, fig8 and chain C\nzoom fig8, 3\nscene overview, store",
+          "steps": [
+            [
+              "限定选择",
+              "每行都包含 fig8 和链名。这样即使会话另有可见对象，也不会误把同名链一起改色。前三行逐条执行，观察哪部分发生变化。"
+            ],
+            [
+              "复核图例",
+              "原始记录中 A 链对应 MIK2，B 链对应 BAK1，C 链对应 SCOOP12。本例依次为森林绿、蓝色、橙色。正式用图时把链号与颜色并列记录。"
+            ],
+            [
+              "保存视角",
+              "用 zoom 调整边缘留白。旋转到需要的角度后，再执行 scene overview, store。临时转动视图后用 scene overview, recall 恢复。"
+            ],
+            [
+              "保留相机参数",
+              "如果做过手动旋转，执行 get_view。将输出的完整 set_view 命令连同数字写入 .pml 的出图命令之前，方便精确复用。"
+            ]
+          ],
+          "deliver": "重新调用 overview 后，链颜色、显示范围和相机角度可复查。保留文字图例，供灰度打印或色觉差异时辨认。",
+          "caution": "更换条目或组装文件后不要照搬 A、B、C 的含义。若颜色都没变，检查对象名和选择范围，再检查是否使用了固定的 cartoon_color。",
+          "refs": [
+            [
+              "PyMOL Wiki · 选择语法",
+              "https://pymolwiki.org/Selection_Algebra",
+              "查对象和链选择条件的组合。"
+            ],
+            [
+              "PyMOL Wiki · Scene",
+              "https://pymolwiki.org/Scene",
+              "保存、回调和更新视角。"
+            ],
+            [
+              "PyMOL Wiki · Get View",
+              "https://pymolwiki.org/Get_View",
+              "记录可重复使用的相机参数。"
+            ]
+          ]
+        },
+        {
+          "title": "输出 PNG、会话和可重跑的命令文件",
+          "tags": "输出图片 导出图片 出图 分辨率 300dpi 高清图 保存会话 PML PSE",
+          "why": "先保存可编辑的会话，再导出定尺寸插图。此例输出 1800 × 1200 像素，按 300 dpi 排版时对应约 15.2 × 10.2 厘米。",
+          "example": "save 8WEC_overview.pse\npng 8WEC_overview.png, width=1800, height=1200, dpi=300, ray=1",
+          "steps": [
+            [
+              "确认文件名",
+              "在可写、无同名文件的工作目录使用示例。第一行保存 .pse，会话保留对象与展示设置。将要展示的视图恢复到正确角度。"
+            ],
+            [
+              "输出并检查裁切",
+              "第二行渲染 PNG。画布宽高比为 3∶2，尽量先把视窗调到相近比例。用独立图片查看器核对像素尺寸、背景和边缘。"
+            ],
+            [
+              "整理命令文件",
+              "把本章三段命令依次存入纯文本 overview.pml，保留一行一条。新目录放同一份输入 CIF，从空白会话执行 @overview.pml，比较新图与原图。"
+            ],
+            [
+              "交接出处",
+              "随图交付图注和来源。若要改稿，再附自己生成的 .pml、会话及软件版本。接收者应能从源文件重建，或打开 .pse 继续调整。"
+            ]
+          ],
+          "deliver": "确认输出像素为 1800 × 1200，重新打开 .pse 仍能回调 overview。只调 dpi 标签不会增加实际像素。",
+          "caution": "渲染耗时可先降低像素做预览。若新图被裁切，在预期画布比例下重新调整留白与视角。交付前检查脚本有无本机私人路径。",
+          "refs": [
+            [
+              "PyMOL Wiki · PNG",
+              "https://pymolwiki.org/Png",
+              "尺寸、DPI、光线渲染与文件名。"
+            ],
+            [
+              "PyMOL Wiki · Save",
+              "https://pymolwiki.org/Save",
+              "会话和文件类型。"
+            ],
+            [
+              "PyMOL Wiki · 运行脚本",
+              "https://pymolwiki.org/Running_Scripts",
+              "区分命令文件与其他脚本类型。"
+            ]
+          ]
+        }
+      ]
+    },
+    "eplant": {
+      "kind": "在线工具",
+      "title": "读拟南芥表达图前，先确认材料、图层和色标",
+      "why": "ePlant 把同一基因的基础信息、文献与多个表达图层放在一起。适合迅速定位某篇论文里表达图的资料来源和显示方式。",
+      "alternative": "核对命名与模型先回 TAIR。要回答蛋白质定位问题时看 SUBA，不用器官表达图代替定位证据。",
+      "example": "AT5G60200",
+      "steps": [
+        [
+          "选择基因",
+          "在左侧基因搜索中输入示例编号，确认显示 ABI3 与拟南芥。核对基因名后，用视图下拉菜单切换。新版与旧版的布局可能不同。"
+        ],
+        [
+          "选择问题对应的视图",
+          "Plant eFP 用于全株或组织概览。Tissue & Experiment eFP 按数据集查看组织及实验信息。先看数据源、样本标签和单位。"
+        ],
+        [
+          "对照图例和数值",
+          "读颜色范围、缺失值图例和当前显示模式。鼠标移到组织图形时，核对可见的数值和条件。跨图比较时检查两边色标范围是否一致。"
+        ],
+        [
+          "保存上下文",
+          "保留基因编号、视图名、数据集、组织、色标和文献。旧版如有 Citation and Experiment Information 或 Download Raw Data，可用来补记来源和原始表。"
+        ]
+      ],
+      "deliver": "图注包含对象、数据集、显示模式及图例。复核人能区分单图相对颜色与可跨图比较的同尺度数值。",
+      "caution": "灰色、空白或加载失败时先查图例和数据状态，不填零。旧版的 Global、Local 或 Custom 色标可能让相同颜色对应不同数值。",
+      "refs": [
+        [
+          "开发团队 · Using ePlant",
+          "https://github.com/BioAnalyticResource/ePlant",
+          "确认搜索入口与当前支持的视图。"
+        ],
+        [
+          "多伦多大学 BAR · 交互示例",
+          "https://bar.utoronto.ca/eplant/",
+          "对照 ABI3 的组织表达示例与旧版控件。"
+        ]
+      ],
+      "related": [
+        "tair",
+        "suba",
+        "go"
+      ]
+    }
+  }
+}
