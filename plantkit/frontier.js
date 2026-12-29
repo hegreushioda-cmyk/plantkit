@@ -2,7 +2,7 @@
 const frontier=(()=>{
   const D=PlantDiscovery,P=PlantPersonal,S=PlantStudio,{snapshot,digests}=discoveryData;
   const channels={latest:'今日前沿',week:'本周新发现',pre:'最新预印本',pdb:'最新蛋白结构',high:'高相关论文',read:'值得精读',focus:'我关注的研究方向',lab:'课题组最新成果',history:'最近阅读'};
-  let data=snapshot,limit=8,busy=false,message='',status=data.states,refreshKeys=null,refreshStates=null;
+  let data=snapshot,limit=8,busy=false,message='',status=data.states,refreshKeys=null,refreshStates=null,browserRefreshed=false;
   let profile=P.loadProfile(),showDismissed=false,lastRerank=null;
   const compareMap=new Map();
   const seenKey='plantkit:seen:v1';
@@ -385,6 +385,42 @@ const frontier=(()=>{
     `<button role="tab" data-feed="${id}"><span class="tab-label">${icon(railIcons[i])}${label}</span><span class="tab-count"></span></button>`);
   $('#channels').innerHTML=['前沿追踪','筛选与课题组'].map((title,i)=>
     `<div class="rail-group"><h2>${title}</h2>${tabs.slice(4*i,4*i+4).join('')}</div>`).join('');
+  const briefingWrap=document.createElement('div');
+  briefingWrap.className='briefing-entry-wrap';
+  briefingWrap.innerHTML=`<button type="button" id="openBriefing" class="briefing-entry-btn" aria-haspopup="dialog">`+
+    `<span class="tab-label">${icon('book')}专题周报</span>`+
+    `<span class="briefing-entry-badge" id="briefingUnreadBadge" hidden></span>`+
+  `</button>`;
+  $('#channels').after(briefingWrap);
+  function getBriefingContext(){
+    return {
+      snapshot,
+      rows:data.rows,
+      end:D.dateKey(),
+      browserRefreshed,
+      digest,
+      shortJournal,
+      downloadText,
+      openDetail:r=>{if(typeof openReader==='function')openReader(r);},
+      onUnreadChange:syncBriefingBadge,
+      triggerEl:$('#openBriefing')
+    };
+  }
+  function syncBriefingBadge(){
+    const badge=$('#briefingUnreadBadge');
+    if(!badge)return;
+    let count=0;
+    try{count=Number(globalThis.PlantBriefing?.unreadCount?.(getBriefingContext()))||0;}catch{count=0;}
+    badge.textContent=count>0?String(count):'';
+    badge.hidden=count<=0;
+    badge.title=count>0?`近 7 天共 ${count} 项专题未读（同文跨方向分开计）`:'';
+    $('#openBriefing')?.setAttribute('aria-label',count>0?`打开专题周报，${count} 项专题未读`:'打开专题周报');
+  }
+  $('#openBriefing').onclick=()=>{
+    if(globalThis.PlantBriefing?.open)globalThis.PlantBriefing.open(getBriefingContext());
+    else toast('专题周报模块未加载');
+  };
+  syncBriefingBadge();
   $('#frontFocus').innerHTML=D.areas.map((a,i)=>`<div class="area-${i}">
     <label><input type="checkbox" value="${i}" ${focus.includes(i)?'checked':''}><i></i>${esc(a)}</label>
     <button data-area="${i}" aria-label="检索${esc(a)}文献" title="检索${esc(a)}">${icon('search')}</button></div>`).join('');
@@ -418,6 +454,7 @@ const frontier=(()=>{
   };
   window.addEventListener('storage',e=>{
     if(!e.key||e.key===P.STORAGE_KEY){profile=P.loadProfile();updateProfileUI();draw();}
+    syncBriefingBadge();
   });
   $('#featured').addEventListener('click',e=>{
     const fb=e.target.closest('[data-fb]');
@@ -634,7 +671,9 @@ const frontier=(()=>{
       status={...status,...next.states};
       if(!Object.entries(next.states).some(([k,s])=>(lab||k!=='lab')&&s.state!=='failed'))throw Error();
       data={...data,...(lab?{}:{start:w.from,end:w.to}),updatedAt:next.updatedAt,rows:D.merge([...data.rows,...next.rows])};
+      browserRefreshed=true;
       saveVisit();
+      syncBriefingBadge();
       message='本次刷新收到 '+next.rows.length+' 条去重记录，已合并快照。受限来源见下方。';
     }catch{message='刷新未完成，继续使用已有快照。'}
     finally{clearTimeout(timer);busy=false;refreshKeys=refreshStates=null;$('#refreshFront').disabled=false;draw()}
@@ -643,6 +682,9 @@ const frontier=(()=>{
     draw,shortJournal,markSeen,visitStatus,select,lookup,panel,versions,digest,
     getProfile:()=>profile,setFeedback,toggleFeedback,openProfile,
     getAllRows:()=>data.rows,getValidDigestsMap,openCompare,downloadText,
-    renderCompareBar,getCompareSelection:()=>[...compareMap.values()]
+    renderCompareBar,getCompareSelection:()=>[...compareMap.values()],
+    getSnapshot:()=>snapshot,isBrowserRefreshed:()=>browserRefreshed,
+    openBriefing:()=>globalThis.PlantBriefing?.open?.(getBriefingContext()),
+    syncBriefingBadge
   };
 })();

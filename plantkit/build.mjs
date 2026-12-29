@@ -14,8 +14,8 @@ for(const r of snapshot.rows){
 }
 const embed=JSON.stringify({snapshot,digests}).replaceAll('<','\\u003c');
 const text = read('page.html')
-  .replace('/* css */', () => bundle(['site','desk','library','lookup','reader','frontier','studio'],'css'))
-  .replace('/* code */', () => 'const discoveryData='+embed+';\n'+bundle(['discovery','marks','catalog','notes','app','papers','lookup','personal','studio','frontier','reader','desk'],'js'))
+  .replace('/* css */', () => bundle(['site','desk','library','lookup','reader','frontier','studio','briefing'],'css'))
+  .replace('/* code */', () => 'const discoveryData='+embed+';\n'+bundle(['discovery','topics','briefing','marks','catalog','notes','app','papers','lookup','personal','studio','frontier','reader','desk'],'js'))
   .replace('@template', () => asData('blank.xlsx'));
 const bytes = Buffer.byteLength(text, 'utf8');
 const mb = (bytes / (1024 * 1024)).toFixed(2);
