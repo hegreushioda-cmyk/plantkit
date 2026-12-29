@@ -64,6 +64,28 @@ function areasList(){
   return Array.isArray(D?.areas)&&D.areas.length?D.areas:['生物固氮','胞外信号感知与传递','酶的结构与作用机制'];
 }
 
+function sanitizeErrorLabel(raw,bucket){
+  const s=String(raw??'').trim();
+  if(!s)return bucket==='failed'?'查询失败':'';
+  const http=s.match(/^HTTP\s*([345]\d{2})$/i);
+  if(http)return 'HTTP '+http[1];
+  const allowed=new Map([
+    ['连接被重置','连接被重置'],
+    ['请求超时','请求超时'],
+    ['连接失败或响应异常','连接失败或响应异常'],
+    ['查询失败','查询失败'],
+    ['网络异常','网络异常'],
+    ['限流','请求受限']
+  ]);
+  if(allowed.has(s))return allowed.get(s);
+  if(/^(?:timeout|etimedout|aborterror)$/i.test(s))return '请求超时';
+  if(/^(?:econnreset|socket hang up)$/i.test(s))return '连接被重置';
+  if(/^rate[- ]?limit$/i.test(s))return '请求受限';
+  if(/^PubMed\b/i.test(s))return 'PubMed 响应异常';
+  if(/^RCSB\b/i.test(s))return 'RCSB 响应异常';
+  return '上游异常';
+}
+
 function sourceName(key){
   const D=getD();
   return D?.sourceNames?.[key]||key;
@@ -151,7 +173,7 @@ function summarizeUpdate(snapshot,currentRowCount,browserRefreshed=false){
       label,
       count,
       examined,
-      error:safeText(s.error,''),
+      error:sanitizeErrorLabel(s.error,bucket),
       at:safeText(s.at,'')
     };
   });
@@ -181,7 +203,9 @@ function getLevelDistribution(items){
 
 function computeWeekData(ctx){
   const D=getD(),T=getT();
-  const end=ctx?.end||(D?.dateKey?D.dateKey():new Date().toISOString().slice(0,10));
+  const today=D?.dateKey?D.dateKey():new Date().toISOString().slice(0,10);
+  // Always compute the rolling 7-day window from today unless an explicit valid date is supplied; never silently fall back to snapshot.end.
+  const end=(typeof ctx?.end==='string'&&(D?.iso?D.iso(ctx.end):/^\d{4}-\d{2}-\d{2}$/.test(ctx.end)))?ctx.end:today;
   const start=D?.shift?D.shift(end,-6):end;
   const rows=Array.isArray(ctx?.rows)?ctx.rows:(Array.isArray(ctx?.snapshot?.rows)?ctx.snapshot.rows:[]);
   if(!T||typeof T.week!=='function'){
@@ -269,8 +293,64 @@ const ui={
   trackerOk:false,
   dialog:null,
   opener:null,
-  feedback:''
+  feedback:'',
+  updateOpen:null,
+  srcDetailsOpen:false
 };
+
+function defaultUpdateOpen(){
+  if(typeof matchMedia==='function'){
+    try{return matchMedia('(min-width: 768px)').matches;}catch{}
+  }
+  return true;
+}
+
+function isFocusable(el){
+  return !!(el&&el.isConnected&&!el.disabled&&typeof el.focus==='function'&&el.offsetParent!==null);
+}
+
+function captureFocusTarget(dlg){
+  const ae=document.activeElement;
+  if(!ae||!dlg.contains(ae))return null;
+  if(ae.id)return {type:'id',value:ae.id};
+  if(ae.dataset?.bArea!==undefined)return {type:'area',value:String(ae.dataset.bArea)};
+  if(ae.dataset?.bLevel!==undefined)return {type:'level',value:String(ae.dataset.bLevel)};
+  if(ae.dataset?.bExt!==undefined)return {type:'ext',id:String(ae.dataset.bExt),area:String(ae.dataset.bItemArea)};
+  if(ae.dataset?.bDetail!==undefined)return {type:'detail',id:String(ae.dataset.bDetail),area:String(ae.dataset.bItemArea)};
+  if(ae.dataset?.bSelect!==undefined)return {type:'select',value:String(ae.dataset.bSelect)};
+  if(ae.matches?.('.briefing-update-details > summary'))return {type:'selector',value:'.briefing-update-details > summary'};
+  if(ae.matches?.('.briefing-src-details > summary'))return {type:'selector',value:'.briefing-src-details > summary'};
+  return null;
+}
+
+function resolveFocusTarget(dlg,target){
+  if(!target)return null;
+  if(typeof target==='string')return dlg.querySelector(target);
+  if(target.type==='id')return dlg.querySelector('#'+(globalThis.CSS?.escape?CSS.escape(target.value):target.value.replace(/[^a-zA-Z0-9_-]/g,'\\$&')));
+  if(target.type==='area')return [...dlg.querySelectorAll('[data-b-area]')].find(el=>el.dataset.bArea===target.value)||null;
+  if(target.type==='level')return [...dlg.querySelectorAll('[data-b-level]')].find(el=>el.dataset.bLevel===target.value)||null;
+  if(target.type==='ext')return [...dlg.querySelectorAll('a[data-b-ext]')].find(el=>el.dataset.bExt===target.id&&el.dataset.bItemArea===target.area)||null;
+  if(target.type==='detail')return [...dlg.querySelectorAll('button[data-b-detail]')].find(el=>el.dataset.bDetail===target.id&&el.dataset.bItemArea===target.area)||null;
+  if(target.type==='select')return [...dlg.querySelectorAll('input[data-b-select]')].find(el=>el.dataset.bSelect===target.value)||null;
+  if(target.type==='selector')return dlg.querySelector(target.value);
+  return null;
+}
+
+function restoreFocus(dlg,candidates){
+  const fallbacks=[
+    {type:'id',value:'bToggleUnread'},
+    {type:'area',value:String(ui.activeArea)},
+    {type:'id',value:'briefingClose'}
+  ];
+  for(const cand of [...candidates,...fallbacks]){
+    const el=resolveFocusTarget(dlg,cand);
+    if(isFocusable(el)){
+      el.focus({preventScroll:true});
+      return el;
+    }
+  }
+  return null;
+}
 
 function isWelcomed(){
   try{return localStorage.getItem(WELCOME_KEY)==='1';}catch{return true;}
@@ -364,6 +444,12 @@ function ensureDialog(){
 }
 
 function bindDialogEvents(dlg){
+  dlg.addEventListener('toggle',e=>{
+    const t=e.target;
+    if(t?.classList?.contains('briefing-update-details'))ui.updateOpen=!!t.open;
+    else if(t?.classList?.contains('briefing-src-details'))ui.srcDetailsOpen=!!t.open;
+  },true);
+
   dlg.addEventListener('click',e=>{
     const tab=e.target.closest('[data-b-area]');
     if(tab){
@@ -372,8 +458,7 @@ function bindDialogEvents(dlg){
         ui.activeArea=next;
         ui.levelFilter=null;
         announce('');
-        renderDialog();
-        dlg.querySelector(`[data-b-area="${next}"]`)?.focus({preventScroll:true});
+        renderDialog(false,{type:'area',value:String(next)});
       }
       return;
     }
@@ -381,29 +466,27 @@ function bindDialogEvents(dlg){
     if(lvBtn){
       const lv=Number(lvBtn.dataset.bLevel);
       ui.levelFilter=ui.levelFilter===lv?null:lv;
-      renderDialog();
-      dlg.querySelector(`[data-b-level="${lv}"]`)?.focus({preventScroll:true});
+      renderDialog(false,{type:'level',value:String(lv)});
       return;
     }
     if(e.target.closest('#bWelcomeDismiss')){
       setWelcomed();
-      renderDialog();
+      renderDialog(true,[{type:'area',value:String(ui.activeArea)},{type:'id',value:'bToggleUnread'}]);
       return;
     }
     if(e.target.closest('#bToggleUnread')){
       ui.onlyUnread=!ui.onlyUnread;
-      renderDialog();
-      dlg.querySelector('#bToggleUnread')?.focus({preventScroll:true});
+      renderDialog(true,{type:'id',value:'bToggleUnread'});
       return;
     }
     if(e.target.closest('#bShowAll')){
       ui.onlyUnread=false;
-      renderDialog();
+      renderDialog(true,{type:'id',value:'bToggleUnread'});
       return;
     }
     if(e.target.closest('[data-b-action="clear-level"]')){
       ui.levelFilter=null;
-      renderDialog();
+      renderDialog(true,{type:'id',value:'bToggleUnread'});
       return;
     }
     if(e.target.closest('#bMarkAreaRead')){
@@ -411,7 +494,7 @@ function bindDialogEvents(dlg){
       if(group&&group.items.length){
         markAreaAllRead(ui.activeArea,group.items);
         announce(`已将「${areasList()[ui.activeArea]||''}」全部标为已读`);
-        renderDialog();
+        renderDialog(true,[{type:'id',value:'bToggleUnread'},{type:'area',value:String(ui.activeArea)}]);
       }
       return;
     }
@@ -435,15 +518,16 @@ function bindDialogEvents(dlg){
       const item=findItem(area,id);
       if(item){
         markItemRead(area,item.row);
-        // Update unread counters & visual state right away without losing scroll/focus inside the opened tab transition.
-        setTimeout(()=>{if(dlg.open)renderDialog(true);},0);
+        setTimeout(()=>{
+          if(dlg.open)renderDialog(true,[{type:'ext',id,area:String(area)},{type:'id',value:'bToggleUnread'}]);
+        },0);
       }
       return;
     }
     if(e.target.closest('#bClearSel')){
       ui.selectedIds.clear();
       announce('已清空跨专题选择');
-      renderDialog(true);
+      renderDialog(true,[{type:'id',value:'bExportAll'},{type:'area',value:String(ui.activeArea)}]);
       return;
     }
     if(e.target.closest('#bExportSelected')){
@@ -484,8 +568,7 @@ function bindDialogEvents(dlg){
     e.preventDefault();
     ui.activeArea=target;
     ui.levelFilter=null;
-    renderDialog();
-    dlg.querySelector(`[data-b-area="${target}"]`)?.focus({preventScroll:true});
+    renderDialog(false,{type:'area',value:String(target)});
   });
 }
 
@@ -530,11 +613,17 @@ function exportMarkdown(selectedOnly){
   if(typeof globalThis.toast==='function')globalThis.toast(msg);
 }
 
-function renderUpdateHTML(summary,esc){
+function renderUpdateHTML(summary,esc,weekData){
   const {report,sources,counts,updatedAt,start,end,snapshotTotal,browserRefreshed}=summary;
+  const stale=!!(end&&weekData?.end&&end<weekData.end);
+  const outOfWindow=!!(end&&weekData?.start&&end<weekData.start);
+  const shortTime=updatedAt?stamp(updatedAt).replace(/^\d{4}\//,''):'未知时间';
+
   let kpi='';
+  let briefTag='';
   if(report.mode==='diff'){
     const fmt=v=>v===null?'未知':`+${v}`;
+    briefTag=report.added!==null?`新增 ${fmt(report.added)}`:'有更新对比';
     kpi=`<div class="briefing-kpis">
       <span class="briefing-kpi is-added">较上次新增 <b>${esc(fmt(report.added))}</b> 条</span>
       <span class="briefing-kpi is-ft">补充全文标记 <b>${esc(fmt(report.fulltextAdded))}</b> 条</span>
@@ -542,10 +631,19 @@ function renderUpdateHTML(summary,esc){
       <span class="briefing-kpi">快照共 <b>${esc(report.total)}</b> 条</span>
     </div>`;
   }else if(report.mode==='baseline'){
+    briefTag='首次基线';
     kpi=`<div class="briefing-update-note">首次基线快照（暂无上一版对比），当前共 <b>${esc(report.total)}</b> 条；较上次新增与补充全文标记暂不可计。</div>`;
   }else{
+    briefTag='无对比报告';
     kpi=`<div class="briefing-update-note">当前快照未附带自动更新对比报告（兼容旧快照，共 <b>${esc(snapshotTotal)}</b> 条），无法计算较上次的新增与全文补全条数。</div>`;
   }
+
+  const issueChips=[];
+  if(counts.failed)issueChips.push(`<span class="briefing-sum-pill is-failed">${counts.failed} 失败</span>`);
+  if(counts.partial)issueChips.push(`<span class="briefing-sum-pill is-partial">${counts.partial} 部分</span>`);
+  if(counts.empty)issueChips.push(`<span class="briefing-sum-pill is-empty">${counts.empty} 无保留</span>`);
+  if(!issueChips.length&&sources.length)issueChips.push(`<span class="briefing-sum-pill is-ok">来源正常</span>`);
+  if(stale)issueChips.push(`<span class="briefing-sum-pill is-stale">${outOfWindow?'快照已过期':'快照截至'} ${esc(end)}</span>`);
 
   const issuePills=sources.filter(s=>s.bucket==='failed'||s.bucket==='partial'||s.bucket==='empty'||s.bucket==='unknown').map(s=>{
     const meta=s.bucket==='failed'?(s.error||'查询失败'):(s.count!==null?`${s.count}/${s.examined}`:'—')+(s.error?' · '+s.error:'');
@@ -561,25 +659,38 @@ function renderUpdateHTML(summary,esc){
 
   const statusLine=`失败 ${counts.failed} · 部分 ${counts.partial} · 成功无保留 ${counts.empty} · 成功 ${counts.ok}`;
   const coverNote=start&&end?` · 覆盖 ${start} 至 ${end}`:'';
+  const staleNote=stale?`<div class="briefing-update-note is-stale">${outOfWindow?`当前快照仅覆盖至 <b>${esc(end)}</b>，早于近 7 天窗口（${esc(weekData.start)} 至 ${esc(weekData.end)}）。`:`当前快照截至 <b>${esc(end)}</b>，早于今日 ${esc(weekData.end)}；周报仍按今日近 7 天口径统计。`}</div>`:'';
   const refreshNote=browserRefreshed?'；当前列表另含手动刷新合并记录':'';
+  const isOpen=ui.updateOpen===null?defaultUpdateOpen():!!ui.updateOpen;
 
-  return `<section class="briefing-update" aria-label="最近一次自动更新摘要">
-    <div class="briefing-update-head">
-      <strong>最近一次自动更新</strong>
-      <span class="briefing-update-time">${esc(stamp(updatedAt))}${esc(coverNote)}</span>
+  return `<details class="briefing-update briefing-update-details"${isOpen?' open':''} aria-label="最近一次自动更新摘要">
+    <summary class="briefing-update-summary">
+      <span class="briefing-update-sum-main">
+        <strong>自动更新</strong>
+        <span class="briefing-update-sum-time">${esc(shortTime)}</span>
+        <span class="briefing-sum-brief">${esc(briefTag)}</span>
+        ${issueChips.join('')}
+      </span>
+      <span class="briefing-update-toggle" aria-hidden="true">详情</span>
+    </summary>
+    <div class="briefing-update-body">
+      <div class="briefing-update-head">
+        <span>快照时间 ${esc(stamp(updatedAt))}${esc(coverNote)}</span>
+      </div>
+      ${staleNote}
+      ${kpi}
+      <div class="briefing-src-summary">
+        <span class="briefing-src-counts">来源状态（${esc(statusLine)}）</span>
+        ${issuePills?`<div class="briefing-src-pills">${issuePills}</div>`:''}
+      </div>
+      ${sources.length?`<details class="briefing-src-details"${ui.srcDetailsOpen?' open':''}>
+        <summary>查看全部来源明细（${sources.length}）</summary>
+        <div class="briefing-src-table">${detailRows}</div>
+        <div class="briefing-src-hint">保留数 / 返回数，含跨库重复；“成功但无保留结果”不同于失败或部分返回。</div>
+      </details>`:''}
+      <p class="briefing-update-foot">统计取自自动更新快照，不含浏览器手动刷新${esc(refreshNote)}。</p>
     </div>
-    ${kpi}
-    <div class="briefing-src-summary">
-      <span class="briefing-src-counts">来源状态（${esc(statusLine)}）</span>
-      ${issuePills?`<div class="briefing-src-pills">${issuePills}</div>`:''}
-    </div>
-    ${sources.length?`<details class="briefing-src-details">
-      <summary>查看全部来源明细（${sources.length}）</summary>
-      <div class="briefing-src-table">${detailRows}</div>
-      <div class="briefing-src-hint">保留数 / 返回数，含跨库重复；“成功但无保留结果”不同于失败或部分返回。</div>
-    </details>`:''}
-    <p class="briefing-update-foot">统计取自自动更新快照，不含浏览器手动刷新${esc(refreshNote)}。</p>
-  </section>`;
+  </details>`;
 }
 
 function renderArticleHTML(item,area,overlap,esc){
@@ -654,11 +765,12 @@ function renderFooter(){
     </div>`;
 }
 
-function renderDialog(preserveScroll=false){
+function renderDialog(preserveScroll=false,focusTarget=null){
   const dlg=ui.dialog;
   if(!dlg)return;
   const body=dlg.querySelector('#briefingBody');
   const prevScroll=preserveScroll?body.scrollTop:0;
+  const prevFocus=captureFocusTarget(dlg);
   const esc=typeof globalThis.esc==='function'?globalThis.esc:defaultEsc;
   const ctx=ui.lastCtx||{};
   const data=ui.weekData;
@@ -671,11 +783,12 @@ function renderDialog(preserveScroll=false){
   rangeEl.textContent=`近 7 天发表/修订 · ${data.start} 至 ${data.end}${snapCoverWarn}`;
 
   const updateSummary=summarizeUpdate(snap,data.rows.length,!!ctx.browserRefreshed);
-  const updateHTML=renderUpdateHTML(updateSummary,esc);
+  const updateHTML=renderUpdateHTML(updateSummary,esc,data);
 
   if(!data.available){
     body.innerHTML=`${updateHTML}<div class="briefing-empty"><h3>专题周报暂不可用</h3><p>周报数据尚未加载完成，请刷新页面或使用完整构建版本打开。</p></div>`;
     renderFooter();
+    if(dlg.open)restoreFocus(dlg,[...(Array.isArray(focusTarget)?focusTarget:focusTarget?[focusTarget]:[]),prevFocus]);
     return;
   }
 
@@ -770,12 +883,18 @@ function renderDialog(preserveScroll=false){
 
   renderFooter();
   if(preserveScroll)body.scrollTop=prevScroll;
+  if(dlg.open){
+    const preferred=Array.isArray(focusTarget)?focusTarget:(focusTarget?[focusTarget]:[]);
+    restoreFocus(dlg,[...preferred,prevFocus]);
+  }
 }
 
 function open(ctx={}){
   ui.lastCtx=ctx;
   ui.opener=ctx.triggerEl||document.activeElement;
   ui.weekData=computeWeekData(ctx);
+  ui.updateOpen=defaultUpdateOpen();
+  ui.srcDetailsOpen=false;
   const tr=getTrackerSafe();
   ui.tracker=tr.tracker;
   ui.trackerOk=tr.available;
@@ -788,13 +907,14 @@ function open(ctx={}){
   renderDialog(false);
   if(!dlg.open)dlg.showModal();
   dlg.querySelector('#briefingBody').scrollTop=0;
-  dlg.querySelector(`[data-b-area="${ui.activeArea}"]`)?.focus({preventScroll:true});
+  restoreFocus(dlg,[{type:'area',value:String(ui.activeArea)}]);
 }
 
 globalThis.PlantBriefing={
   open,
   unreadCount,
   summarizeUpdate,
+  sanitizeErrorLabel,
   getLevelDistribution,
   safeHttpUrl,
   safePaperUrl,
