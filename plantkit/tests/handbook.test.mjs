@@ -104,6 +104,8 @@ test('the app and the offline handbook embed identical content, icons and the re
   const figure='data:image/webp;base64,'+webp.toString('base64');
   for(const name of ['index','handbook']){
     const html=read('dist/'+name+'.html');
+    assert.match(html,/<link rel="icon" href="data:image\/svg\+xml,/);
+    if(name==='handbook')assert.ok(html.includes('href="'+data.web+'handbook.pdf"'));
     assert.ok(html.includes('const handbookData='+JSON.stringify({...data,figure}).replaceAll('<','\\u003c')+';'));
     assert.ok(html.includes(read('handbook/manual.js')));
     assert.ok(html.includes(read('handbook/manual.css')));

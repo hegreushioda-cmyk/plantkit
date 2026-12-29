@@ -21,6 +21,7 @@ const text = read('page.html')
   .replace('/* code */', () => 'const discoveryData='+embed+';\n'+bookScript+bundle(['discovery','topics','briefing','marks','catalog','handbook/manual','notes','app','papers','lookup','personal','studio','frontier','reader','desk'],'js'))
   .replace('@template', () => asData('blank.xlsx'));
 const guide=read('handbook/standalone.html')
+  .replace('@handbookPdf', () => handbook.web+'handbook.pdf')
   .replace('/* css */', () => bundle(['handbook/manual','handbook/print'],'css'))
   .replace('/* code */', () => bookScript+bundle(['marks','catalog','handbook/manual','handbook/print'],'js'));
 const bytes = Buffer.byteLength(text, 'utf8');
