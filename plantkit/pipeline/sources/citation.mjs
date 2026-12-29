@@ -1,6 +1,7 @@
 // Zero-dependency Citation-Graph & Semantic Recommendation collector (PlantKit v6).
 // Uses ONLY the 6 curated plant/symbiotic Xu Lab seed papers.
 import '../../discovery.js';
+import {getOpenAlex} from '../openalex.mjs';
 
 const D = globalThis.PlantDiscovery;
 const UA = 'PlantKit/6.0 (public academic discovery; mailto:plantkit@example.org)';
@@ -117,6 +118,7 @@ function toRecord({ sourceCode, sourceTag, id, doi, pmid, pmcid, title, abstract
 }
 
 export async function collectOpenAlexCitations({ start, end, seeds = CURATED_PLANT_SEEDS, signal } = {}) {
+  const getWorks = params => getOpenAlex(`https://api.openalex.org/works?${params}`, { signal, retries: 2 });
   const seedMap = new Map(seeds.map(s => [s.id, s]));
   const rows = [];
   let examined = 0;
@@ -132,7 +134,7 @@ export async function collectOpenAlexCitations({ start, end, seeds = CURATED_PLA
       sort: 'publication_date:desc',
       select: 'id,doi,title,publication_date,primary_location,authorships,abstract_inverted_index,type,is_retracted,ids,open_access,referenced_works',
     });
-    const fwdData = await fetchJson(`https://api.openalex.org/works?${fwdParams}`, { signal });
+    const fwdData = await getWorks(fwdParams);
     const works = fwdData.results || [];
     examined += works.length;
     for (const w of works) {
@@ -173,7 +175,7 @@ export async function collectOpenAlexCitations({ start, end, seeds = CURATED_PLA
 
   // 2. Software-ref-filtered bibliographic coupling
   try {
-    const seedMeta = await fetchJson(`https://api.openalex.org/works?filter=ids.openalex:${seeds.map(s => s.id).join('|')}&per_page=10&select=id,referenced_works`, { signal });
+    const seedMeta = await getWorks(`filter=ids.openalex:${seeds.map(s => s.id).join('|')}&per_page=10&select=id,referenced_works`);
     const refToSeeds = new Map();
     for (const sw of seedMeta.results || []) {
       const sid = sw.id.split('/').pop();
@@ -190,7 +192,7 @@ export async function collectOpenAlexCitations({ start, end, seeds = CURATED_PLA
     const refMetaList = [];
     for (let i = 0; i < candidateRefIds.length; i += 50) {
       const chunk = candidateRefIds.slice(i, i + 50);
-      const r = await fetchJson(`https://api.openalex.org/works?filter=ids.openalex:${chunk.join('|')}&per_page=50&select=id,title,publication_year,cited_by_count,primary_topic`, { signal });
+      const r = await getWorks(`filter=ids.openalex:${chunk.join('|')}&per_page=50&select=id,title,publication_year,cited_by_count,primary_topic`);
       refMetaList.push(...(r.results || []));
     }
     const domainRefs = refMetaList
@@ -206,7 +208,7 @@ export async function collectOpenAlexCitations({ start, end, seeds = CURATED_PLA
         sort: 'publication_date:desc',
         select: 'id,doi,title,publication_date,primary_location,authorships,abstract_inverted_index,type,is_retracted,ids,open_access,referenced_works',
       });
-      const bibData = await fetchJson(`https://api.openalex.org/works?${bibParams}`, { signal });
+      const bibData = await getWorks(bibParams);
       const bibWorks = bibData.results || [];
       examined += bibWorks.length;
       for (const w of bibWorks) {

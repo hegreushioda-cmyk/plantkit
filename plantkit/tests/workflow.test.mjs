@@ -98,6 +98,14 @@ test('workflow uses official GitHub Pages build/deploy stack and creates .nojeky
   assert(deployBlock.includes('actions/deploy-pages@v4'));
 });
 
+test('only the collection step receives the optional OpenAlex secret', () => {
+  const assignment = 'OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}';
+  const collect = getBlockLines(workflowText, /^      - name: Collect latest /).join('\n');
+  assert(collect.includes(assignment));
+  assert(!workflowText.replace(assignment, '').includes('OPENALEX_API_KEY'));
+  assert.match(readFileSync(setupGuidePath, 'utf8'), /OPENALEX_API_KEY/);
+});
+
 test('workflow supports dual Mode A / Mode B safely with zero secret leakage', () => {
   // Exact assignments required by tests/discovery.test.mjs (each must appear exactly once).
   let scrubbed = workflowText;

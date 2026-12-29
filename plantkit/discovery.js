@@ -598,7 +598,7 @@ async function pdbCollect(get,push,{start,end},limit,full=true){
   return true;
 }
 const sources={epmc:(g,p,d,l)=>epmc(g,p,d,l,false),lab:(g,p,d,l)=>epmc(g,p,d,l,true),med:pubmed,bio,cross,oa:openalex,pdb:pdbCollect};
-async function collect({start,end=dateKey(),profile='browser',ids,signal,full=false,onChunk=()=>{},onStatus=()=>{}}={}){
+async function collect({start,end=dateKey(),profile='browser',ids,signal,full=false,getOpenAlex,onChunk=()=>{},onStatus=()=>{}}={}){
   start=start||shift(end,-6);
   if(!iso(start)||!iso(end)||end<start)throw Error('请核对日期区间');
   const activeIds=ids||(profile==='ci'?ciSourceOrder:browserSourceOrder).filter(id=>sources[id]);
@@ -629,7 +629,8 @@ async function collect({start,end=dateKey(),profile='browser',ids,signal,full=fa
       };
       const limit=id==='lab'?1:id==='bio'?(full?55:10):id==='oa'?(full?6:3):(full?16:5);
       try{
-        const complete=await sources[id](get,push,{start,end},limit,full);
+        const load=id==='oa'&&getOpenAlex?url=>getOpenAlex(url,{signal}):get;
+        const complete=await sources[id](load,push,{start,end},limit,full);
         states[id]={state:complete?'ok':'partial',count,examined};
       }catch(e){
         if(signal?.aborted)throw e;
@@ -642,7 +643,7 @@ async function collect({start,end=dateKey(),profile='browser',ids,signal,full=fa
   await Promise.all(Array.from({length:Math.min(4,activeIds.length)},run));
   return {start,end,updatedAt:new Date().toISOString(),states,rows:merge(all)};
 }
-async function backfill(rows,get=request){
+async function backfill(rows,get=request,getOpenAlex=get){
   const missing=rows.filter(r=>!r.abstractText?.trim()&&validDoi(r.doi)&&!/[|"\\]/.test(r.doi));
   const stats={requested:missing.length,abstracts:0,failed:0};
   for(let i=0;i<missing.length;i+=25){
@@ -657,7 +658,7 @@ async function backfill(rows,get=request){
         'https://api.openalex.org/works?'+parameters({filter:'doi:'+ids.join('|'),per_page:25,
           select:'id,doi,title,type,ids,open_access,abstract_inverted_index,is_retracted'});
       try{
-        const data=await get(url);
+        const data=await (ep?get:getOpenAlex)(url);
         for(const hit of ep?data.resultList.result:data.results){
           const r=targets.get(validDoi(hit.doi));
           if(!r)continue;

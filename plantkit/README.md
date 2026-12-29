@@ -49,6 +49,8 @@ node build.mjs
 PLANTKIT_ALLOW_PARTIAL_DIGESTS=1 node --test tests/*.test.mjs
 ```
 
+在 `--profile ci` 下，可通过环境变量 `OPENALEX_API_KEY` 让主检索、引用追踪和摘要补全使用账号额度。不设置时匿名访问。浏览器不读取此密钥。GitHub Actions 的配置见[部署指南](GITHUB_PAGES_SETUP.md)。
+
 `pipeline/analyze.mjs` 默认使用 `xu-abstract-1`（基于摘要），也支持可选 `--fulltext`（`xu-fulltext-1`，读取 Europe PMC JATS 正文与图注，校验 `fulltextHash`、`pmcid` 与 `figureCount`，拉取失败时自动回退到摘要分析）。
 
 可在构建前运行以下任一可选分析命令。通过运行环境提供配置，禁止将凭据写进仓库。模型名请用明确版本。仅将公开题名、摘要、状态与方向参照交给所选提供方。

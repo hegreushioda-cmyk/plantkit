@@ -4,6 +4,7 @@
 // with from-pub-date for Elsevier/Springer journals (Structure, aBIOTECH, JBC).
 // Skips zero-yield molecular_biology, arXiv:q-bio.BM, and SSRN.
 import '../../discovery.js';
+import {getOpenAlex} from '../openalex.mjs';
 
 const D = globalThis.PlantDiscovery;
 const UA = 'PlantKit/6.0 (public academic discovery; mailto:plantkit@example.org)';
@@ -197,9 +198,14 @@ export async function backfillAbstractsOpenAlex(rows, { signal } = {}) {
       per_page: '25',
       select: 'id,doi,title,type,ids,open_access,abstract_inverted_index,is_retracted',
     });
-    const res = await fetchJson(`https://api.openalex.org/works?${params}`, { retries: 1, timeoutMs: 20000, signal });
-    if (!res.ok) continue;
-    for (const hit of res.data?.results || []) {
+    let data;
+    try {
+      data = await getOpenAlex(`https://api.openalex.org/works?${params}`, { timeoutMs: 20000, signal });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      continue;
+    }
+    for (const hit of data?.results || []) {
       const target = map.get(D.validDoi(hit.doi));
       if (!target) continue;
       const extra = D.oaRow(hit);

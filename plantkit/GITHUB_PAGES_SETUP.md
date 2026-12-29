@@ -29,6 +29,14 @@
 | 校验策略 | `PLANTKIT_ALLOW_PARTIAL_DIGESTS=1`（新文献不阻断发布） | 同左；接口临时异常时发出 `::warning::` 并保留已验证缓存 |
 | 预计月度费用 | **$0 / 月** | 视模型与篇数而定，轻量模型通常约 **$0.2–$2 / 月** |
 
+### 配置 OpenAlex 检索密钥（两种模式均可选）
+
+在仓库 **Settings → Secrets and variables → Actions → New repository secret** 添加 `OPENALEX_API_KEY`。可在 [OpenAlex 账户设置](https://openalex.org/settings/api-key) 管理密钥。
+
+只有采集步骤会读取这个 Secret，用于主检索、引用追踪和 DOI 摘要补全。未配置时仍可匿名采集。公开网页的手动刷新和相近研究始终匿名访问。不要把密钥写入代码、网址或站点文件。
+
+采集日志显示 `OpenAlex access: authenticated` 或 `anonymous`。遇到 HTTP 429 时，日志会标明可识别的限流原因。每日额度用完或服务要求等待超过 30 秒时跳过当前请求的重试，其他来源继续采集。可在 [用量页](https://openalex.org/settings/usage) 查看剩余额度。
+
 ### 配置 Mode B（可选）
 
 前往仓库 **Settings** → **Secrets and variables** → **Actions**：

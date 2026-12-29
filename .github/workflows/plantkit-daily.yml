@@ -56,6 +56,7 @@ jobs:
 
       - name: Collect latest plant literature and PDB structures
         env:
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
           INPUT_DAYS: ${{ inputs.days }}
         run: |
           set -euo pipefail

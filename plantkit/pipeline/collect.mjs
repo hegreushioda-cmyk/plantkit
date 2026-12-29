@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
+import {getOpenAlex} from './openalex.mjs';
 import {collectOpenAlexCitations, collectSemanticRecs} from './sources/citation.mjs';
 import {collectPreprintsExt, collectSecondaryJournals} from './sources/preprints.mjs';
 import {fetchPmcFullText} from './pmc-fulltext.mjs';
@@ -40,12 +41,15 @@ const logState = (name, state) =>
   console.log(name, state.state, `${state.count}/${state.examined}`, state.error || '', Math.round((Date.now() - started) / 1000) + 's');
 
 // 1. Core collectors via shared discovery.js (includes browser-safe RCSB PDB)
+const openAlex = profile === 'ci' ? getOpenAlex : undefined;
+if (openAlex) console.log('OpenAlex access:', process.env.OPENALEX_API_KEY?.trim() ? 'authenticated' : 'anonymous');
 const data = await D.collect({
   start,
   end,
   profile,
   ids: coreIds,
   full: profile === 'ci',
+  getOpenAlex: openAlex,
   onStatus: logState,
 });
 
@@ -147,7 +151,7 @@ for (const r of base) {
 data.rows = D.merge([...base, ...combinedNew]).filter(within90);
 
 // 4. DOI abstract/OA/PMCID backfill
-data.backfill = await D.backfill(data.rows);
+data.backfill = await D.backfill(data.rows, undefined, openAlex);
 data.rows = D.merge(data.rows);
 
 // Preserve exact provenance-hashed metadata for already-digested rows while retaining v6 enrichments

@@ -103,6 +103,7 @@ test('no secrets or local annotations in public data or single-file output',()=>
       body=body.replaceAll('"$OPENAI_API_KEY"','').replaceAll('"$OPENAI_MODEL"','');
     }
     assert(!/\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[a-z0-9]{30,}|github_pat_|BEGIN [A-Z ]*PRIVATE KEY|OPENAI_(?:API_KEY|BASE_URL)|Authorization:\s*Bearer|https?:\/\/[^/\s"<>]+\/v1\/chat\/completions/i.test(body),file);
+    if(file!==workflow)assert(!/OPENALEX_API_KEY|[?&]api_key=/i.test(body),file);
     if(file.startsWith('data/'))assert(!/"(?:note|notes|savedAt|reader|password|token|apiKey|api_key|credentials)"\s*:/i.test(body),file);
   }
 });
