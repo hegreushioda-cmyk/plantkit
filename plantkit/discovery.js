@@ -320,6 +320,7 @@ const hardwareCtxRe=/\b(?:orthopae?dic|bone\s+screw|pedicle\s+screw|dental\s+imp
 const industrialPlantCtxRe=/\b(?:wastewater|sewage|treatment\s+plant|power\s+plant|manufacturing\s+plant|chemical\s+plant)\b/i;
 const dietaryMedicalCtxRe=/\b(?:type 2 diabetes|insulin|glucagon|human cohort|prospective human|clinical records|skilled nursing facility)\b/i;
 const softwareResourceTitleRe=/\b(?:web[- ]?(?:server|database|portal)|(?:python|r)\s+package|command[- ]?line\s+(?:tool|toolkit|package)|benchmark(?:ing)?\s+(?:dataset|suite)|docking\s+workflow|database\s+and\s+(?:python|r)\s+package)\b|:\s*(?:a|an)\s+(?:\w+\s+){0,2}(?:software|database|package|toolkit|workflow|web[- ]?server)\b/i;
+const softwareResourceNoiseRe=/\b(?:(?:python|r)\s+package|command[- ]?line\s+(?:tool|toolkit|package)|benchmark(?:ing)?\s+(?:dataset|suite)|docking\s+workflow|drug\s+docking|screening\s+benchmarks?)\b/i;
 const maskNoise=s=>s.replace(nonBotanicalPlantRe,' ').replace(negatedClauseRe,' ').replace(nonPlantCollocationRe,' ');
 function signals(row){
   if(!row.abstractText&&row.matched?.length)return row.matched;
@@ -328,6 +329,7 @@ function signals(row){
   const hasSymbiosis=strongSymbiosisRe.test(text);
   const hasBotanical=strongBotanicalRe.test(text);
   const isSoftwareTitle=softwareResourceTitleRe.test(rawTitle);
+  const isToolNoise=isSoftwareTitle&&softwareResourceNoiseRe.test(rawTitle);
   const isMedicalNodule=!hasSymbiosis&&medicalNoduleRe.test(rawText);
   const isNonPlantTitle=nonTargetOrgTitleRe.test(rawTitle)&&!hasBotanical;
   const isHardware=!hasBotanical&&hardwareCtxRe.test(rawText);
@@ -335,7 +337,8 @@ function signals(row){
   const isDietaryMedical=!hasBotanical&&dietaryMedicalCtxRe.test(rawText);
   return facets.map((list,i)=>{
     const netrin=i===1&&/\bnetrin\w*\b/i.test(text)&&/\bDCC\b/i.test(text);
-    if(isSoftwareTitle||(i===0&&isMedicalNodule)||(i===1&&!netrin&&(isNonPlantTitle||isDietaryMedical||isHardware))||(i===2&&(isNonPlantTitle||isIndustrialPlant))){
+    const hasTopicCtx=i===0?hasSymbiosis:hasBotanical;
+    if((i===0&&isMedicalNodule)||(i===1&&!netrin&&(isNonPlantTitle||isDietaryMedical||isHardware))||(i===2&&(isNonPlantTitle||isIndustrialPlant))){
       return {area:i,matches:[],direct:'',level:0,coreTitle:false};
     }
     const matches=list.map(([label,re],n)=>{
@@ -350,6 +353,9 @@ function signals(row){
     // Plant-derived substrates alone do not establish a plant enzyme study.
     const otherOrganism=i===2&&/\b(?:fungal|insects?|Spodoptera)\b/i.test(rawTitle)&&
       !/\b(?:Arabidopsis|chloroplast|plant enzyme|plant-derived enzyme|plant immunity|plant receptor)\b/i.test(text);
+    if(isSoftwareTitle&&(isToolNoise||!hasTopicCtx||!main||!focused||!coreTitle||otherOrganism)){
+      return {area:i,matches:[],direct:'',level:0,coreTitle:false};
+    }
     const strong=!otherOrganism&&main&&focused&&(coreTitle||profileTerms[i].test(title));
     const level=strong?3:main?(otherOrganism?1:2):(direct&&coreTitle||matches.length>=2&&coreTitle?1:0);
     return {area:i,matches,direct,level,coreTitle};
