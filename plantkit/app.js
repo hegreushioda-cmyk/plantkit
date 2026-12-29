@@ -93,8 +93,9 @@ function item(t,lesson){
       <div class="card-top"><span class="mark">${window.toolMarks[id]}</span>
         <div class="tool-caption"><span>${number} · ${esc(chapter.kind)}</span><h2>${title}</h2></div></div>
       <p>${esc(topic?.title||chapter.title)}</p>
+      ${PlantManual.screens.thumbnail(key)}
       <div class="card-foot">
-        <a href="#manual/${key}" class="open guide-read" data-guide="${key}" aria-label="看教程 · ${title} · ${number}">${icon('book')}看教程${sub}</a>
+        <a href="#manual/${key}" class="open guide-read" data-guide="${key}" aria-label="看图解教程 · ${title} · ${number}">${icon('book')}看图解${sub}</a>
         ${direct}
         ${t.repo?`<a class="gh" href="https://github.com/${t.repo}" title="${repoLabel}" aria-label="${title} 的 GitHub 仓库，${repoLabel}" rel="noopener noreferrer" target="_blank">${icon('gh')}</a>`:''}
       </div>

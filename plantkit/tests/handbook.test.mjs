@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 const data = JSON.parse(read('handbook/chapters.json'));
-const code = ['marks.js','catalog.js','handbook/manual.js'].map(read).join('\n');
+const media = JSON.parse(read('handbook/screens.json'));
+const code = ['marks.js','catalog.js','handbook/screens.js','handbook/manual.js'].map(read).join('\n');
 const {manual, tools} = vm.runInNewContext(code+'\n({manual:PlantManual,tools})', {
-  window:{}, handbookData:data
+  window:{}, handbookData:data,handbookScreens:media
 });
 
 test('each built-in card has one numbered chapter and a matching destination', () => {
@@ -37,7 +38,7 @@ test('each built-in card has one numbered chapter and a matching destination', (
 test('every tutorial and topic includes a worked example, checks and annotated sources', () => {
   assert.equal(manual.allPages.length,34);
   for(const [i,p] of manual.allPages.entries()){
-    assert.equal(p.page,i+3);
+    assert.equal(p.page,i*2+3);
     assert.equal(manual.validKey(p.key),p.key);
     assert.equal(manual.subpages(p.ch)[p.index],p);
     for(const field of ['title','why','example','deliver','caution']){
@@ -87,7 +88,73 @@ test('paired searches use identical scopes and change only the first-date field'
   assert.equal(a.href.replace('FIRST_IDATE','FIRST_PDATE'),b.href);
   const options=new URLSearchParams(a.hash.split('?')[1]);
   assert.equal(options.get('text'),data.entries.paper.more[0].example);
+  const [first,second]=media.pages['paper/1'];
+  assert.equal(first.copy,options.get('text'));
+  assert.equal(second.copy,first.copy.replace('FIRST_IDATE','FIRST_PDATE'));
+  assert.equal(media.sources[first.source].url,a.href);
+  assert.equal(media.sources[second.source].url,b.href);
   assert.equal(options.get('year'),'');
+});
+
+test('every annotated screen points to an existing step and a credited source',()=>{
+  assert.deepEqual(Object.keys(media.pages),Array.from(manual.allPages,p=>p.key));
+  const images=new Set(),sources=new Set(),refs=new Set();
+  let count=0;
+  for(const p of manual.allPages){
+    for(const ref of p.refs)refs.add(ref[1]);
+    assert.ok([2,3].includes(p.frames.length),p.key);
+    const links=manual.steps(p,true);
+    assert.doesNotMatch(manual.steps(p),/<button/);
+    if(p.frames.some(f=>f.copy))assert.equal(p.frames[0].copy,p.example);
+    for(const [i,f] of p.frames.entries()){
+      const key=p.key+' '+f.image;
+      assert.ok(f.title.trim()&&f.hint.trim()&&p.steps[f.step-1],key);
+      assert.ok(links.includes('data-show-frame="'+i+'"'),key);
+      if(p.frames[0].copy)assert.ok(f.copy.trim(),key);
+      const [l,t,w,h]=f.box;
+      assert.ok(l>=0&&t>=0&&w>0&&h>0&&l+w<=100&&t+h<=100,key);
+      const src=media.sources[f.source],u=new URL(src.url);
+      assert.equal(u.protocol,'https:',key);
+      assert.equal(u.username+u.password,'',key);
+      assert.ok(src.label.trim(),key);
+      if(src.license)assert.match(manual.screens.credit(f),/creativecommons\.org\/licenses\/by(-sa)?\/4\.0/);
+      images.add(f.image);sources.add(f.source);count++;
+    }
+  }
+  assert.deepEqual([...images].sort(),Object.keys(media.sizes).sort());
+  assert.deepEqual([...sources].sort(),Object.keys(media.sources).sort());
+  assert.equal(manual.screens.count,count);
+  assert.equal(manual.validKey('resources'),'resources');
+  assert.equal(manual.referenceCount,refs.size);
+  for(const key of sources)refs.add(media.sources[key].url);
+  assert.equal(manual.sourceCount,refs.size);
+});
+
+test('the desk bundles previews and ships the same full images as the offline reader',()=>{
+  const folders=['screens','previews'];
+  const names=Object.keys(media.sizes).sort();
+  for(const dir of folders)assert.deepEqual(
+    readdirSync(new URL('../handbook/'+dir+'/',import.meta.url)).sort(),names.map(k=>k+'.webp').sort());
+  const bytes=name=>readFileSync(new URL('../'+name,import.meta.url));
+  for(const [book,inline] of [['index',false],['handbook',true]]){
+    const html=read('dist/'+book+'.html');
+    const bundle=JSON.parse(html.match(/^const handbookScreens=(.+);$/m)[1]);
+    assert.equal(bundle.inline,inline);
+    assert.deepEqual(bundle.pages,media.pages);
+    assert.deepEqual(bundle.sources,media.sources);
+    assert.deepEqual(Object.keys(bundle.images).sort(),names);
+    for(const name of names){
+      const file=name+'.webp',full=bytes('handbook/screens/'+file);
+      assert.deepEqual(bytes('dist/screens/'+file),full);
+      const buffer=inline?full:bytes('handbook/previews/'+file);
+      assert.equal(bundle.images[name],'data:image/webp;base64,'+buffer.toString('base64'),file);
+      assert.equal(buffer.toString('ascii',8,16),'WEBPVP8 ',file);
+      const w=buffer.readUInt16LE(26)&0x3fff,h=buffer.readUInt16LE(28)&0x3fff;
+      if(inline)assert.deepEqual([w,h],media.sizes[name],file);
+      else assert.ok(w>0&&h>0&&w<=300&&h<=180,file);
+    }
+    for(const file of ['handbook/screens.js','handbook/screens.css'])assert.ok(html.includes(read(file)));
+  }
 });
 
 test('Pages includes the same PDF and practice archive as the handbook sources', () => {

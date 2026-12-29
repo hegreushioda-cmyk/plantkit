@@ -135,6 +135,7 @@ let activeState,serial=0;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 function showPage(state,restore=false){
   const {page,id}=state, opts=sessionPages.get(id)||{};
+  if(deskMode.page==='manual'&&page!=='manual')guideView.leave();
   if(deskMode.page==='reader'){
     deskMode.reader?.();deskMode.reader=null;$('#readerPage').replaceChildren();
   }

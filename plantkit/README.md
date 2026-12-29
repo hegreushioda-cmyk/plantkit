@@ -4,14 +4,16 @@
 
 ## 科研工具手册
 
-从工作台的「查手册」或工具库的「手册目录」进入全册，也可以点工具名称、卡片正文或「看教程」进入对应章节。章号与目录、打印版一致。官网、下载页、站内工具和收藏有独立按钮。自定义工具保留原来的网址入口。
+从工作台的「查手册」或工具库的「手册目录」进入全册。点工具名称、界面缩略图或「看图解」进入对应章节。章号与目录、打印版一致。官网、下载页、站内工具和收藏有独立按钮。自定义工具保留原来的网址入口。
 
 - 五组共 24 章，按文献与笔记、物种与位点、注释与证据、结构记录、可视化编排。每章说明适用场景、替代选择、操作步骤、核对方法、注意事项和资料出处。
+- 每章和专题先显示可切换的操作图。点击图片放大，左右方向键切换，Esc 关闭。点「看第几步」定位完整说明，也能从文字步骤回到相应画面。点击图源可打开原站、课程或示例数据。
+- [资料索引](https://hegreushioda-cmyk.github.io/plantkit/#manual/resources)可按工具、操作词和来源筛选，区分教程与图源。同一个网址在不同章节会有不同的使用说明，统计时只计一次。
 - 可按任务、编号或命令搜索。搜「去重」直达 Zotero 的 04.1 节，搜「23.2」进入 PyMOL 按链着色。章节和专题各有固定链接，例如 `#manual/zotero`、`#manual/zotero/3`。点「← 工具库」返回原来的筛选和位置。
 - 第 01.1 节用同一 PMID 比较首次发表与首次收录日期。第 23 章用公开的 [PDB 8WEC](https://www.rcsb.org/structure/8WEC) 组装体 1 制图。示例框提供原始 CIF 和由三节命令合成的脚本。运行前核对内容，使用没有同名输出的独立目录。
 - [独立手册](https://hegreushioda-cmyk.github.io/plantkit/handbook.html)可单独保存，也可直接下载[带书签的 PDF](https://hegreushioda-cmyk.github.io/plantkit/handbook.pdf) 和[第 23 章练习包](https://hegreushioda-cmyk.github.io/plantkit/pymol-8wec.zip)。单文件版从网站下载这两个附件，请在离线前保存。需要以工具卡片为首页时，打开[工具库](https://hegreushioda-cmyk.github.io/plantkit/#tools)，或运行 `node build.mjs --tools-first` 后打开 `dist/tools.html`。
 
-手册检索在本页完成。外链会打开第三方站点，请留意原站的使用条件和适用版本。核对时受限或维护中的来源在对应章节注明。
+手册检索在本页完成。独立手册和工具库版内嵌全部高清图。主站 `dist/index.html` 保留预览图，查看章节时从 `dist/screens/` 加载原图。单独保存主站文件时请一并保留这个目录，或直接下载离线图文版。外站教程、数据库与资料链接需要联网。维护中或访问受限的画面在图注中注明。
 
 ## 研究方向和文献
 
@@ -60,9 +62,11 @@ AI 中文速读仅依据原始摘要，含题名翻译、方法、结论、局�
 
 [工具清单](catalog.js)包含入口、分类与关联仓库，[文献模块](papers.js)包含研究方向和查询条件。[空白模板](blank.xlsx)只供下载。更新模板时请始终使用空白、已移除个人信息的工作簿。从本目录执行 `node build.mjs` 重新生成单文件网页，不需安装依赖。
 
-[手册正文](handbook/chapters.json)以工具 ID 对应卡片。分组内的 ID 顺序决定章号，`more` 中的排列决定专题编号。新增内容时保持已分享的链接有效，并核对 `related`、示例和资料链接。网页和印刷版共用正文与示例图，图由开源 PyMOL 3.2.0a 按第 23 章的命令绘制。构建后运行 `node --test tests/*.test.mjs` 检查映射、检索和打包。
+[手册正文](handbook/chapters.json)以工具 ID 对应卡片。分组内的 ID 顺序决定章号，`more` 中的排列决定专题编号。新增内容时保持已分享的链接有效，并核对 `related`、示例和资料链接。封面图由开源 PyMOL 3.2.0a 按第 23 章的命令绘制。
 
-构建时会把 `handbook/handbook.pdf` 和 `handbook/pymol-8wec.zip` 原样复制到发布目录。更新手册正文时同步校对 PDF，修改第 23 章示例时也要核对练习包内的脚本和参考图。
+[图解数据](handbook/screens.json)按同一个章节和专题路径组织。`step` 对应从 1 开始的文字步骤，`box` 是相对原图的左、上、宽、高百分比。每个画面需写明图源、适用范围和操作提示。`handbook/screens/` 保存高清 WebP，`handbook/previews/` 保存同名小图。图内橙框由页面绘制。构建后运行 `node --test tests/*.test.mjs` 校验关联和打包。
+
+构建时会把 `handbook/handbook.pdf` 和 `handbook/pymol-8wec.zip` 原样复制到发布目录。更新手册后先运行 `node build.mjs`，再用 `python handbook/export_pdf.py` 生成并验证带书签的图文 PDF。导出使用本机 Chrome、微软雅黑、Python Playwright、PyMuPDF 和 Pillow。核对分页与标注后再运行 `node build.mjs` 同步 PDF。修改第 23 章示例时还要核对练习包内的脚本和参考图。
 
 ## 每日更新
 

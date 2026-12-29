@@ -6,6 +6,8 @@ const PlantManual = ((catalog,book) => {
   const chapters=new Map(), pages=new Map();
   const pad=n=>String(n).padStart(2,'0');
   const source=new Map(catalog.map(t=>[t.id,t]));
+  const out=(href,text,cls='')=>`<a class="${cls}" href="${secure(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  const screens=makeScreenGuide(handbookScreens,secure,out);
   const links={paper:'#papers',notes:'#notes',structure:'#structure'};
   for(const group of book.groups){
     for(const id of group.ids){
@@ -16,27 +18,31 @@ const PlantManual = ((catalog,book) => {
       chapters.set(id,ch);
       [entry,...entry.more||[]].forEach((page,index)=>{
         const key=index?id+'/'+index:id;
+        const frames=screens.pages[key];
         const fields=[page.title,page.example,...page.steps.flat(),page.why,page.alternative,
+          ...frames.flatMap(f=>[f.title,f.hint,screens.sources[f.source].label]),
           page.deliver,page.caution,...page.refs.flatMap(([name,,description])=>[name,description])].filter(Boolean);
         const heading=norm([tool.name,page.title,page.tags||''].join(' '));
         const haystack=norm([heading,tool.keywords,entry.kind,group.title,...fields].join(' '));
-        pages.set(key,{...page,key,index,no:index?no+'.'+index:no,ch,heading,haystack,fields,page:pages.size+3});
+        pages.set(key,{...page,key,index,no:index?no+'.'+index:no,ch,heading,haystack,fields,frames,page:pages.size*2+3});
       });
     }
   }
   const ordered=[...chapters.values()];
   const allPages=[...pages.values()];
-  const validKey=k=>pages.has(k)?k:'';
+  const referenceCount=new Set(allPages.flatMap(p=>p.refs.map(ref=>ref[1]))).size;
+  const sourceCount=new Set(allPages.flatMap(p=>p.refs.map(ref=>ref[1])
+    .concat(p.frames.map(f=>screens.sources[f.source].url)))).size;
+  const validKey=k=>pages.has(k)||k==='resources'?k:'';
   const str=secure;
   const mark=id=>`<span class="hm-mark" aria-hidden="true">${window.toolMarks[id]||''}</span>`;
   const guide=(key,label,cls='',current='')=>
     `<a class="${cls}" data-guide="${key}" href="#manual${key?'/'+key:''}"${key&&key===current?' aria-current="page"':''}>${label}</a>`;
-  const out=(href,text,cls='')=>`<a class="${cls}" href="${str(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const openURL=ch=>ch.tool.url||book.web+links[ch.id];
   const resourceList=page=>page.refs.map(([label,url,desc])=>
     out(url,`<b>${str(label)} <span aria-hidden="true">↗</span></b><span>${str(desc)}</span>`,'hm-source')).join('');
-  const steps=p=>p.steps.map(([title,text],i)=>`<li><span class="hm-order" aria-hidden="true">${i+1}</span>
-    <div><strong>${str(title)}</strong><p>${str(text)}</p></div></li>`).join('');
+  const steps=(p,interactive=false)=>p.steps.map(([title,text],i)=>`<li${interactive?' tabindex="-1"':''}><span class="hm-order" aria-hidden="true">${i+1}</span>
+    <div><strong>${str(title)}</strong><p>${str(text)}</p>${interactive?screens.stepLinks(p,i+1):''}</div></li>`).join('');
   const subpages=ch=>[ch,...ch.more||[]].map((_,i)=>pages.get(i?ch.id+'/'+i:ch.id));
   const fig=()=>`<figure class="hm-figure"><img src="${book.figure}" alt="8WEC 组装体 1 的卡通表示，A 链绿色，B 链蓝色，C 链橙色" width="1050" height="700">
     <figcaption>8WEC · 组装体 1　A 绿 / B 蓝 / C 橙<br>用本章命令在开源 PyMOL 3.2.0a 中绘制</figcaption></figure>`;
@@ -48,6 +54,11 @@ const PlantManual = ((catalog,book) => {
   }
   function exampleLinks(p){
     const demo=p.demo?out(p.demo[1],str(p.demo[0])+' ↗'):'';
+    if(p.key==='openalex'||p.key==='paper/1'){
+      const queries=p.key==='openalex'?p.frames.slice(1):p.frames;
+      return demo+queries.map(f=>out(screens.sources[f.source].url,
+        str(f.title)+(p.key==='openalex'?' · 两条样例 JSON ↗':' · 复查 ↗'))).join('');
+    }
     if(p.ch.id!=='pymol')return demo;
     const kit=download('pymol-8wec.zip','下载出图练习包 .zip');
     if(p.index&&p.index!==3)return demo+kit;
@@ -91,14 +102,75 @@ const PlantManual = ((catalog,book) => {
   }
   function tile(ch){
     return guide(ch.id,`${mark(ch.id)}<div><span class="hm-kicker">${ch.no}　${str(ch.kind)}${ch.more?' · '+ch.more.length+' 节专题':''}</span>
-      <b>${str(ch.tool.name)}</b><span>${str(ch.title)}</span></div><span class="hm-arrow" aria-hidden="true">→</span>`,'hm-tile');
+      <b>${str(ch.tool.name)}</b><span>${str(ch.title)}</span></div>${screens.thumbnail(ch.id)}`,'hm-tile');
+  }
+  function directoryRows(p){
+    // A tutorial can also be the source of several screenshots. Keep one row
+    // per URL per lesson, searchable under both kinds of resource.
+    const rows=new Map(p.refs.map(([label,url,note])=>[url,{label,note,frames:[]}]));
+    for(const f of p.frames){
+      const {url,label}=screens.sources[f.source];
+      if(!rows.has(url))rows.set(url,{label,frames:[]});
+      rows.get(url).frames.push(f.title);
+    }
+    return Array.from(rows,([url,{label,note,frames}])=>{
+      const types=[note?'ref':'',frames.length?'image':''].filter(Boolean).join(' ');
+      const caption=frames.length?`<small>图源 · ${str(frames.join(' / '))}</small>`:'';
+      return `<a class="hm-source" data-types="${types}" href="${str(url)}" target="_blank" rel="noopener noreferrer">
+        <b>${str(label)} ↗</b><span>${str(note)}${caption}</span></a>`;
+    }).join('');
+  }
+  function directory(){
+    return `<section class="hm-directory">
+      <div class="hm-directory-title"><h1 tabindex="-1">教程与资料索引</h1>
+        <p>${referenceCount} 个教程和参考链接，连同图源共 ${sourceCount} 个网址。点图或标题看操作，点资料名查原文。</p>
+        <input type="search" aria-label="筛选资料" placeholder="按工具、任务或来源筛选，如 Zotero 去重" autocomplete="off">
+        <div class="hm-kinds" role="group" aria-label="资料类型">
+          <button type="button" data-kind="" aria-pressed="true">全部</button>
+          <button type="button" data-kind="ref" aria-pressed="false">教程与参考</button>
+          <button type="button" data-kind="image" aria-pressed="false">图源</button>
+        </div>
+        <span role="status"></span><button type="button" data-reset-sources hidden>清除筛选</button></div>
+      ${allPages.map(p=>`<section data-index-key="${p.key}"><h2>${guide(p.key,
+        `${screens.thumbnail(p.key)}<span><small>${p.no}　${str(p.ch.tool.name)}</small>${str(p.title)} →</span>`)}</h2>${directoryRows(p)}</section>`).join('')}
+      </section>`;
+  }
+  function filterResources(parent,selection){
+    const query=parent.querySelector('input');
+    const filters=parent.querySelectorAll('[data-kind]');
+    const reset=parent.querySelector('[data-reset-sources]');
+    query.value=selection.text;
+    function update(){
+      const kind=selection.kind;
+      selection.text=query.value;
+      reset.hidden=!(kind||query.value);
+      filters.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===kind)));
+      const terms=query.value.trim().split(/\s+/).map(norm);
+      const found=new Set();
+      for(const section of parent.querySelectorAll('[data-index-key]')){
+        const p=pages.get(section.dataset.indexKey);
+        const context=norm(p.no+p.ch.tool.name+p.title+(p.tags||''));
+        let show=false;
+        for(const link of section.querySelectorAll('.hm-source')){
+          const text=context+norm(link.textContent+link.href);
+          link.hidden=!link.dataset.types.includes(kind)||!terms.every(t=>text.includes(t));
+          if(!link.hidden){show=true;found.add(link.getAttribute('href'))}
+        }
+        section.hidden=!show;
+      }
+      parent.querySelector('[role=status]').textContent=found.size?'共 '+found.size+' 个网址（已去重）':'没有匹配资料，请换个关键词或类型。';
+    }
+    query.oninput=update;
+    for(const button of filters)button.onclick=()=>{selection.kind=button.dataset.kind;update()};
+    reset.onclick=()=>{selection.kind='';query.value='';update();query.focus()};
+    update();
   }
   function home(){
     return `<div class="hm-welcome"><div><span class="hm-kicker">PLANTKIT　/　科研工具手册</span>
-        <h1 tabindex="-1">从研究任务找工具</h1><p>${ordered.length} 个工具 · ${pages.size-ordered.length} 节专题 · ${book.date} 核对</p>
-        <div class="hm-samples">${guide('paper/1','补查迟收录论文')}${guide('zotero/3','Word 引用排错')}${guide('pymol/2','看实测出图')}${download('handbook.pdf','下载全册 PDF')}</div>
-        </div>${guide('pymol/2',`<img src="${book.figure}" width="1050" height="700" alt="查看 PyMOL 按链着色示例"><span>PDB 8WEC　·　PyMOL 出图 →</span>`,'hm-art')}</div>
-        <p class="hm-use-note">按工具名或问题搜索。每章先看适用场景、示例和核对方法，点「打开官网」再前往外站。手册可离线阅读，数据库查询和外部教程需要联网。</p>
+        <h1 tabindex="-1">科研工具图解手册</h1><p>${ordered.length} 个工具 · ${pages.size-ordered.length} 节专题 · ${screens.count} 处图解标注</p>
+        <div class="hm-samples">${guide('zotero/1','合并重复条目')}${guide('paper/1','补查迟收录论文')}${guide('pymol/2','按链着色')}${guide('resources','查 '+sourceCount+' 个资料链接')}${download('handbook.pdf','下载全册 PDF')}${download('handbook.html','下载离线图文版')}</div>
+        </div>${guide('pymol/2',`${screens.thumbnail('pymol/2')}<span>PDB 8WEC　·　PyMOL 出图 →</span>`,'hm-art')}</div>
+        <p class="hm-use-note">点工具看操作图，切换图上方的标签可逐步对照。图源、原始教程和示例都在对应章节。图文版可离线阅读，外站查询需要联网。</p>
         ${book.groups.map(g=>`<section class="hm-part"><h2>${str(g.title)}</h2><p>${str(g.intro)}</p>
         <div class="hm-tiles">${g.ids.map(id=>tile(chapters.get(id))).join('')}</div></section>`).join('')}`;
   }
@@ -121,23 +193,30 @@ const PlantManual = ((catalog,book) => {
     const count=ch.more?.length||0;
     const code=p.example.includes('\n');
     const links=exampleLinks(p);
+    const paired=!!p.frames[0].copy;
+    const example=`<section class="hm-example"><div><b>${paired?'当前检索式':ch.id==='pymol'&&p.index?'PyMOL 命令':'示例'}</b>
+      <button type="button" data-hm-copy>${paired?'复制检索式':code?'复制全部':'复制示例'}</button></div>
+      <pre tabindex="0"><code>${str(p.example)}</code></pre>
+      ${links?`<div class="hm-demos">${links}</div>`:''}
+      <span role="status" class="hm-feedback"></span></section>`;
+    const short={paper:['日期对照'],zotero:['导入去重','PDF 批注','Word 引文','同步备份'],molstar:['视图交接'],icn3d:['保存与重开'],pymol:['准备视图','按链着色','输出文件']};
     return `<article class="hm-lesson">
       <div class="hm-strap">${mark(ch.id)}<div><span><em class="hm-group">${str(ch.group.title)}　/　</em><em>第 ${p.no} ${p.index?'节':'章'}</em></span>
         <b>${str(ch.tool.name)}</b></div>${useTool(ch,embedded)}</div>
       <h1 tabindex="-1">${str(p.title)}</h1>
+      ${count?`<nav class="hm-lessons" aria-label="本章专题">${siblings.map(v=>guide(v.key,
+        str(v.index?(short[ch.id]?.[v.index-1]||v.title):'本章概览'),'',p.key)).join('')}</nav>`:''}
+      ${screens.gallery(p)}
+      ${paired?example:''}
+      <section class="hm-refs"><h2>教程与出处 ${guide('resources','全部资料 →')}</h2>${resourceList(p)}</section>
       <p class="hm-reason">${str(p.why)}</p>
       ${p.alternative?`<p class="hm-option"><b>何时换用其他工具</b>　${str(p.alternative)}</p>`:''}
-      ${count?`<nav class="hm-lessons" aria-label="本章专题">${siblings.map(v=>guide(v.key,`<span>${v.no}</span>${str(v.index?v.title:'本章概览')}`,'',p.key)).join('')}</nav>`:''}
-      <section class="hm-example"><div><b>${ch.id==='pymol'&&p.index?'PyMOL 命令':'示例'}</b>
-         <button type="button" data-hm-copy>${code?'复制全部':'复制示例'}</button></div>
-         <pre tabindex="0"><code>${str(p.example)}</code></pre>
-         ${links?`<div class="hm-demos">${links}</div>`:''}
-         <span role="status" class="hm-feedback"></span></section>
-      <ol class="hm-steps">${steps(p)}</ol>
+      ${paired?'':example}
+      <h2 class="hm-process">完整操作</h2>
+      <ol class="hm-steps">${steps(p,true)}</ol>
       ${diagram(p)?fig():''}
       <div class="hm-checks"><div><h2>结果核对</h2><p>${str(p.deliver)}</p></div>
         <div><h2>容易忽略的地方</h2><p>${str(p.caution)}</p></div></div>
-      <section class="hm-refs"><h2>教程与出处</h2>${resourceList(p)}</section>
       <section class="hm-related"><h2>关联章节</h2><div class="hm-tiles">${ch.related.map(id=>tile(chapters.get(id))).join('')}</div></section>
       <nav class="hm-pages" aria-label="顺序阅读">${pager(previous,'← 上一节')}${pager(next,'下一节 →')}</nav>
     </article>`;
@@ -145,7 +224,7 @@ const PlantManual = ((catalog,book) => {
   function mount(root,{embedded=false}={}){
     const top=embedded?'<button type="button" data-guide-back>← 工具库</button>':out(book.web+'#tools','植研集 ↗');
     root.innerHTML=`<div class="hm-bar">
-        <div class="hm-links">${top}${guide('','手册目录','hm-start')}
+        <div class="hm-links">${top}${guide('','手册目录','hm-start')}${guide('resources','资料索引')}
         ${embedded?'':'<button type="button" data-hm-print>打印全册</button>'}</div>
         <form class="hm-search" role="search"><input type="search" aria-label="搜索手册" maxlength="140" placeholder="搜索章节、问题、编号或命令" autocomplete="off" spellcheck="false">
         <button type="submit">查找</button></form></div>
@@ -155,7 +234,10 @@ const PlantManual = ((catalog,book) => {
     const pick=s=>root.querySelector(s);
     const form=pick('form'),input=pick('input'),content=pick('.hm-content'),nav=pick('.hm-nav'),state=pick('.hm-search-state');
     const matches=pick('.hm-matches');
-    let results=allPages;
+    // Retain the directory filter only for this open reader, including Back.
+    const resourceFilter={text:'',kind:''};
+    let results=allPages,disposeScreens;
+    root.addEventListener('error',screens.fallback,true);
     function displaySearch(){
       results=search(input.value);
       const active=!!input.value.trim();
@@ -192,24 +274,33 @@ const PlantManual = ((catalog,book) => {
         message.textContent='已选中，请手动复制';
       }
     });
+    function leave(){
+      disposeScreens?.();
+      disposeScreens=null;
+    }
     function show(key){
+      leave();
       const current=validKey(key);
       const p=pages.get(current);
       const homeMode=!p;
       root.classList.toggle('hm-home',homeMode);
-      const topic=p?`${p.ch.tool.name} · ${p.title}　|　`:'';
+      const isDirectory=current==='resources';
+      form.hidden=isDirectory;
+      const topic=p?`${p.ch.tool.name} · ${p.title}　|　`:isDirectory?'资料索引 · ':'';
       document.title=topic+'植研集 · 科研工具手册';
       input.value='';
-      content.innerHTML=p?lesson(p,embedded):home();
+      content.innerHTML=p?lesson(p,embedded):isDirectory?directory():home();
+      if(isDirectory)filterResources(content,resourceFilter);
+      if(p)disposeScreens=screens.connect(content,p);
       nav.innerHTML=navList(current);
       nav.scrollTop=0;
       nav.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
       displaySearch();
       content.querySelector('h1').focus({preventScroll:true});
     }
-    return {show};
+    return {show,leave};
   }
   return {chapter:id=>chapters.get(id),validKey,
     catalog:ordered.map(c=>c.tool).concat(catalog.filter(t=>!chapters.has(t.id))),
-    ordered,allPages,mark,steps,resourceList,openURL,search,subpages,fig,diagram,str,pad,mount};
+    ordered,allPages,mark,steps,resourceList,openURL,search,subpages,fig,diagram,str,pad,mount,screens,referenceCount,sourceCount};
 })(tools,handbookData);

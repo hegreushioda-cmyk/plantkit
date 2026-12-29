@@ -4,7 +4,7 @@
 
 [打开植研集](https://hegreushioda-cmyk.github.io/plantkit/) · [工具库](https://hegreushioda-cmyk.github.io/plantkit/#tools) · [科研工具手册](https://hegreushioda-cmyk.github.io/plantkit/handbook.html) · [下载 PDF](https://hegreushioda-cmyk.github.io/plantkit/handbook.pdf)
 
-植研集用于追踪论文、核对结构记录、精读本地 PDF 和准备组会。工具库提供 24 章指南和 10 节操作专题。点工具卡片先读教程，了解适用场景、操作步骤与结果核对方法。需要直接使用时点卡片右下的官网、下载页或站内入口。详见[植研集使用说明](plantkit/README.md)。
+植研集用于追踪论文、核对结构记录、精读本地 PDF 和准备组会。工具库的 24 章指南与 10 节专题都配有操作图解。点卡片先看界面和标注，再查步骤、示例与结果核对方法。可从[资料索引](https://hegreushioda-cmyk.github.io/plantkit/#manual/resources)按任务查原始教程。官网、下载和站内入口在卡片右下方。详见[植研集使用说明](plantkit/README.md)。
 
 ## 核心特性
 
@@ -30,4 +30,4 @@ node build.mjs
 node --test tests/*.test.mjs
 ```
 
-构建后可单独打开 `plantkit/dist/index.html` 或根目录的 `植研集.html`。独立手册位于 `plantkit/dist/handbook.html`，可以离线搜索和打印。另运行 `node build.mjs --tools-first` 会生成打开即进入工具库的 `plantkit/dist/tools.html`。浏览器中的阅读记录、笔记、收藏、画像与本地 PDF 仅保存在本机，不会上传到仓库。
+构建后打开 `plantkit/dist/index.html`，同目录下的 `screens/` 提供高清图解。仅保存该 HTML 或打开根目录的 `植研集.html` 时可看内嵌小图。独立手册 `plantkit/dist/handbook.html` 包含全部原图，可以离线搜索和打印。另运行 `node build.mjs --tools-first` 会生成打开即进入工具库并内嵌高清图解的 `plantkit/dist/tools.html`。浏览器中的阅读记录、笔记、收藏、画像与本地 PDF 仅保存在本机，不会上传到仓库。

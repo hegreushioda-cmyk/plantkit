@@ -234,8 +234,31 @@ await click('nav [data-page=tools]');await layout('tools');assert(await js("$$('
 assert(await js(`$$('.card').every((card,i)=>{
   const chapter=PlantManual.ordered[i];
   return card.dataset.tool===chapter.id && card.querySelector('.open').hash==='#manual/'+chapter.id &&
-    card.querySelector('p').textContent===chapter.title && !!card.querySelector('.guide-direct');
+    card.querySelector('p').textContent===chapter.title && !!card.querySelector('.guide-direct') &&
+    PlantManual.screens.pages[chapter.id].some(f=>f.image===card.querySelector('.hs-thumb img').dataset.screen);
 })`),'each card should lead to its tutorial, with a separate launch control');
+await click('.tools-heading [data-guide="resources"]');
+assert(await js("$('.hm-directory [role=status]').textContent.includes(PlantManual.sourceCount)"));
+await js("$('.hm-directory input').value='Zotero 去重';$('.hm-directory input').dispatchEvent(new Event('input'))");
+await click('.hm-kinds [data-kind="image"]');
+assert(await js(`$$('.hm-directory .hm-source').filter(a=>!a.hidden).every(a=>a.dataset.types.includes('image')) &&
+  $('.hm-directory [data-guide="zotero/1"]').offsetWidth>0`));
+await click('.hm-directory [data-guide="zotero/1"]');
+await click('[data-frame="1"]');
+await wait("$('.hs-stage img').naturalWidth===handbookScreens.sizes[$('.hs-stage img').dataset.screen][0]");
+await click('.hs-stage');
+await click('.hs-zoom [data-turn="1"]');
+assert(await js("$('.hs-zoom[open] img').dataset.screen===PlantManual.screens.pages['zotero/1'][2].image"));
+await click('.hs-zoom [data-dismiss]');
+await wait("!$('.hs-zoom')");
+await click('.hs-foot [data-to-step]');
+assert(await js("document.activeElement===$$('.hm-steps li')[PlantManual.screens.pages['zotero/1'][2].step-1]"));
+await click('[data-show-frame="0"]');
+assert(await js(`$('[data-frame="0"]').getAttribute('aria-pressed')==='true'`));
+await js("history.back()");
+await wait("location.hash==='#manual/resources'&&$('.hm-directory input')?.value==='Zotero 去重'");
+await click('[data-reset-sources]');
+await click('[data-guide-back]');
   await click('#toolsPage [data-guide=""]');
   assert(await js(`$('.hm-samples [download]').href===handbookData.web+'handbook.pdf'`));
   await click('.hm-samples [data-guide="pymol/2"]');
