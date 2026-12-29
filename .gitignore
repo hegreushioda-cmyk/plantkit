@@ -1,0 +1,22 @@
+# Private local research notes (NEVER commit personal workbooks)
+/植物基因与蛋白研究笔记.xlsx
+*.xlsx
+!plantkit/blank.xlsx
+
+# Local-only Codex Sites hosting metadata
+plantkit/.openai/
+
+# Generated single-file bundles (rebuilt cleanly by `node plantkit/build.mjs` in CI)
+plantkit/dist/
+/植研集.html
+
+# Secrets, dependencies, and OS/temp files
+.env
+.env.*
+*.pem
+*.key
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

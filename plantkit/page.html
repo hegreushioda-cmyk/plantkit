@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="追踪生物固氮、胞外信号和酶的作用机制领域的新论文和预印本，浏览摘要，收藏、筛选和导出文献。">
+<title>植研集 PlantKit · 植物分子文献与研究工具</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23136b47' d='M5 33Q1 2 36 3Q38 34 10 34L30 9Z'/%3E%3C/svg%3E">
+<style>/* css */</style>
+</head>
+<body>
+<header class="site-head" id="top">
+ <div class="wrap navbar">
+   <a class="brand" href="#home" data-page="home" aria-label="植研集首页">
+    <svg viewBox="0 0 42 42" fill="none" aria-hidden="true">
+      <path d="M19 39C3 37 .7 23 3 10c16 3 22 13 16 29Z" fill="#58a462"/>
+      <path d="M17.5 35Q9 6 38 2C41 24 33 34 17.5 35" fill="#136541"/>
+      <g stroke="white" stroke-width="1.85" stroke-linecap="round">
+       <path d="M16 37C18 24 33 26 32 9M20 33C16 18 32 20 34 8"/>
+       <path d="m23.6 19 4.2 3.8M20.6 22.6l3.5 3M26.9 16.8l3.4 2.6"/>
+      </g>
+      <path d="M18 38C15 29 11 22 6 16" stroke="#fdfefd" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+    植研集<span>PlantKit</span>
+   </a>
+
+      <form id="mainSearch" role="search">
+        <select aria-label="检索范围" id="corpus"><option value="all">全部文献</option><option value="lab">课题组论文</option></select>
+        <input id="keywords" aria-label="文献关键词" autocomplete="off" maxlength="380" placeholder="搜索关键词、标题、DOI 或 PMID（按 / 聚焦）">
+        <button class="primary" aria-label="检索文献"><i data-icon="search"></i></button>
+      </form>
+   <nav aria-label="主导航">
+     <button data-page="home" aria-pressed="true">工作台</button>
+     <button data-page="papers">深度检索</button>
+     <button data-page="protein">蛋白结构</button>
+     <button data-page="tools">工具库</button>
+     <button data-page="notes">笔记</button>
+   </nav>
+   <button id="shelf" data-page="saved"><i data-icon="bookmark"></i>我的文献<span id="savedNum" hidden></span></button>
+ </div>
+</header>
+<main class="wrap" id="main">
+ <div id="homePage" class="pane">
+  <div class="workspace">
+    <aside class="ws-rail" aria-label="研究导航">
+      <div id="channels" role="tablist" aria-label="切换前沿板块"></div>
+      <div class="rail-links">
+        <button class="link" data-feed="history"><i data-icon="clock"></i>最近阅读</button>
+        <button id="moreLab" class="link">深度检索 →</button>
+      </div>
+      <details id="railDrawer" open>
+        <summary>方向 · 画像 · 工具</summary>
+        <section class="rail-personal" aria-label="个性化画像">
+          <button type="button" id="openProfile" class="rail-profile-btn"><i data-icon="star"></i><span>我的画像</span><em id="profileCount" hidden>0</em></button>
+          <label class="switch" title="根据我的种子文献与反馈调整推荐排序"><input type="checkbox" id="togglePersonal" checked><i></i>个性化</label>
+        </section>
+        <section>
+          <div class="focus-head"><h2>研究方向</h2>
+            <label class="switch" title="仅检索徐曙彤课题组论文"><input type="checkbox" id="scopeLab"><i></i>仅课题组</label>
+          </div>
+          <div id="frontFocus"></div>
+        </section>
+        <section><h2>快捷工具</h2><div id="shortcuts"></div></section>
+        <section><h2>常用词</h2>
+          <div class="quick"><button data-search="BAK1">BAK1</button><button data-search="SPINDLY">SPINDLY</button><button data-search="NSP1 AND NSP2">NSP1/2</button><button data-search="SCREW AND Arabidopsis">SCREW</button></div>
+        </section>
+        <section id="readingDesk"></section>
+      </details>
+    </aside>
+    <section class="ws-feed" aria-labelledby="feedHeading">
+      <div class="feed-head">
+        <h1 id="feedHeading"></h1>
+        <div class="front-options">
+         <select id="windowDays" aria-label="前沿时间范围"><option value="1">近 24 小时</option><option value="7" selected>近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option><option value="custom">自定义时间</option></select>
+         <select id="frontField" aria-label="日期类型"><option value="updated">发表或修订</option><option value="published">发表日期</option><option value="online">在线日期</option><option value="indexed">首次收录</option><option value="entered">PubMed 入库</option></select>
+         <button id="refreshFront" class="link" aria-label="刷新数据" title="刷新数据"><i data-icon="refresh"></i></button>
+       </div>
+        <span id="channelDesc" aria-live="polite"></span>
+        <details id="sourceInfo"><summary title="更新日期与来源状态" aria-label="更新日期与来源状态"><i data-icon="info"></i></summary><div></div></details>
+      </div>
+      <div id="studioPulse"></div>
+      <div id="customRange" hidden><input type="date" id="frontFrom" aria-label="开始日期"> 至 <input type="date" id="frontTo" aria-label="结束日期"></div>
+      <div id="frontStatus" role="status"></div>
+      <div id="refreshProgress" hidden></div>
+       <div id="visitBar" hidden>
+         <span id="visitCount" role="status"></span>
+         <button class="link" id="onlyNew" aria-pressed="false">仅看新增</button>
+         <button class="link" id="markSeen">标记全部已浏览</button>
+       </div>
+      <div id="personalNotice" hidden></div>
+      <div id="featured"></div>
+      <div id="compareBar" class="studio-compare-bar" hidden></div>
+    </section>
+    <aside id="homeInspector" class="ws-inspector" aria-label="论文速览"></aside>
+  </div>
+ </div>
+ <div id="papersPage" class="pane" hidden></div>
+ <div id="proteinPage" class="pane" hidden></div>
+ <div id="notesPage" class="pane" hidden>
+    <div class="section-title"><h1>研究笔记</h1><button class="soft" id="blank"><i data-icon="download"></i>下载 Excel 模板</button></div>
+    <div class="pad" id="notebook"></div>
+    <div class="section-title"><h2>文献备注</h2><div class="row"><button class="link" id="notesExportMd" type="button" hidden><i data-icon="download"></i>导出笔记 (.md)</button><button class="link" data-page="saved">我的文献</button></div></div>
+    <div id="notesFeed"></div>
+ </div>
+ <div id="toolsPage" class="pane" hidden>
+  <div class="section-title"><h1>工具库</h1><button id="add" class="primary"><i data-icon="plus"></i>添加工具</button></div>
+  <div class="tool-search">
+   <form id="discover" role="search"><i data-icon="search"></i>
+    <input id="query" aria-label="搜索工具" placeholder="搜索工具名称或功能" autocomplete="off" maxlength="160" spellcheck="false">
+    <kbd>/</kbd><button id="erase" type="button" title="清空搜索" hidden><i data-icon="x"></i></button>
+   </form>
+   <div class="tool-tabs">
+    <button data-tab="all" aria-pressed="true">全部</button>
+    <button data-tab="star"><i data-icon="star"></i>已收藏</button>
+    <button data-tab="recent"><i data-icon="clock"></i>最近使用</button>
+   </div>
+  </div>
+  <div id="relay"></div>
+ <div class="toolbar">
+   <div class="filters" role="group" aria-label="筛选分类"></div>
+   <div class="options">
+     <button id="onlyCode" title="只显示提供 GitHub 链接的工具" aria-pressed="false"><i data-icon="gh"></i>GitHub</button>
+     <span class="split"></span>
+     <div class="views" role="group" aria-label="切换视图">
+       <button data-view="grid" aria-label="卡片视图" title="卡片视图"><i data-icon="grid"></i></button>
+       <button data-view="list" aria-label="列表视图" title="列表视图"><i data-icon="list"></i></button>
+     </div>
+   </div>
+ </div>
+ <div id="resultBar" hidden><span></span><button id="reset" class="link">重置筛选</button></div>
+ <div id="status" class="sr" aria-live="polite"></div>
+ <section class="tools" aria-label="研究工具"></section>
+ <div id="empty" hidden><i data-icon="search"></i><h2></h2><p></p><div></div></div>
+ </div>
+ <div id="readerPage" class="pane" hidden></div>
+ <footer class="site-foot"><span id="footCopy">植研集 PlantKit</span><span id="count" hidden></span><button class="link" id="about"><i data-icon="info"></i>使用说明与来源</button></footer>
+</main>
+<dialog aria-labelledby="heading">
+ <div class="panel">
+   <div class="modal-heading"><h2 id="heading"></h2><button id="dismiss" aria-label="关闭"><i data-icon="x"></i></button></div>
+   <div id="content"></div>
+ </div>
+</dialog>
+<a id="template" download="植物基因与蛋白研究笔记.xlsx" href="data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,@template" hidden></a>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+/* code */
+</script>
+</body>
+</html>

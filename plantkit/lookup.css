@@ -1,0 +1,97 @@
+.lookup{color:var(--ink);overflow-wrap:anywhere}
+.lookup :is(.lk-top,.lk-tabs,.lk-help,.lk-feedback,.lk-codes,.lk-actions,.lk-demo-id,.lk-id>div,.lk-structure .lk-id,form,dl){display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lookup .lk-top{justify-content:space-between;margin-bottom:22px}
+.lookup h1{font-size:clamp(1.55rem,2.4vw,2rem);font-weight:700;color:var(--ink);letter-spacing:.01em;margin:0}
+.lookup h2{font-size:1.15rem;margin:0 0 14px}
+.lookup h3{font-size:1.08rem;font-weight:620;line-height:1.45;margin:0}
+.lookup .lk-tabs{border-radius:11px;background:#e9efec;padding:4px;gap:2px}
+.lookup .lk-tabs button{border-radius:8px;padding:8px 17px;color:var(--muted);font-size:.94rem;font-weight:530;min-height:38px}
+.lookup .lk-tabs [aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 3px #172f2412;font-weight:650}
+.lookup .lk-form,.lookup .lk-results:not(:empty),.lookup .lk-demo{border:1px solid var(--line);border-radius:16px;background:white}
+.lookup .lk-form{padding:clamp(16px,2.1vw,26px)}
+.lookup form{flex-wrap:nowrap;align-items:stretch}
+.lookup form input{min-width:0;flex:1}
+.lookup form select{min-width:145px}
+.lookup form .field{height:48px}
+.lookup form .primary{min-width:110px;height:48px}
+.lookup .lk-help,.lookup .lk-feedback,.lookup .lk-meta,.lookup .lk-image,.lookup .lk-codes,.lookup dt,.lookup .lk-paper>span{font-size:.9rem;color:var(--muted)}
+.lookup .lk-help{margin-top:13px;justify-content:space-between;gap:5px 14px}
+.lookup .lk-help a,.lookup .lk-actions a,.lookup .lk-actions button{white-space:nowrap}
+.lookup .lk-feedback:not(:empty){padding:22px 0 15px;gap:9px 16px}
+.lookup .lk-feedback span{margin-right:auto}
+.lookup .lk-examples{margin-top:30px}
+.lookup .lk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.lookup .lk-demo{padding:20px;display:flex;flex-direction:column}
+.lookup .lk-demo-id{gap:4px 13px;font-size:.94rem;line-height:1.4;align-items:baseline}
+.lookup .lk-call,.lookup .lk-id strong{font-size:1.32rem;color:var(--dark);font-weight:690;letter-spacing:.012em}
+.lookup :is(.lk-call,.link):hover{text-decoration:underline;text-underline-offset:3px}
+.lookup .lk-meta{margin:6px 0 0;line-height:1.65}
+.lookup .lk-demo .lk-meta{flex:1;padding-bottom:17px}
+.lookup .lk-demo .lk-actions{border-top:1px solid var(--line);padding-top:15px;margin-top:auto;justify-content:space-between}
+.lookup .lk-results:not(:empty){margin-top:6px}
+.lookup .lk-feedback:empty+.lk-results:not(:empty){margin-top:21px}
+.lookup .lk-record{padding:clamp(18px,2.3vw,30px);display:grid;grid-template-columns:minmax(138px,19%) minmax(0,1fr);gap:24px}
+.lookup .lk-record+.lk-record{border-top:1px solid var(--line)}
+.lookup .lk-id>div,.lookup .lk-structure .lk-id{gap:4px 7px}
+.lookup .lk-id>div{margin-top:2px;font-variant-numeric:tabular-nums}
+.lookup .lk-copy{color:var(--muted);padding:5px;border-radius:5px}
+.lookup .lk-copy:hover{color:var(--green);background:var(--pale)}
+.lookup .lk-copy svg{width:16px;height:16px}
+.lookup .lk-manual{width:118px;padding:4px 6px}
+.lookup .lk-kind{display:inline-flex;align-items:center;gap:5px;font-size:.82rem;color:var(--muted);padding:3px 8px;background:#f0f3f1;border-radius:6px;margin-top:9px}
+.lookup .lk-kind.lk-checked{background:var(--pale);color:var(--green)}
+.lookup details{margin-top:13px}
+.lookup summary{cursor:pointer;font-weight:560;color:var(--green);font-size:.92rem}
+.lookup details p{margin:9px 0;line-height:1.68;white-space:pre-line}
+.lookup .lk-codes{margin-top:14px;gap:7px 8px}
+.lookup .lk-code{border-radius:5px;padding:4px 9px;background:#edf4f8;color:#235e7b;font:600 .87rem/1.45 ui-monospace,Consolas,monospace}
+.lookup .lk-code:hover{background:#d5e7ef}
+.lookup .lk-codes details{margin:0}
+.lookup .lk-codes details[open]{width:100%}
+.lookup .lk-actions{gap:10px 21px;margin-top:17px}
+.lookup .lk-structure{grid-template-columns:minmax(200px,26%) minmax(0,1fr);align-items:start;gap:clamp(20px,3vw,40px)}
+.lookup .lk-structure h3{margin-top:7px;font-size:1.2rem}
+.lookup .lk-image{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:13px;align-self:start;text-align:center;color:var(--green)}
+.lookup .lk-image img{display:block;aspect-ratio:1;width:min(100%,295px);object-fit:contain}
+.lookup .lk-image img[hidden]{display:none}
+.lookup dl{margin:22px 0;gap:10px 32px;font-variant-numeric:tabular-nums}
+.lookup dd{margin:3px 0 0;font-size:.94rem;font-weight:600}
+.lookup .lk-paper{border-block:1px solid var(--line);padding:16px 0;line-height:1.55}
+.lookup .lk-paper p{margin:6px 0 0;font-weight:550}
+.lookup .lk-paper .lk-actions{margin-top:10px}
+.lookup .lk-more:not(:empty){margin-top:20px;text-align:center}
+.lookup .lk-busy{display:inline-flex;align-items:center;gap:9px}
+.lookup .lk-busy::before{content:"";width:15px;height:15px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--green);animation:lkSpin .8s linear infinite}
+@keyframes lkSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.lookup .lk-busy::before{animation:none}}
+@media(max-width:890px){
+ .lookup .lk-grid{grid-template-columns:1fr;gap:12px}
+ .lookup .lk-demo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 15px;padding:16px 19px}
+ .lookup .lk-demo .lk-actions{grid-row:1/3;grid-column:2;border:0;padding:0;margin:0}
+ .lookup .lk-demo .lk-meta{margin:0;padding:0}
+}
+@media(max-width:680px){
+ .lookup .lk-top{margin-bottom:16px}
+ .lookup .lk-tabs button{padding:6px 13px}
+ .lookup form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}
+ .lookup form .field{height:45px;width:100%}
+ .lookup form select{grid-column:1/-1}
+ .lookup form .primary{min-width:0;padding-inline:14px;height:45px}
+ .lookup .lk-record,.lookup .lk-structure{grid-template-columns:minmax(0,1fr);gap:13px}
+ .lookup .lk-id{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px}
+ .lookup .lk-id>div,.lookup .lk-kind{margin:0}
+ .lookup .lk-image img{width:min(100%,184px)}
+ .lookup .lk-structure h3{font-size:1.07rem}
+ .lookup dl{gap:13px 24px}
+ .lookup .lk-examples{margin-top:23px}
+ .lookup .lk-demo{display:flex;padding:14px 17px}
+ .lookup .lk-demo .lk-actions{padding-top:7px;justify-content:flex-start}
+ .lookup .lk-actions{gap:8px 15px}
+}
+@media(max-width:460px){
+ .lookup .lk-tabs{width:100%}
+ .lookup .lk-tabs button{flex:1}
+ .lookup form .primary svg{display:none}
+ .lookup form input.field{font-size:1rem}
+ .lookup .lk-structure>.lk-body>.lk-actions a{padding-inline:11px}
+}
