@@ -80,7 +80,7 @@ dialog.briefing-dialog[open]{display:flex;flex-direction:column}
 .briefing-dist-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:.77rem;font-weight:650;color:#2b4a3e}
 .briefing-dist-head small{font-weight:400;font-size:.69rem;color:#5d7269}
 .briefing-bars{display:grid;gap:4px}
-.briefing-bar{display:grid;grid-template-columns:48px minmax(0,1fr) 26px;align-items:center;gap:7px;padding:2px 4px;border-radius:5px;border:1px solid transparent;text-align:left;width:100%}
+.briefing-bar{display:grid;grid-template-columns:52px minmax(0,1fr) 26px;align-items:center;gap:7px;padding:2px 4px;border-radius:5px;border:1px solid transparent;text-align:left;width:100%}
 .briefing-bar:hover{background:#f2f8f5;border-color:#d2e2d9}
 .briefing-bar.is-on{background:#e6f4ec;border-color:#589e7f}
 .briefing-bar-label{font-size:.72rem;color:#3d554c;font-weight:600;white-space:nowrap}
@@ -112,6 +112,7 @@ dialog.briefing-dialog[open]{display:flex;flex-direction:column}
 .briefing-read-dot{font-size:.69rem;padding:1px 5px;border-radius:4px;background:#e6f4ec;color:#105b42;font-weight:650}
 .briefing-item.is-read .briefing-read-dot{background:#eef1f0;color:#62736c;font-weight:500}
 .briefing-lv{font-size:.69rem;padding:1px 5px;border-radius:4px;background:#f0f4f8;color:#334e68;border:1px solid #d6e0ea;font-weight:600}
+.briefing-lv.is-l3{background:#e7f3ee;color:#11533d;border-color:#c2dfd1}
 .briefing-source{color:#354e44;font-weight:600}
 .briefing-date{font-variant-numeric:tabular-nums}
 .briefing-flag{font-style:normal;font-size:.69rem;padding:1px 5px;border-radius:4px;background:#fff2dd;color:#8b4c11}

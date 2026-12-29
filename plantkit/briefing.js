@@ -46,6 +46,14 @@ function rowId(row){
   return String(row?.doi||row?.pmid||row?.id||row?.title||'');
 }
 
+function levelLabel(level){
+  const lv=finiteNum(level);
+  if(lv===3)return '高相关';
+  if(lv===2)return '相关';
+  if(lv===1)return '相邻';
+  return lv!==null?`分级 ${lv}`:'';
+}
+
 function whereLabel(where){
   const key=String(where||'').trim().toLowerCase();
   return ({title:'题名',abstract:'摘要',journal:'期刊',keyword:'关键词',keywords:'关键词'})[key]||safeText(where,'命中');
@@ -183,26 +191,62 @@ function computeWeekData(ctx){
   return {available:true,start,end,groups,overlap:buildOverlapMap(groups),rows};
 }
 
-function createTrackerSafe(){
+let cachedTracker=null;
+let cachedTrackerOk=false;
+let cachedTrackerFactory=null;
+let storageListenerBound=false;
+
+function invalidateTracker(){
+  cachedTracker=null;
+  cachedTrackerOk=false;
+  cachedTrackerFactory=null;
+}
+
+function ensureStorageListener(){
+  if(storageListenerBound||typeof window==='undefined'||typeof window.addEventListener!=='function')return;
+  storageListenerBound=true;
+  window.addEventListener('storage',e=>{
+    const key=getT()?.STORAGE_KEY||'plantkit:topics:read:v1';
+    if(!e||e.key===null||e.key===undefined||e.key===key){
+      invalidateTracker();
+      if(ui.dialog?.open){
+        const tr=getTrackerSafe();
+        ui.tracker=tr.tracker;
+        ui.trackerOk=tr.available;
+        renderDialog(true);
+      }
+    }
+  });
+}
+
+function getTrackerSafe(){
+  ensureStorageListener();
   const T=getT();
-  if(T&&typeof T.createTracker==='function'){
+  const factory=T&&typeof T.createTracker==='function'?T.createTracker:null;
+  if(cachedTracker&&cachedTrackerFactory===factory){
+    return {tracker:cachedTracker,available:cachedTrackerOk};
+  }
+  if(factory){
     try{
-      const tr=T.createTracker();
+      const tr=factory.call(T);
       if(tr&&typeof tr.isRead==='function'&&typeof tr.markRead==='function'&&typeof tr.markAll==='function'){
+        cachedTracker=tr;
+        cachedTrackerOk=true;
+        cachedTrackerFactory=factory;
         return {tracker:tr,available:true};
       }
     }catch{}
   }
-  return {
-    available:false,
-    tracker:{isRead:()=>false,markRead:()=>{},markAll:()=>{}}
-  };
+  cachedTracker={isRead:()=>false,markRead:()=>{},markAll:()=>{}};
+  cachedTrackerOk=false;
+  cachedTrackerFactory=factory;
+  return {tracker:cachedTracker,available:false};
 }
 
 function unreadCount(ctx){
   const {available,groups}=computeWeekData(ctx);
   if(!available)return 0;
-  const {tracker,available:trOk}=createTrackerSafe();
+  const {tracker,available:trOk}=getTrackerSafe();
   if(!trOk)return 0;
   let total=0;
   for(const g of groups){
@@ -357,7 +401,7 @@ function bindDialogEvents(dlg){
       renderDialog();
       return;
     }
-    if(e.target.closest('#bClearLevel')){
+    if(e.target.closest('[data-b-action="clear-level"]')){
       ui.levelFilter=null;
       renderDialog();
       return;
@@ -454,7 +498,7 @@ function exportMarkdown(selectedOnly){
   const T=getT();
   const data=ui.weekData;
   if(!data?.available||!T||typeof T.markdown!=='function'){
-    announce('当前专题模块不可用，无法导出 Markdown。');
+    announce('当前无法导出 Markdown，请稍后重试。');
     return;
   }
   const groups=selectedOnly
@@ -517,7 +561,7 @@ function renderUpdateHTML(summary,esc){
 
   const statusLine=`失败 ${counts.failed} · 部分 ${counts.partial} · 成功无保留 ${counts.empty} · 成功 ${counts.ok}`;
   const coverNote=start&&end?` · 覆盖 ${start} 至 ${end}`:'';
-  const refreshNote=browserRefreshed?' · 当前列表另含手动刷新合并记录，未计入此统计':'';
+  const refreshNote=browserRefreshed?'；当前列表另含手动刷新合并记录':'';
 
   return `<section class="briefing-update" aria-label="最近一次自动更新摘要">
     <div class="briefing-update-head">
@@ -532,9 +576,9 @@ function renderUpdateHTML(summary,esc){
     ${sources.length?`<details class="briefing-src-details">
       <summary>查看全部来源明细（${sources.length}）</summary>
       <div class="briefing-src-table">${detailRows}</div>
-      <div class="briefing-src-hint">数值为“保留数 / 返回数”，含跨库重复。成功但无保留结果指请求正常但当前范围或规则未保留记录，不同于失败或部分返回。</div>
+      <div class="briefing-src-hint">保留数 / 返回数，含跨库重复；“成功但无保留结果”不同于失败或部分返回。</div>
     </details>`:''}
-    <p class="briefing-update-foot">仅统计自动构建快照，不将浏览器手动刷新计为每日更新${esc(refreshNote)}。</p>
+    <p class="briefing-update-foot">统计取自自动更新快照，不含浏览器手动刷新${esc(refreshNote)}。</p>
   </section>`;
 }
 
@@ -564,7 +608,7 @@ function renderArticleHTML(item,area,overlap,esc){
         <input type="checkbox" data-b-select="${esc(id)}" aria-label="选择导出：${esc(title)}" ${checked?'checked':''}>
       </label>
       <span class="briefing-read-dot" title="${read?'本专题已读':'本专题未读'}">${read?'已读':'未读'}</span>
-      ${lv!==null?`<span class="briefing-lv" title="按关键词规则命中计算，不代表科研质量">规则 L${esc(lv)}</span>`:''}
+      ${lv!==null?`<span class="briefing-lv${lv===3?' is-l3':''}" title="按题名与摘要关键词自动匹配分级，不代表科研质量">${esc(levelLabel(lv))}</span>`:''}
       ${source?`<b class="briefing-source" title="${esc(r.journalTitle||source)}">${esc(source)}</b>`:''}
       ${date?`<span class="briefing-date">${esc(date)}</span>`:''}
       ${flags.map(f=>`<em class="briefing-flag">${esc(f)}</em>`).join('')}
@@ -630,7 +674,7 @@ function renderDialog(preserveScroll=false){
   const updateHTML=renderUpdateHTML(updateSummary,esc);
 
   if(!data.available){
-    body.innerHTML=`${updateHTML}<div class="briefing-empty"><h3>专题周报模块未加载</h3><p>未检测到 <code>PlantTopics</code> 接口。请使用合并后的完整构建打开站点。</p></div>`;
+    body.innerHTML=`${updateHTML}<div class="briefing-empty"><h3>专题周报暂不可用</h3><p>周报数据尚未加载完成，请刷新页面或使用完整构建版本打开。</p></div>`;
     renderFooter();
     return;
   }
@@ -658,8 +702,9 @@ function renderDialog(preserveScroll=false){
     ?dist.map(d=>{
       const pct=Math.round((d.count/maxDist)*100);
       const on=ui.levelFilter===d.level;
-      return `<button type="button" class="briefing-bar${on?' is-on':''}" data-b-level="${esc(d.level)}" aria-pressed="${on}" aria-label="筛选规则等级 L${esc(d.level)}，共 ${esc(d.count)} 篇">
-        <span class="briefing-bar-label">规则 L${esc(d.level)}</span>
+      const lb=levelLabel(d.level);
+      return `<button type="button" class="briefing-bar${on?' is-on':''}" data-b-level="${esc(d.level)}" aria-pressed="${on}" aria-label="筛选${esc(lb)}，共 ${esc(d.count)} 篇">
+        <span class="briefing-bar-label">${esc(lb)}</span>
         <span class="briefing-bar-track"><span class="briefing-bar-fill" style="width:${pct}%"></span></span>
         <span class="briefing-bar-count">${esc(d.count)}</span>
       </button>`;
@@ -671,7 +716,7 @@ function renderDialog(preserveScroll=false){
   if(ui.levelFilter!==null)shown=shown.filter(it=>it.level===ui.levelFilter);
 
   const welcomeHTML=!isWelcomed()?`<div class="briefing-welcome">
-    <span><strong>首次使用：</strong>按近 7 天发表/修订日期汇总三方向规则命中论文。打开“站内详情”或“原文”仅将当前方向标为已读；阅读记录保存在当前浏览器。</span>
+    <span><strong>首次使用：</strong>点击题名进站内详情或点“原文”跳转出版商，仅将当前方向标为已读；记录保存在当前浏览器。</span>
     <button type="button" class="link" id="bWelcomeDismiss">知道了</button>
   </div>`:'';
 
@@ -679,20 +724,20 @@ function renderDialog(preserveScroll=false){
   if(!totalAll){
     listHTML=`<div class="briefing-empty">
       <h3>近 7 天暂无命中专题的论文</h3>
-      <p>口径：${esc(data.start)} 至 ${esc(data.end)} 发表或修订（规则等级 ≥ 2）。${snap.start&&snap.end?`当前快照覆盖 ${esc(snap.start)} 至 ${esc(snap.end)}。`:''}可在主工作台扩大时间范围或查看上方来源状态。</p>
+      <p>当前窗口内暂无高相关或相关记录。${snap.start&&snap.end?`快照覆盖 ${esc(snap.start)} 至 ${esc(snap.end)}，`:''}可在主工作台扩大时间范围或查看上方来源状态。</p>
     </div>`;
   }else if(!activeGroup.items.length){
     listHTML=`<div class="briefing-empty">
       <h3>「${esc(areas[ui.activeArea]||'')}」近 7 天暂无命中</h3>
-      <p>当前专题下没有规则等级 ≥ 2 的记录，可切换其他方向查看。</p>
+      <p>当前专题下暂无高相关或相关记录，可切换其他方向查看。</p>
     </div>`;
   }else if(!shown.length){
     if(ui.levelFilter!==null&&ui.onlyUnread){
-      listHTML=`<div class="briefing-empty"><h3>当前筛选下暂无未读论文</h3><p><button type="button" class="link" id="bShowAll">取消只看未读</button> · <button type="button" class="link" id="bClearLevel">清除等级筛选</button></p></div>`;
+      listHTML=`<div class="briefing-empty"><h3>当前筛选下暂无未读论文</h3><p><button type="button" class="link" id="bShowAll">取消只看未读</button> · <button type="button" class="link" data-b-action="clear-level">清除分级筛选</button></p></div>`;
     }else if(ui.onlyUnread){
       listHTML=`<div class="briefing-empty"><h3>本方向已全部标为已读</h3><p><button type="button" class="link" id="bShowAll">显示本方向全部 ${activeGroup.items.length} 篇</button></p></div>`;
     }else{
-      listHTML=`<div class="briefing-empty"><h3>该规则等级下暂无记录</h3><p><button type="button" class="link" id="bClearLevel">清除等级筛选</button></p></div>`;
+      listHTML=`<div class="briefing-empty"><h3>该分级下暂无记录</h3><p><button type="button" class="link" data-b-action="clear-level">清除分级筛选</button></p></div>`;
     }
   }else{
     listHTML=`<div class="briefing-list">${shown.map(it=>renderArticleHTML(it,ui.activeArea,data.overlap,esc)).join('')}</div>`;
@@ -701,13 +746,13 @@ function renderDialog(preserveScroll=false){
   body.innerHTML=`
     ${updateHTML}
     ${welcomeHTML}
-    <p class="briefing-overlap-hint">提示：同一篇论文若命中多个方向，会分别出现在对应专题中并独立计算已读状态。</p>
+    <p class="briefing-overlap-hint">同文可能跨方向出现，已读状态按方向独立计算。</p>
     <div class="briefing-controls">
       <div class="briefing-tabs" role="tablist" aria-label="切换研究方向">${tabsHTML}</div>
-      <div class="briefing-dist" aria-label="规则等级分布">
+      <div class="briefing-dist" aria-label="匹配分级分布">
         <div class="briefing-dist-head">
-          <span>规则等级分布</span>
-          <small>仅反映规则命中，非科研质量</small>
+          <span>匹配分级分布</span>
+          <small>关键词自动分级，非科研质量</small>
         </div>
         <div class="briefing-bars">${distHTML}</div>
       </div>
@@ -715,12 +760,12 @@ function renderDialog(preserveScroll=false){
     <div class="briefing-toolbar">
       <div class="briefing-toolbar-left">
         <button type="button" class="briefing-toggle${ui.onlyUnread?' is-on':''}" id="bToggleUnread" aria-pressed="${ui.onlyUnread}">只看未读</button>
-        ${ui.levelFilter!==null?`<button type="button" class="briefing-filter-chip" id="bClearLevel">规则 L${esc(ui.levelFilter)} ×</button>`:''}
+        ${ui.levelFilter!==null?`<button type="button" class="briefing-filter-chip" data-b-action="clear-level" aria-label="清除分级筛选：${esc(levelLabel(ui.levelFilter))}">${esc(levelLabel(ui.levelFilter))} ×</button>`:''}
         <span class="briefing-showing">显示 ${shown.length} / ${activeGroup.items.length} 篇</span>
       </div>
       <button type="button" class="link briefing-mark-all" id="bMarkAreaRead" ${ui.trackerOk&&activeUnread?'':'disabled'}>${iconMarkup('check')}本方向全部已读${activeUnread?` (${activeUnread})`:''}</button>
     </div>
-    ${!ui.trackerOk?`<div class="briefing-update-note" style="margin-bottom:8px">已读状态跟踪暂不可用，请确认 <code>PlantTopics.createTracker()</code> 可用。</div>`:''}
+    ${!ui.trackerOk?`<div class="briefing-update-note" style="margin-bottom:8px">阅读状态暂无法保存，仍可正常浏览与导出。</div>`:''}
     ${listHTML}`;
 
   renderFooter();
@@ -731,7 +776,7 @@ function open(ctx={}){
   ui.lastCtx=ctx;
   ui.opener=ctx.triggerEl||document.activeElement;
   ui.weekData=computeWeekData(ctx);
-  const tr=createTrackerSafe();
+  const tr=getTrackerSafe();
   ui.tracker=tr.tracker;
   ui.trackerOk=tr.available;
   // Prune any selected IDs that are no longer in the current 7-day window.
@@ -753,6 +798,7 @@ globalThis.PlantBriefing={
   getLevelDistribution,
   safeHttpUrl,
   safePaperUrl,
-  whereLabel
+  whereLabel,
+  levelLabel
 };
 })();
