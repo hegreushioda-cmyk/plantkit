@@ -136,6 +136,11 @@ body.hm-standalone{margin:0;background:#f4f7f5;color:#19322b}
 .hm-example pre{font:14.5px/1.67 Consolas,"Microsoft YaHei",monospace;color:#154338;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding-top:5px}
 .hm-example code{font:inherit}
 .hm-example .hm-demos{justify-content:flex-start;flex-wrap:wrap;gap:4px 20px;border-top:1px solid #d3e4d8;margin-top:10px;padding-top:8px}
+.hm-step-code{margin:11px 0 8px;padding:9px 12px;background:#f7fbf8;border-color:#d8e8dd;border-left:3px solid #4f9a78;border-radius:8px}
+.hm-step-code>div{font-size:13px}
+.hm-step-code pre{font-size:13.5px;line-height:1.55;padding-top:3px}
+.hm-step-result{margin:7px 0 3px!important;padding:8px 10px;border-radius:7px;background:#f3f8f1;color:#315746!important;font-size:14px!important;line-height:1.65!important}
+.hm-step-result b{color:#146449;margin-right:6px}
 .hm-demos a{display:inline-flex;align-items:center;font-size:13.5px;min-height:29px;font-weight:600}
 .hm-feedback{font-size:13px;color:var(--hg)}
 .hm-feedback:empty{display:none}

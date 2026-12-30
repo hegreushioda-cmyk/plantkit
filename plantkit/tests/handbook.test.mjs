@@ -64,6 +64,21 @@ test('every tutorial and topic includes a worked example, checks and annotated s
   assert.equal(manual.str('<tag>&"'), '&lt;tag&gt;&amp;&quot;');
 });
 
+test('PyMOL lessons expose a copyable command and visible result check for every step', () => {
+  const lessons=manual.allPages.filter(p=>p.ch.id==='pymol');
+  assert.equal(lessons.length,4);
+  for(const p of lessons){
+    for(const step of p.steps){
+      assert.ok(step[2]?.trim(),p.key+' command');
+      assert.ok(step[3]?.trim(),p.key+' result');
+    }
+    const html=manual.steps(p,true);
+    assert.equal((html.match(/hm-step-code/g)||[]).length,p.steps.length,p.key+' command blocks');
+    assert.equal((html.match(/hm-step-result/g)||[]).length,p.steps.length,p.key+' result blocks');
+    assert.equal((html.match(/data-hm-copy/g)||[]).length,p.steps.length,p.key+' copy buttons');
+  }
+});
+
 test('search connects tool cards to the best matching lesson and accepts printed section numbers', () => {
   for(const [term,key] of [
     ['Zotero','zotero'],['去重','zotero/1'],['Zotero去重','zotero/1'],

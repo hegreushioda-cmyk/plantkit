@@ -41,8 +41,14 @@ const PlantManual = ((catalog,book) => {
   const openURL=ch=>ch.tool.url||book.web+links[ch.id];
   const resourceList=page=>page.refs.map(([label,url,desc])=>
     out(url,`<b>${str(label)} <span aria-hidden="true">↗</span></b><span>${str(desc)}</span>`,'hm-source')).join('');
-  const steps=(p,interactive=false)=>p.steps.map(([title,text],i)=>`<li${interactive?' tabindex="-1"':''}><span class="hm-order" aria-hidden="true">${i+1}</span>
-    <div><strong>${str(title)}</strong><p>${str(text)}</p>${interactive?screens.stepLinks(p,i+1):''}</div></li>`).join('');
+  const steps=(p,interactive=false)=>p.steps.map((step,i)=>{
+    const [title,text,command,result]=step;
+    const commandBlock=command&&interactive?`<section class="hm-example hm-step-code"><div><b>? PyMOL&gt; ??</b>${interactive?'<button type="button" data-hm-copy>??????</button>':''}</div>
+      <pre tabindex="0"><code>${str(command)}</code></pre><span role="status" class="hm-feedback"></span></section>`:'';
+    const resultBlock=result&&interactive?`<p class="hm-step-result"><b>????</b>${str(result)}</p>`:'';
+    return `<li${interactive?' tabindex="-1"':''}><span class="hm-order" aria-hidden="true">${i+1}</span>
+      <div><strong>${str(title)}</strong><p>${str(text)}</p>${commandBlock}${resultBlock}${interactive?screens.stepLinks(p,i+1):''}</div></li>`;
+  }).join('');
   const subpages=ch=>[ch,...ch.more||[]].map((_,i)=>pages.get(i?ch.id+'/'+i:ch.id));
   const fig=()=>`<figure class="hm-figure"><img src="${book.figure}" alt="8WEC 组装体 1 的卡通表示，A 链绿色，B 链蓝色，C 链橙色" width="1050" height="700">
     <figcaption>8WEC · 组装体 1　A 绿 / B 蓝 / C 橙<br>用本章命令在开源 PyMOL 3.2.0a 中绘制</figcaption></figure>`;
