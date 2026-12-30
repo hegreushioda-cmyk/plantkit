@@ -20,3 +20,11 @@ node_modules/
 Thumbs.db
 *.log
 *.tmp
+
+/output/
+/molecule-desk/.stage/
+/molecule-desk/dist/
+/molecule-desk/runtime/
+/molecule-desk/sample.zip
+/molecule-desk/**/__pycache__/
+/PlantKit-MoleculeDesk-*.zip*

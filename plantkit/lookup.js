@@ -56,7 +56,7 @@
         <p class="lk-meta"><i>${esc(organism)}</i>${aliases.length?'　·　别名及位点 '+esc(aliases.join('、')):''}</p>
         ${summary?`<details><summary>功能注释 · UniProt 原文</summary><p lang="en">${esc(summary)}</p></details>`:'<p class="lk-meta">该记录暂无功能注释。</p>'}
         ${links.length?`<div class="lk-codes"><span>实验结构</span>${links.slice(0,6).join('')}${links.length>6?`<details><summary>其余 ${links.length-6} 个</summary><div class="lk-codes">${links.slice(6).join('')}</div></details>`:''}</div>`:''}
-        <div class="lk-actions">${action('paper',query,'检索相关文献')}${external(uni+encodeURIComponent(acc)+'/entry','UniProt 记录')}</div>
+        <div class="lk-actions">${action('paper',query,'检索相关文献')}${external(uni+encodeURIComponent(acc)+'/entry','UniProt 记录')}<a href="#manual/pymol" data-guide="pymol">分子绘图与教程 →</a></div>
       </div>
     </article>`;
   }
@@ -88,7 +88,7 @@
             ${doi?external('https://doi.org/'+encodeURI(doi),'期刊原文'):''}
             ${pubmed?external('https://pubmed.ncbi.nlm.nih.gov/'+encodeURIComponent(pubmed)+'/','PubMed'):''}
           </div></div>`:''}
-        <div class="lk-actions">${external(viewer,'查看三维结构','primary')}${external(pdb+'structure/'+code,'RCSB PDB 记录','ghost')}</div>
+        <div class="lk-actions">${external(viewer,'查看三维结构','primary')}${external(pdb+'structure/'+code,'RCSB PDB 记录','ghost')}<a href="#manual/pymol" data-guide="pymol">分子绘图与教程 →</a></div>
       </div>
     </article>`;
   }

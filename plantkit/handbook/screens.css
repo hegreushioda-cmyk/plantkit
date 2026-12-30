@@ -66,6 +66,7 @@
 .hm-walk h1{font-size:clamp(23px,1.9vw,28px);line-height:1.35;margin-top:1px}
 .hm-walk .hm-strap div span{color:#467062;font-size:13px;font-weight:550}
 .hm-walk .hm-software{font-size:14px}
+.hm-walk .hm-strap .hm-demos{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:52%}
 .hm-walk .hm-demos a{border-radius:8px;background:#e6f3ec;padding:7px 14px;font-size:14px}
 .hm-walk .hm-lessons{gap:28px;margin:12px 0 18px;border-bottom:1px solid var(--hline)}
 .hm-walk .hm-lessons a{border-bottom:3px solid transparent;border-radius:0;background:none;

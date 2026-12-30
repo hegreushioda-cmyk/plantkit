@@ -317,7 +317,7 @@ const frontier=(()=>{
       <div class="entry-meta">${isNew(r)?'<em class="new-paper">新增</em>':''}${r.pdbCategory?`<b>${esc(r.pdbCategory)}</b>`:''}${badge?`<em class="struct-method">${esc(badge)}</em>`:''}${r.tbp?'<em class="warning">待发表</em>':(r.doi?`<em>${esc(r.journalTitle||'已发表')}</em>`:'')}${ps?.count>1?`<span>${ps.count} 个结构</span>`:''}</div>
       <button class="entry-title" data-read="${i}" data-group="featured">${esc(r.title)}</button>
       <div class="front-date">${esc((r.organisms||[]).join(' · ')||'植物来源')} · 发布 ${esc(relDate||'日期待核')}${r.doi?' · '+external('https://doi.org/'+encodeURI(r.doi),'DOI ↗'):''}</div>
-      <div class="struct-ids"><span class="id-label">PDB</span>${pdbChips}${uniChips?`<span class="id-label">UniProt</span>${uniChips}`:''}</div>
+      <div class="struct-ids"><span class="id-label">PDB</span>${pdbChips}${uniChips?`<span class="id-label">UniProt</span>${uniChips}`:''}<a href="#manual/pymol" data-guide="pymol">分子绘图与教程 →</a></div>
       <div class="card-foot-bar"><div class="card-foot-left">${pm.explored?'<span class="v6-chip explore-chip">探索推荐</span>':''}</div>${cardFootActions(r)}</div>
       <button class="pin" data-group="featured" data-pin="${i}" aria-pressed="${saved}" aria-label="${saved?'取消收藏':'收藏'} ${esc(r.title)}">${icon('bookmark')}</button>
     </article>`;
