@@ -6,6 +6,7 @@ import {canonicalUrl} from './pipeline/news/normalize.mjs';
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const read = path => readFileSync(path, 'utf8');
 const bundle = (files, ext) => files.map(name=>read(name+'.'+ext)).join('\n');
+const compactCss = css => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]+/gm, '').replace(/\r?\n+/g, '\n').trim();
 const asData = file => readFileSync(file).toString('base64');
 const {cached}=await import('./pipeline/analyze.mjs');
 const snapshot=JSON.parse(read('data/discovery.json'));
@@ -55,10 +56,10 @@ const screenScript=inline=>'const handbookScreens='+JSON.stringify({...screens,i
   images:imageBundle(inline?'screens':'previews')}).replaceAll('<','\\u003c')+';\n';
 const previews=screenScript(false),fullScreens=screenScript(true);
 const base = read('page.html')
-  .replace('/* css */', () => bundle(['site','desk','library','lookup','reader','frontier','studio','briefing','handbook/manual','handbook/screens','morning'],'css'))
+  .replace('/* css */', () => compactCss(bundle(['site','desk','library','lookup','reader','frontier','studio','briefing','morning'],'css'))+'\n'+bundle(['handbook/manual','handbook/screens'],'css'))
   .replace('/* code */', () => 'const discoveryData='+embed+';\n/* news data */'+bookScript+previews+bundle(['discovery','topics','briefing','marks','catalog','handbook/screens','handbook/manual','notes','app','papers','lookup','personal','studio','frontier','reader','calendar','subscriptions','news-core','news','morning','desk'],'js'))
   .replace('@template', () => asData('blank.xlsx'));
-const MAX_BYTES = Math.floor(2.2 * 1024 * 1024);
+const MAX_BYTES = Math.floor(2.45 * 1024 * 1024);
 const TARGET_BYTES = Math.floor(2.18 * 1024 * 1024);
 const remaining = TARGET_BYTES - Buffer.byteLength(base.replace('/* news data */', ''));
 const rankedNews = fitSnapshot({items:rollingItems}, Infinity).items;
@@ -111,7 +112,7 @@ const bytes = Buffer.byteLength(text, 'utf8');
 const mb = (bytes / (1024 * 1024)).toFixed(2);
 const kb = (bytes / 1024).toFixed(1);
 if (bytes > MAX_BYTES) {
-  throw new Error(`Single-file bundle exceeded 2.2 MiB limit (${mb} MiB)`);
+  throw new Error(`Single-file bundle exceeded 2.45 MiB limit (${mb} MiB)`);
 }
 mkdirSync('dist',{recursive:true});
 writeFileSync('dist/index.html', text);

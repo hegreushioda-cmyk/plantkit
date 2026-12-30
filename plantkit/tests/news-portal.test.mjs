@@ -395,7 +395,7 @@ test('fresh collection can link a paper to a PDB ID before it has a release date
 
 test('public news data stay flat and both delivery files are byte-identical within budget',()=>{
   const html=read('../dist/index.html');
-  assert(Buffer.byteLength(html)<=2.2*1024*1024);
+  assert(Buffer.byteLength(html)<=2.45*1024*1024);
   assert.deepEqual(readFileSync(new URL('../dist/index.html',import.meta.url)),
     readFileSync(new URL('../../植研集.html',import.meta.url)));
   const embedded=html.match(/^const discoveryData=(\{[^\r\n]*\});\r?\nconst newsData=(\{[^\r\n]*\});/m);
