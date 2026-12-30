@@ -3,6 +3,8 @@ import json
 import tempfile
 import threading
 import unittest
+import zipfile
+from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -22,6 +24,190 @@ import pymol2
 import structures
 import secrets
 from urllib.error import HTTPError
+
+
+def gene_record():
+    return {
+        "primaryAccession": "Q94F62",
+        "uniProtkbId": "BAK1_ARATH",
+        "entryType": "UniProtKB reviewed (Swiss-Prot)",
+        "sequence": {"length": 615},
+        "organism": {"scientificName": "Arabidopsis thaliana"},
+        "genes": [
+            {
+                "geneName": {"value": "BAK1"},
+                "synonyms": [{"value": "SERK3"}],
+                "orderedLocusNames": [{"value": "At4g33430"}],
+            }
+        ],
+        "proteinDescription": {
+            "recommendedName": {"fullName": {"value": "Receptor kinase"}}
+        },
+        "comments": [{"commentType": "FUNCTION", "texts": [{"value": "Coreceptor."}]}],
+        "uniProtKBCrossReferences": [
+            {
+                "database": "PDB",
+                "id": code,
+                "properties": [
+                    {"key": "Method", "value": "X-ray"},
+                    {"key": "Resolution", "value": resolution},
+                    {"key": "Chains", "value": chains},
+                ],
+            }
+            for code, resolution, chains in (
+                ("8WEC", "3.10 A", "B/E=1-220"),
+                ("3UIM", "2.20 A", "A=258-583"),
+            )
+        ],
+    }
+
+
+class TestStructures(unittest.TestCase):
+    def test_direct_targets(self):
+        parse = structures.parse_direct_target
+        for code in (
+            "8wec",
+            "pdb_00008wec",
+            "https://www.rcsb.org/structure/8WEC",
+            "https://www.rcsb.org/3d-view/8WEC?assembly=1",
+            "https://files.rcsb.org/download/8WEC-assembly1.cif.gz",
+        ):
+            self.assertEqual(parse(code), ("pdb", "8WEC"))
+        for code in (
+            "AF-Q94F62-F1",
+            "https://alphafold.ebi.ac.uk/entry/Q94F62",
+            "https://alphafold.ebi.ac.uk/entry/AF-Q94F62-F1",
+        ):
+            self.assertEqual(parse(code), ("alphafold", "Q94F62"))
+        for code in ("q94f62", "https://www.uniprot.org/uniprotkb/Q94F62/entry"):
+            self.assertEqual(parse(code), ("uniprot", "Q94F62"))
+        for text in (
+            "AT4G33430",
+            "BAK1",
+            "https://www.rcsb.org.example/structure/8WEC",
+            "http://www.rcsb.org/structure/8WEC",
+            "https://www.rcsb.org/structure/Q94F62",
+        ):
+            self.assertIsNone(parse(text))
+
+    def test_gene_search(self):
+        exact = gene_record()
+        partial = dict(
+            exact, primaryAccession="Q9LSI9", genes=[{"geneName": {"value": "BIR2"}}]
+        )
+        unreviewed = dict(
+            exact, primaryAccession="F4JIX9", entryType="UniProtKB unreviewed (TrEMBL)"
+        )
+        other = dict(exact, primaryAccession="B8BB68", uniProtKBCrossReferences=[])
+        response = json.dumps({"results": [partial, unreviewed, other, exact]}).encode()
+        with mock.patch.object(structures, "get", return_value=response) as get:
+            for query in ("BAK1", "serk3", "AT4G33430"):
+                hit = structures.search_genes(query)[0]
+                self.assertEqual(hit["accession"], "Q94F62")
+                url = urlsplit(get.call_args.args[0])
+                self.assertEqual(url.netloc, "rest.uniprot.org")
+                args = parse_qs(url.query)
+                self.assertEqual(
+                    args["query"],
+                    [
+                        f'((gene:"{query}") OR (protein_name:"{query}")) AND taxonomy_id:33090'
+                    ],
+                )
+                self.assertEqual(args["size"], ["12"])
+                self.assertIn("xref_pdb", args["fields"][0])
+        self.assertEqual(hit["loci"], ["AT4G33430"])
+        self.assertEqual(hit["genes"], ["BAK1", "SERK3"])
+        self.assertEqual(hit["function_summary"], "Coreceptor.")
+        self.assertEqual(hit["length"], 615)
+        self.assertEqual(
+            hit["pdbs"][0],
+            dict(
+                id="3UIM",
+                resolution="2.20 A",
+                resolution_value=2.2,
+                method="X-ray",
+                chains="A=258-583",
+            ),
+        )
+
+    def test_query_safety(self):
+        with mock.patch.object(
+            structures, "get", return_value=b'{"results":[]}'
+        ) as get:
+
+            def query(text, taxon=""):
+                structures.search_genes(text, taxon)
+                return parse_qs(urlsplit(get.call_args.args[0]).query)["query"][0]
+
+            self.assertEqual(query("Q94F62"), "accession:Q94F62")
+            self.assertIn('gene:"LOC_Os01g52050"', query("LOC_Os01g52050", "4530"))
+            self.assertIn(
+                'protein_name:"brassinosteroid insensitive 1"',
+                query("brassinosteroid insensitive 1"),
+            )
+            self.assertIn('gene:"Glyma.01G123400"', query("Glyma.01G123400"))
+            unsafe = query('BAK1") OR (*:* \\ AND taxonomy_id:9606', "3702")
+            self.assertEqual(unsafe.count('"'), 4)
+            self.assertEqual(unsafe.count("taxonomy_id:"), 1)
+            self.assertNotIn("\\", unsafe)
+            with self.assertRaises(ValueError):
+                query("BAK1", "33090 OR *")
+            with self.assertRaises(ValueError):
+                query("https://example.com/search")
+
+    def test_search_commands(self):
+        for message, target in [
+            ("搜基因 BAK1", ("BAK1", "33090")),
+            ("搜索水稻 OsBRI1", ("OsBRI1", "4530")),
+            ("查找拟南芥 AT4G33430 的结构", ("AT4G33430", "3702")),
+            ("在线获取 8WEB", ("8WEB", "33090")),
+            ("按链上色", None),
+        ]:
+            self.assertEqual(structures.search_command(message), target)
+
+    def test_prediction_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "模型.zip"
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("fold/model_1.cif", b"other")
+                z.writestr("fold/model_0.cif", b"best")
+                z.writestr(
+                    "fold/summary_confidences_0.json",
+                    '{"iptm":0.9,"ptm":0.8,"ranking_score":0.88}',
+                )
+                z.writestr(
+                    "fold/full_data_0.json",
+                    '{"pae":[[0,1],[2,0]],"token_chain_ids":["A","B"],"token_res_ids":[1,1]}',
+                )
+            meta = {}
+            self.assertEqual(structures.read_local(path, meta), (b"best", ".cif"))
+            self.assertEqual(meta["pae"].tolist(), [[0, 1], [2, 0]])
+            self.assertEqual(meta["tokens"], [("A", "1"), ("B", "1")])
+            self.assertEqual(
+                meta["scores"], dict(iptm=0.9, ptm=0.8, ranking_score=0.88)
+            )
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("other_rank_002.pdb", b"other")
+                z.writestr("best_rank_001_model_2.pdb", b"best")
+                z.writestr("result_pae.json", '[{"predicted_aligned_error":[[1]]}]')
+            self.assertEqual(structures.read_local(path, meta), (b"best", ".pdb"))
+            self.assertEqual(meta["pae"].tolist(), [[1]])
+
+    def test_prediction_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "模型.zip"
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("script.pml", "quit")
+            with self.assertRaisesRegex(ValueError, "未找到预测结构"):
+                structures.read_local(path)
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("model_0.cif", b"ok")
+                z.writestr("unused", b"0" * 10000)
+            with (
+                mock.patch.object(structures, "CAP", 1024),
+                self.assertRaisesRegex(ValueError, "解压总量"),
+            ):
+                structures.read_local(path)
 
 
 class TestOffline(unittest.TestCase):
@@ -785,6 +971,89 @@ class TestWorkbench(unittest.TestCase):
             c.count_atoms("model1 and chain B and resi 63 and resn THR"), 7
         )
         self.assertEqual(w.state["sequence"]["B"]["63"], "T")
+
+    def test_gene_workflow(self):
+        from PySide6.QtTest import QTest
+        from studio import GeneSearchDialog, Qt
+
+        w = self.window
+        dialog = GeneSearchDialog(w)
+        dialog.setWindowOpacity(0)
+        dialog.setAttribute(Qt.WA_ShowWithoutActivating)
+        w.gene_dialog = dialog
+
+        def wait_for(test):
+            for _ in range(200):
+                QTest.qWait(15)
+                if test():
+                    return
+            self.fail("后台任务超时")
+
+        response = json.dumps({"results": [gene_record()]}).encode()
+        with (
+            mock.patch.object(structures, "get", return_value=response),
+            mock.patch.object(
+                structures, "fetch_pdb_titles", return_value={"3UIM": "BAK1 structure"}
+            ),
+        ):
+            w.prompt.setPlainText("查找拟南芥 AT4G33430 的结构")
+            w.submit()
+            wait_for(lambda: not dialog.jobs)
+            self.assertEqual(dialog.species.currentData(), "3702")
+            self.assertEqual(dialog.query.text(), "AT4G33430")
+            self.assertIn("AF-Q94F62-F1", dialog.af.text())
+            self.assertEqual(dialog.table.currentItem().text(4), "BAK1 structure")
+            dialog.more.click()
+            self.assertTrue(dialog.summary.isVisible())
+            dialog.table.setCurrentItem(dialog.items["8WEC"])
+            dialog.pdb_action.click()
+            self.assertIn("8WEC", w.name.text())
+            self.assertEqual(w.recent_files()[0], "BAK1 · 8WEC")
+            w.open_search()
+            with mock.patch.object(
+                structures,
+                "fetch",
+                return_value=(SAMPLE.read_bytes(), "Q94F62 · predicted", "AlphaFold"),
+            ):
+                dialog.af.click()
+                wait_for(lambda: not w.request)
+            self.assertEqual(w.state["color_mode"], "plddt")
+            self.assertEqual(w.recent_files()[0], "BAK1 · Q94F62 (AlphaFold)")
+            w.open_search()
+            dialog.compare.setChecked(True)
+            dialog.table.setCurrentItem(dialog.items["8WEC"])
+            dialog.pdb_action.click()
+            self.assertAlmostEqual(w.state["alignment"]["rmsd"], 0, places=3)
+            w.reopen(w.recent_files()[0])
+            self.assertEqual(w.state["kind"], "内置示例")
+
+    def test_offline_complex_pae(self):
+        w = self.window
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(
+                structures, "get", side_effect=AssertionError("离线操作不应发请求")
+            ),
+        ):
+            path = Path(tmp) / "fold.zip"
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("fold_model_0.cif", SAMPLE.read_bytes())
+                z.writestr("fold_summary_confidences_0.json", '{"iptm":0.9}')
+                z.writestr(
+                    "fold_full_data_0.json",
+                    '{"pae":[[0,1],[2,0]],"token_chain_ids":["A","B"],"token_res_ids":[63,63]}',
+                )
+            w.open_file(path)
+            self.assertIn("iptm 0.9", w.last_message)
+            self.assertIsNotNone(w.local_pae)
+            w.open_pae()
+            self.assertTrue(w.pae_panel.isVisible())
+            w.select_pae(2, 2, 2, 2)
+            self.assertGreater(self.cmd.count_atoms("sele and chain B and resi 63"), 0)
+            self.assertEqual(self.cmd.count_atoms("sele and not chain B"), 0)
+            w.open_file(SAMPLE)
+            self.assertIsNone(w.local_pae)
+            self.assertIsNone(w.pae_panel)
 
     def test_pae_selection(self):
         import numpy as np

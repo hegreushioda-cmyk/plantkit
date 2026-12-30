@@ -58,3 +58,12 @@ QMenu { background:white; padding:6px; border:1px solid #cfddd6; }
 QMenu::item { padding:6px 20px; font-size:13px; }
 QMenu::item:selected { background:#e1f3ea; color:#105441; }
 QMenu::separator { height:1px; background:#d8e4dd; margin:4px; }
+
+QListWidget#genes, QTreeWidget#structures { background:white; border:none; outline:none; }
+QListWidget#genes::item { padding:0; border:none; border-bottom:1px solid #e6eee9; }
+QListWidget#genes::item:selected { background:#e3f3eb; border-left:3px solid #108266; }
+QListWidget#genes::item:hover { background:#f0f6f2; }
+QListWidget#genes QLabel#tag { padding:3px 6px; background:#e9f4ee; }
+QTreeWidget#structures { font-size:13px; }
+QTreeWidget#structures::item { min-height:32px; border-bottom:1px solid #e8efeb; padding-left:3px; }
+QTreeWidget#structures QHeaderView::section { background:#eef5f1; color:#376352; border:none; padding:7px 4px; font-size:13px; font-weight:600; }

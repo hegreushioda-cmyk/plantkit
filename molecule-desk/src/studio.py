@@ -125,9 +125,10 @@ class ModelRequest(C.QThread):
 class FetchRequest(C.QThread):
     result = C.Signal(object)
 
-    def __init__(self, code, compare, parent):
+    def __init__(self, code, compare, parent, gene=""):
         super().__init__(parent)
         self.code, self.compare = code, compare
+        self.gene = gene
 
     def run(self):
         try:
@@ -150,6 +151,306 @@ class PaeRequest(C.QThread):
             self.result.emit((self.acc, matrix, model))
         except Exception as exc:
             self.result.emit(exc)
+
+
+class Lookup(C.QThread):
+    """One bounded network operation. The dialog owns workers until finished."""
+
+    def __init__(self, parent, operation, *args):
+        super().__init__(parent)
+        self.operation, self.args = operation, args
+
+    def run(self):
+        try:
+            self.value = self.operation(*self.args)
+        except Exception as error:
+            self.value = error
+
+
+class GeneSearchDialog(W.QDialog):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.owner = owner
+        self.setWindowTitle("搜植物基因 · 在线拉取结构")
+        size = owner.screen().availableGeometry()
+        self.resize(min(1160, size.width() - 46), min(725, size.height() - 64))
+        self.hits = []
+        self.jobs = set()
+        self.search_job = None
+        self.titles = {"8WEC": "[内置免网] MIK2–BAK1–SCOOP12 复合物"}
+        self.pending = []
+        self.title_jobs = set()
+        self.items = {}
+        layout = W.QVBoxLayout(self)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(12)
+        head = row()
+        layout.addLayout(head)
+        label(head, "搜植物基因 · 在线拉取结构", "title")
+        label(head, "UniProt  /  RCSB PDB  /  AlphaFold DB", "small", 1)
+        self.status = label(head, "输入关键词，或点下方示例", "tag")
+        search = row()
+        layout.addLayout(search)
+        self.species = W.QComboBox()
+        for taxon, name in structures.SPECIES:
+            self.species.addItem(name, taxon)
+        self.species.setFixedWidth(220)
+        search.addWidget(self.species)
+        self.query = W.QLineEdit()
+        self.query.setPlaceholderText(
+            "输入植物基因名、位点号、PDB/UniProt 编号或粘贴网页链接（如 BAK1、AT4G33430、OsBRI1、8WEC）"
+        )
+        self.query.returnPressed.connect(self.search)
+        search.addWidget(self.query, 1)
+        button(search, "搜索 / 直拉", self.search, "primary")
+        chips = row()
+        layout.addLayout(chips)
+        label(chips, "试试", "small")
+        for name, taxon in [
+            ("BAK1 (AT4G33430)", "33090"),
+            ("MIK2 (AT4G08850)", "3702"),
+            ("SPY (AT3G11540)", "3702"),
+            ("FLS2", "3702"),
+            ("BRI1", "3702"),
+            ("OsBRI1 (水稻)", "4530"),
+            ("NSP1 (豆科固氮)", "3880"),
+        ]:
+            button(
+                chips, name, lambda n=name, t=taxon: self.start(n.split()[0], t), "chip"
+            )
+        chips.addStretch()
+        body = row(gap=12)
+        layout.addLayout(body, 1)
+        left = box(body, "card", margin=14, stretch=3)
+        label(left, "匹配的基因与蛋白", "heading")
+        self.results = W.QListWidget()
+        self.results.setObjectName("genes")
+        self.results.setMinimumWidth(260)
+        self.results.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.results.setVerticalScrollMode(W.QAbstractItemView.ScrollPerPixel)
+        self.results.currentRowChanged.connect(self.show_hit)
+        left.addWidget(self.results, 1)
+        right = box(body, "card", margin=14, stretch=7)
+        heading = row()
+        right.addLayout(heading)
+        self.heading = label(heading, "该蛋白可直接加载的三维结构", "heading", 1)
+        self.more = button(heading, "功能简介 ▾", self.toggle_summary, "chip")
+        self.more.setCheckable(True)
+        self.protein = label(
+            right, "选择左侧条目，查看实验结构和全长预测模型。", "small"
+        )
+        self.protein.setWordWrap(True)
+        self.summary = W.QTextBrowser()
+        self.summary.setMaximumHeight(88)
+        self.summary.setObjectName("feed")
+        right.addWidget(self.summary)
+        self.af = button(right, "AlphaFold 全长预测模型", self.load_af, "light")
+        self.count = label(right, "实验测定结构  ·  RCSB PDB", "caption")
+        self.table = W.QTreeWidget()
+        self.table.setObjectName("structures")
+        self.table.setRootIsDecorated(False)
+        self.table.setHeaderLabels(
+            ["PDB 编号", "方法", "分辨率", "覆盖区段", "结构标题"]
+        )
+        self.table.setSelectionMode(W.QAbstractItemView.SingleSelection)
+        self.table.setTextElideMode(Qt.ElideRight)
+        for i, width in enumerate([85, 70, 78, 158]):
+            self.table.setColumnWidth(i, width)
+        self.table.itemDoubleClicked.connect(self.load_pdb)
+        self.table.currentItemChanged.connect(self.selected)
+        right.addWidget(self.table, 1)
+        actions = row()
+        layout.addLayout(actions)
+        self.compare = W.QCheckBox("作为对比结构载入（与当前画布分子自动叠合算 RMSD）")
+        actions.addWidget(self.compare, 1)
+        self.af_action = button(actions, "载入 AlphaFold 预测结构", self.load_af)
+        self.pdb_action = button(actions, "载入选中实验结构", self.load_pdb, "primary")
+        self.show_hit(-1)
+
+    def start(self, query, taxon):
+        self.query.setText(query)
+        self.species.setCurrentIndex(self.species.findData(taxon))
+        self.search()
+
+    def search(self):
+        term = self.query.text().strip()
+        if not term:
+            self.query.setFocus()
+            return
+        target = structures.parse_direct_target(term)
+        if target and target[0] != "uniprot":
+            self.load(target[1])
+            return
+        taxon = self.species.currentData()
+        if target:
+            term, taxon = target[1], ""
+            self.species.setCurrentIndex(self.species.findData(""))
+        if len(self.jobs - self.title_jobs) >= 3:
+            self.status.setText("有多个查询进行中，请稍后再试")
+            return
+        self.results.clear()
+        self.hits = []
+        self.status.setText("正在查询 UniProt…")
+        self.search_job = Lookup(self, structures.search_genes, term, taxon)
+        self.jobs.add(self.search_job)
+        self.search_job.finished.connect(self.search_done)
+        self.search_job.start()
+
+    def search_done(self):
+        job = self.sender()
+        self.jobs.remove(job)
+        job.deleteLater()
+        if job is not self.search_job:
+            return
+        self.search_job = None
+        if isinstance(job.value, Exception):
+            self.status.setText("查询失败，请检查输入或网络")
+            self.protein.setText(str(job.value)[:180])
+            return
+        self.hits = job.value
+        self.status.setText(
+            f"显示 {len(self.hits)} 个匹配条目"
+            if self.hits
+            else "未找到匹配条目，请更换物种或关键词"
+        )
+        for hit in self.hits:
+            name = (hit["genes"] or [hit["entry_id"]])[0]
+            locus = (hit["loci"] or [hit["accession"]])[0]
+            count = len(hit["pdbs"])
+            item = W.QListWidgetItem(self.results)
+            item.setSizeHint(C.QSize(240, 87))
+            item.setToolTip(
+                " · ".join(
+                    hit["genes"] + hit["loci"] + [hit["accession"], hit["organism"]]
+                )
+            )
+            card = W.QWidget()
+            lines = W.QVBoxLayout(card)
+            lines.setContentsMargins(10, 7, 10, 7)
+            lines.setSpacing(2)
+            for text, role in [
+                (f"{name} · {locus}", "caption"),
+                (hit["organism"], "small"),
+            ]:
+                line = label(lines, text, role)
+                line.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
+            badges = row(gap=4)
+            lines.addLayout(badges)
+            if hit["reviewed"]:
+                label(badges, "★ 审阅", "tag")
+            label(badges, f"{hit['length'] or '—'} aa", "small")
+            label(badges, f"{count} 个实验结构" if count else "仅预测模型", "tag")
+            badges.addStretch()
+            self.results.setItemWidget(item, card)
+        if self.hits:
+            self.results.setCurrentRow(0)
+
+    def toggle_summary(self):
+        opened = self.more.isChecked()
+        self.more.setText("收起简介 ▴" if opened else "功能简介 ▾")
+        self.summary.setVisible(opened)
+
+    def show_hit(self, index):
+        self.pending.clear()
+        self.items.clear()
+        self.table.clear()
+        self.more.setChecked(False)
+        self.toggle_summary()
+        self.pdb_action.setEnabled(False)
+        self.af.setEnabled(index >= 0)
+        self.af_action.setEnabled(index >= 0)
+        if index < 0:
+            self.more.hide()
+            self.heading.setText("该蛋白可直接加载的三维结构")
+            self.protein.setText("选择左侧条目，查看实验结构和全长预测模型。")
+            self.count.setText("实验测定结构  ·  RCSB PDB")
+            self.af.setText("AlphaFold 全长预测模型")
+            return
+        hit = self.hits[index]
+        self.gene = (hit["genes"] or hit["loci"] or [hit["entry_id"]])[0]
+        self.acc = hit["accession"]
+        self.heading.setText(f"{self.gene}  ·  {self.acc}  /  {hit['entry_id']}")
+        self.protein.setText(hit["protein_name"] or hit["organism"])
+        self.more.setVisible(bool(hit["function_summary"]))
+        self.summary.setPlainText(hit["function_summary"])
+        self.af.setText(
+            f"载入 AlphaFold 全长预测模型  (AF-{self.acc}-F1 · {hit['length'] or '—'} aa)"
+        )
+        pdbs = hit["pdbs"]
+        self.count.setText(
+            f"实验测定结构  ·  RCSB PDB  ({len(pdbs)})     按分辨率优先排序"
+            if pdbs
+            else "UniProt 暂无实验结构记录，可尝试载入上方预测模型。"
+        )
+        for pdb in pdbs:
+            code = pdb["id"]
+            values = [
+                code,
+                pdb["method"] or "—",
+                pdb["resolution"].replace(" A", " Å") or "—",
+                pdb["chains"] or "—",
+                self.titles.get(code, "—"),
+            ]
+            item = W.QTreeWidgetItem(self.table, values)
+            for col, value in enumerate(values):
+                item.setToolTip(col, value)
+            self.items[code] = item
+        self.pending = [p["id"] for p in pdbs if p["id"] not in self.titles][:8]
+        if pdbs:
+            self.table.setCurrentItem(self.table.topLevelItem(0))
+        self.next_title()
+
+    def selected(self, item, previous):
+        self.pdb_action.setEnabled(bool(item))
+        if item and item.text(0) not in self.titles:
+            code = item.text(0)
+            if code in self.pending:
+                self.pending.remove(code)
+            self.pending.insert(0, code)
+            self.next_title()
+
+    def next_title(self):
+        while self.pending and len(self.title_jobs) < 3:
+            code = self.pending.pop(0)
+            if any(job.args[0] == [code] for job in self.title_jobs):
+                continue
+            job = Lookup(self, structures.fetch_pdb_titles, [code])
+            self.jobs.add(job)
+            self.title_jobs.add(job)
+            job.finished.connect(self.title_done)
+            job.start()
+
+    def title_done(self):
+        job = self.sender()
+        self.jobs.remove(job)
+        self.title_jobs.remove(job)
+        job.deleteLater()
+        if isinstance(job.value, dict):
+            self.titles.update(job.value)
+            for code, title in job.value.items():
+                if code in self.items:
+                    self.items[code].setText(4, title)
+                    self.items[code].setToolTip(4, title)
+        self.next_title()
+
+    def load_af(self):
+        self.load(self.acc, self.gene)
+
+    def load_pdb(self):
+        item = self.table.currentItem()
+        if item:
+            self.load(item.text(0), self.gene)
+
+    def load(self, code, gene=""):
+        self.accept()
+        self.owner.online(code, self.compare.isChecked(), gene)
+
+    def done(self, result):
+        self.pending.clear()
+        if self.search_job:
+            self.status.setText("输入关键词，或点下方示例")
+        self.search_job = None
+        super().done(result)
 
 
 class CommandLine(W.QLineEdit):
@@ -291,11 +592,13 @@ class Studio(W.QWidget):
         super().__init__()
         self.initial_file = path or SAMPLE
         self.pae_panel = None
+        self.local_pae = self.pae_tokens = None
+        self.gene_dialog = None
         self.chat = []
         self.bookmarks = []
         self.first_atom = None
         self.menu = None
-        self.setWindowTitle("植研集 · 分子绘图 0.4.0")
+        self.setWindowTitle("植研集 · 分子绘图 0.5.0")
         self.setObjectName("root")
         self.setMinimumSize(970, 580)
         s = W.QApplication.primaryScreen().availableGeometry()
@@ -333,7 +636,7 @@ class Studio(W.QWidget):
         label(top, "植研集", "title")
         label(top, " / ", "small")
         label(top, "分子绘图", "heading")
-        label(top, "0.4.0", "tag")
+        label(top, "0.5.0", "tag")
         top.addStretch()
         button(top, "使用说明", lambda: os.startfile(ROOT / "使用说明.txt"), "quiet")
         button(
@@ -345,7 +648,14 @@ class Studio(W.QWidget):
         )
         self.recent = button(top, "最近打开 ▾", self.recent_menu, "quiet")
         self.sample = button(top, "植物结构库", self.library, "light")
-        button(top, "在线获取", self.online)
+        self.search_button = button(
+            top,
+            "搜基因 / 在线获取",
+            self.open_search,
+            "primary",
+            tip="搜基因、位点或粘贴结构链接  Ctrl+F",
+        )
+        self.search_button.setShortcut("Ctrl+F")
         button(top, "载入对比结构", lambda: self.choose(True))
         self.browse = button(
             top,
@@ -621,7 +931,7 @@ class Studio(W.QWidget):
         self.feed.setFixedHeight(110)
         side.addWidget(self.feed)
         self.prompt = Prompt()
-        self.prompt.setPlaceholderText("例如，B 链换成浅蓝，向右转 20 度")
+        self.prompt.setPlaceholderText("例如，搜基因 BAK1，或 B 链换成浅蓝")
         self.prompt.setFixedHeight(78)
         self.prompt.submit.connect(self.submit)
         side.addWidget(self.prompt)
@@ -1461,15 +1771,18 @@ class Studio(W.QWidget):
             )
             action = menu.addAction(title.replace("&", "&&"))
             action.setToolTip(value)
-            action.triggered.connect(
-                lambda checked=False, v=value: (
-                    self.open_file(Path(v)) if Path(v).is_absolute() else self.online(v)
-                )
-            )
+            action.triggered.connect(lambda checked=False, v=value: self.reopen(v))
         if not menu.actions():
             menu.addAction("暂无记录").setEnabled(False)
         menu.exec(self.recent.mapToGlobal(self.recent.rect().bottomLeft()))
         menu.deleteLater()
+
+    def reopen(self, value):
+        if Path(value).is_absolute():
+            self.open_file(Path(value))
+        else:
+            gene, _, code = value.rpartition(" · ")
+            self.online(code.removesuffix(" (AlphaFold)"), gene=gene)
 
     def export_menu(self):
         menu = W.QMenu(self)
@@ -1573,6 +1886,9 @@ class Studio(W.QWidget):
     def open_pae(self):
         if self.request or not self.state:
             return
+        if self.local_pae is not None:
+            self.pae_ready((self.name.text(), self.local_pae, None))
+            return
         load = self.state["kind"] != "AlphaFold"
         if load:
             acc, ok = W.QInputDialog.getText(
@@ -1598,17 +1914,35 @@ class Studio(W.QWidget):
         acc, matrix, model = result
         if model and not self.install(model[0], ".cif", model[1], model[2], False):
             return
-        if len(matrix) != sum(len(seq) for seq in self.state["sequence"].values()):
+        if self.local_pae is None and len(matrix) != sum(
+            len(seq) for seq in self.state["sequence"].values()
+        ):
             self.message("PAE 长度与主结构不一致，无法联动。", True)
             return
         if self.pae_panel:
             self.pae_panel.close()
-        self.pae_panel = pae.show_panel(self, acc, matrix)
+        linked = self.local_pae is None or bool(self.pae_tokens)
+        self.pae_panel = pae.show_panel(self, acc, matrix, linked=linked)
         self.pae_panel.finished.connect(lambda _: setattr(self, "pae_panel", None))
-        self.message("已打开预测误差热图。横纵轴均为残基序号。")
+        if not linked:
+            self.message("PAE 长度与主结构不一致，仅显示热图。")
+        else:
+            self.message("已打开预测误差热图。横纵轴均为模型中的位置。")
 
     def select_pae(self, a, b, c, d):
-        self.cmd.select("sele", f"model1 and polymer.protein and resi {a}-{b}+{c}-{d}")
+        if self.pae_tokens:
+            keys = set(self.pae_tokens[a - 1 : b] + self.pae_tokens[c - 1 : d])
+            indices = []
+            self.cmd.iterate(
+                "model1",
+                "_ = (chain,resi) in keys and indices.append(index)",
+                space={"keys": keys, "indices": indices},
+            )
+            self.cmd.select_list("sele", "model1", indices, mode="index")
+        else:
+            self.cmd.select(
+                "sele", f"model1 and polymer.protein and resi {a}-{b}+{c}-{d}"
+            )
         self.cmd.enable("sele")
         self.sync_selection()
 
@@ -1687,7 +2021,7 @@ class Studio(W.QWidget):
         formats = " ".join(
             "*" + x
             for x in structures.SUFFIXES
-            if not compare or x.removesuffix(".gz") in structures.COORD
+            if not compare or x == ".zip" or x.removesuffix(".gz") in structures.COORD
         )
         name, _ = W.QFileDialog.getOpenFileName(
             self,
@@ -1755,19 +2089,32 @@ class Studio(W.QWidget):
             else:
                 self.online(r["id"], compare.isChecked())
 
-    def online(self, code=None, compare=False):
+    def open_search(self, query="", taxon="33090"):
+        if self.request:
+            return
+        if self.gene_dialog is None:
+            self.gene_dialog = GeneSearchDialog(self)
+        dialog = self.gene_dialog
+        dialog.compare.setChecked(False)
+        dialog.compare.setEnabled(bool(self.state))
+        dialog.open()
+        dialog.query.setFocus()
+        dialog.query.selectAll()
+        if query:
+            dialog.start(query, taxon)
+        elif dialog.results.currentRow() >= 0:
+            dialog.show_hit(dialog.results.currentRow())
+
+    def online(self, code=None, compare=False, gene=""):
         if self.request:
             return
         if code is None:
-            code, ok = W.QInputDialog.getText(
-                self,
-                "在线获取结构",
-                "输入 RCSB PDB 编号或 UniProt 登录号\n例如 8WEB、Q94F62 或 AF-Q94F62-F1",
-            )
-            if not ok:
-                return
+            return self.open_search()
+        if structures.parse_direct_target(code) == ("pdb", "8WEC"):
+            self.open_file(SAMPLE, compare=compare, gene=gene)
+            return
         self.message("正在获取结构…")
-        self.request = FetchRequest(code, compare, self)
+        self.request = FetchRequest(code, compare, self, gene)
         self.request.result.connect(self.fetched)
         self.request.finished.connect(self.end_request)
         self.request.start()
@@ -1777,7 +2124,7 @@ class Studio(W.QWidget):
             self.message("下载失败，请检查编号与网络。" + str(result), True)
             return
         data, title, kind, compare = result
-        self.install(data, ".cif", title, kind, compare)
+        self.install(data, ".cif", title, kind, compare, gene=self.request.gene)
 
     def preview(self, path, data):
         dialog = W.QDialog(self)
@@ -1817,11 +2164,12 @@ class Studio(W.QWidget):
         self.open_file(Path(event.mimeData().urls()[0].toLocalFile()))
         event.acceptProposedAction()
 
-    def open_file(self, path, *, compare=False, trusted=False):
+    def open_file(self, path, *, compare=False, trusted=False, gene=""):
         if self.request:
             return
         try:
-            data, ext = structures.read_local(path)
+            metadata = {}
+            data, ext = structures.read_local(path, metadata)
             if ext in structures.MAPS:
                 self.add_density(data, ext, path)
                 return
@@ -1844,14 +2192,22 @@ class Studio(W.QWidget):
                 data,
                 ext,
                 title,
-                "内置示例" if path == SAMPLE else "本地 " + ext[1:].upper(),
+                (
+                    "内置示例"
+                    if path == SAMPLE
+                    else "本地预测模型" if metadata else "本地 " + ext[1:].upper()
+                ),
                 compare,
                 path,
+                gene=gene,
+                prediction=metadata,
             )
         except Exception as err:
             self.message("无法载入。" + str(err), True)
 
-    def install(self, data, ext, title, kind, compare, path=None):
+    def install(
+        self, data, ext, title, kind, compare, path=None, *, gene="", prediction=None
+    ):
         W.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         old = None
         try:
@@ -1890,7 +2246,7 @@ class Studio(W.QWidget):
                         self.cmd.save(str(local))
                         data = local.read_bytes()
                     else:
-                        if kind == "AlphaFold":
+                        if kind == "AlphaFold" or prediction:
                             new["color_mode"] = "plddt"
                         scene.paint(self.cmd, new)
                         scene.fit(self.cmd, new)
@@ -1913,6 +2269,16 @@ class Studio(W.QWidget):
             self.measure.setChecked(False)
             self.first_atom = None
             if not compare:
+                self.local_pae = (prediction or {}).get("pae")
+                self.pae_tokens = (prediction or {}).get("tokens")
+                if self.local_pae is not None and not self.pae_tokens:
+                    positions = [
+                        (chain, resi)
+                        for chain, residues in new["sequence"].items()
+                        for resi in residues
+                    ]
+                    if len(positions) == len(self.local_pae):
+                        self.pae_tokens = positions
                 self.views.clear()
                 self.views.hide()
                 self.bookmarks.clear()
@@ -1928,7 +2294,20 @@ class Studio(W.QWidget):
                     else f"{kind}  ·  {len(new['ligands'])} 个配体，可在「结构组分」查看。"
                 )
             )
-            if path != SAMPLE:
+            if prediction:
+                details = [prediction["model"]]
+                details.extend(
+                    f"{key} {score:g}"
+                    for key, score in prediction.get("scores", {}).items()
+                )
+                if "pae" in prediction and not compare:
+                    details.append("可离线查看 PAE 热图")
+                details.extend(prediction.get("warnings", []))
+                self.message("  ·  ".join(details))
+            if gene:
+                suffix = " (AlphaFold)" if kind == "AlphaFold" else ""
+                self.remember_file(f"{gene} · {title.split()[0]}{suffix}")
+            elif path != SAMPLE:
                 self.remember_file(str(path.resolve()) if path else title.split()[0])
             return True
         except Exception as err:
@@ -1978,9 +2357,7 @@ class Studio(W.QWidget):
         legend = (
             "esp"
             if s["electrostatic"]
-            else "putty"
-            if s["style"] == "putty"
-            else s["color_mode"]
+            else "putty" if s["style"] == "putty" else s["color_mode"]
         )
         if legend in ("chain", "uniform"):
             for chain, color in s["colors"].items():
@@ -2257,6 +2634,15 @@ class Studio(W.QWidget):
             return
         self.sync_selection()
         self.append_chat("你", text)
+        search = structures.search_command(text)
+        if search:
+            self.prompt.clear()
+            target = structures.parse_direct_target(search[0])
+            if target and target[0] != "uniprot":
+                self.online(target[1])
+            else:
+                self.open_search(*search)
+            return
         if not self.config:
             try:
                 plan = scene.parse(text, self.state)
@@ -2415,7 +2801,7 @@ class Studio(W.QWidget):
         )
 
     def closeEvent(self, event):
-        if self.job or self.request:
+        if self.job or self.request or (self.gene_dialog and self.gene_dialog.jobs):
             self.message("正在处理请求，请等本次任务结束后再关闭。", True)
             event.ignore()
             return

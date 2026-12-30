@@ -93,18 +93,23 @@ class Heatmap(W.QWidget):
             self.update()
 
 
-def show_panel(window, acc, matrix):
+def show_panel(window, acc, matrix, *, linked=True):
     dialog = W.QDialog(window)
     dialog.setAttribute(C.Qt.WA_DeleteOnClose)
     dialog.setWindowTitle(f"{acc} · AlphaFold 预测对齐误差")
     dialog.resize(530, 590)
     layout = W.QVBoxLayout(dialog)
-    title = W.QLabel("点击或框选两个轴上的残基范围，同步至三维选区")
+    title = W.QLabel(
+        "点击或框选两个轴上的残基范围，同步至三维选区"
+        if linked
+        else "无法确认模型位置映射，仅显示热图"
+    )
     layout.addWidget(title)
     plot = Heatmap(matrix)
     layout.addWidget(plot, 1)
     plot.hovered.connect(title.setText)
-    plot.selected.connect(window.select_pae)
+    if linked:
+        plot.selected.connect(window.select_pae)
     scale = W.QLabel()
     scale.setStyleSheet(
         "padding:6px; background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #0d6c45,stop:0.5 #8dd3a3,stop:1 #f4f7f5)"

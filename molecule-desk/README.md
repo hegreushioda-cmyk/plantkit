@@ -1,8 +1,14 @@
-# 植研集 · 分子绘图 0.4.0
+# 植研集 · 分子绘图 0.5.0
 
 独立 Windows x64 免安装试用包。桌面工作台使用开源 PyMOL 自带的 Qt OpenGL 画布。离线指令和可选模型只修改允许的显示属性。保存时开单独的本地渲染进程，生成图、会话、附带原文件的可复现脚本。
 
-## 0.4.0 出图与分析
+## 0.5.0 搜植物基因，直拉结构
+
+按 Ctrl+F 打开「搜基因 / 在线获取」。输入 BAK1、SERK3、AT4G33430、OsBRI1 或英文蛋白名称，可按物种筛选 UniProt 条目。选定蛋白后，右侧列出 UniProt 收录的全部 PDB 交叉引用，显示方法、分辨率和链覆盖区段。双击实验结构或点击 AlphaFold 全长预测模型即可载入。勾选对比选项可叠合并查看 RMSD。
+
+也可粘贴 RCSB、AlphaFold DB、UniProt 网页链接，或向助手输入“查找拟南芥 AT4G33430 的结构”。助手在本机识别检索指令，数据库查询需要联网，无需配置 AI。拖入 AlphaFold Server 或 ColabFold 预测 ZIP 可离线打开首选模型及随附的 PAE 热图。
+
+## 出图与分析
 
 内置开源 PyMOL 3.2，长期免 License、无水印。使用「外观」选择球棍、N→C 彩虹渐变、B 因子胖瘦管、立体螺旋、二硫键和四种光追风格。论文模板可计算定性真空表面静电势。点选蛋白质残基可做虚拟点突变，Ctrl+Z 恢复原结构。
 
@@ -58,7 +64,7 @@ python .\tests\launchers.py $dir
 - src/assistant_api.py 可选的 Chat Completions 文本接口，按需发送最近六轮对话、指令与有限场景摘要，可通过 Windows DPAPI 保存凭据。
 - src/tools3d.py 调用 PyMOL 突变向导和密度等值网格，src/pae.py 用 NumPy 与 Qt 绘制 PAE。
 - src/exports.py 生成轻量文件、旋转 GIF 和三维网格。开源构建通过 COLLADA 三角化导出 STL/OBJ。
-- src/structures.py 负责本地格式、解压大小限制和 RCSB、AlphaFold DB 的 HTTPS 获取。
+- src/structures.py 负责本地格式、预测压缩包、解压大小限制和 UniProt、RCSB、AlphaFold DB 的 HTTPS 获取。
 - build.py 使用独立动态库、保留依赖元数据和许可文件，并附带 PyMOL 许可声明。
 
 许可与使用范围见 Guide.txt 及生成包内使用说明和 licenses 目录。PyMOL is a trademark of Schrodinger, LLC.

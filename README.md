@@ -16,7 +16,7 @@
 
 ## 文档导航
 
-- [植研集 · 分子绘图 0.4.0](molecule-desk/README.md) 内置免 License、无水印的开源 PyMOL 3.2，支持 Windows x64 离线绘图、口袋标注、点突变、PAE 热图、密度网格、光追插画和旋转 GIF 导出。
+- [植研集 · 分子绘图 0.5.0](molecule-desk/README.md) 内置免 License、无水印的开源 PyMOL 3.2，支持搜植物基因名（如 BAK1、AT4G33430）直拉实验与 AlphaFold 结构、Windows x64 离线绘图、口袋标注、点突变、PAE 热图、密度网格、光追插画和旋转 GIF 导出。
 - 功能与维护说明：[plantkit/README.md](plantkit/README.md)
 - GitHub Pages 部署指南：[plantkit/GITHUB_PAGES_SETUP.md](plantkit/GITHUB_PAGES_SETUP.md)
 - 每日自动更新工作流：[.github/workflows/plantkit-daily.yml](.github/workflows/plantkit-daily.yml)
