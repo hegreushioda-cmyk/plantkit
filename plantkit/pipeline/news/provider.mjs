@@ -167,7 +167,7 @@ const identifiers = text => (text.match(/\b(?:[A-Z]{2,}[A-Z0-9]*|[A-Za-z]+[0-9]+
 const clauseNegation = /\b(?:no|not|non(?=[- ])|neither|nor|never|without|lack\w*|fail\w*|unable|independent\w*|absent|abolish\w*|loss|lost|impair\w*|disrupt\w*|prevent\w*|defect\w*|eliminat\w*|exclud\w*|refut\w*|disprov\w*)\b|不|未|无|没有|并非|缺乏|排除|否认|否定|推翻|证伪|(?:呈|为)阴性|失败|缺失|丧失|消失|消除|受阻|受损|失去|独立于/i;
 const bindingClaim = /结合|互作|相互作用|复合物|复合体|配对|招募|偶联|组装|二聚|寡聚|亲和/;
 const binding = new RegExp(bindingClaim.source +
-  '|识别|\\b(?:bind\\w*|bound|interact\\w*|recogni[sz]\\w*|complex\\w*|associat\\w*|recruit\\w*|dimer\\w*|oligomer\\w*|affinit\\w*)\\b', 'i');
+  '|识别|感知|\\b(?:bind\\w*|bound|interact\\w*|recogni(?:[sz]|ti)\\w*|perceiv\\w*|perception|assembl\\w*|complex\\w*|associat\\w*|recruit\\w*|dimer\\w*|oligomer\\w*|affinit\\w*)\\b', 'i');
 const activation = /\b(?:activat\w*|promot\w*|enhanc\w*|induc\w*)\b|激活|促进|增强|诱导|上调/i;
 const inhibitionClaim = /抑制|阻断|阻碍|降解|削弱|负调控|拮抗/;
 const inhibition = new RegExp(inhibitionClaim.source +
@@ -425,9 +425,18 @@ function contradictsEvidence({text, entities, families, negated}, sourceProps) {
       ? families.some(family => !local.some(prop => prop.negated && prop.families.includes(family)))
       : !local.some(prop => prop.negated);
   }
+  const matchesPair = (prop, a, b) => [a, b].every(id =>
+    prop.entities.some(sourceId => containsIdentifier(sourceId, id) || containsIdentifier(id, sourceId)));
+  const starGrounded = family => entities.length >= 3 && entities.some(pivot =>
+    entities.every(other => other === pivot || (() => {
+      const pairs = sourceProps.filter(prop => prop.families.includes(family) && matchesPair(prop, pivot, other));
+      return pairs.length > 0 && !pairs.every(prop => prop.negated);
+    })()));
   for (const family of families) {
     const relevant = local.filter(prop => prop.families.includes(family));
-    if (!relevant.length ? entities.length > 0 : relevant.every(prop => prop.negated)) return true;
+    if (!relevant.length
+      ? (entities.length > 1 ? !starGrounded(family) : (!sourceProps.some(prop => !prop.negated && prop.families.includes(family)) || local.some(prop => prop.negated)))
+      : relevant.every(prop => prop.negated)) return true;
   }
   if (inhibitionClaim.test(text) && !sourceProps.some(prop => prop.families.includes(inhibition))) {
     return sourceProps.some(prop => !prop.negated && (prop.families.includes(binding) || prop.families.includes(activation)));
