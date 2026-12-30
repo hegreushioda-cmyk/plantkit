@@ -131,7 +131,8 @@
   .hm-walk h1{font-size:22px;line-height:1.2}
   .hm-walk .hm-lessons{margin:6px 0 12px}
   .hm-walk .hm-lessons a{padding:6px 4px 8px}
-  .hm-walk .hs-gallery{min-height:min(495px,100dvh - 242px)}
+  .hm-walk .hs-gallery{min-height:min(495px,100dvh - 282px)}
+  .hm-walk .hs-stage{--limit:clamp(225px,35vh,320px)}
   .hm-walk .hs-options{padding:9px 12px 0}
   .hm-walk .hs-options button{padding-bottom:7px;gap:3px}
   .hm-instruction{padding:12px 16px}
@@ -240,4 +241,16 @@ body:has(.hs-zoom[open]){overflow:hidden}
 @media(max-width:350px){
  .tools-heading #add,.tools-heading a.soft{padding-inline:5px}
  .tools-heading h1{font-size:1.2rem}
+}
+
+.hm-license{margin-top:5px;padding:4px 10px;background:#eef7f1;color:#245642;border-left:3px solid #388965;font-size:13px;line-height:1.6}
+
+@media(min-width:1000px) and (max-height:760px){
+  .hm-walk .hm-lessons{margin:2px 0 6px}
+  .hm-walk .hm-lessons a{padding:4px}
+  .hm-walk .hs-options{padding-top:4px}
+  .hm-walk .hm-instruction{padding:6px 14px}
+  .hm-walk .hm-instruction .hm-steps{margin-bottom:5px}
+  .hm-walk .hm-instruction .hm-steps p{line-height:1.4}
+  .hm-walk .hm-step-code pre{max-height:115px}
 }

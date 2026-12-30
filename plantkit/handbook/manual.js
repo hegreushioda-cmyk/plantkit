@@ -70,8 +70,9 @@ const PlantManual = ((catalog,book) => {
   function scriptLink(ch,label){
     return `<a download="overview.pml" href="data:text/plain;charset=utf-8,${encodeURIComponent(chapterScript(ch))}">${str(label)}</a>`;
   }
-  const moleculeDesk=out('https://github.com/hegreushioda-cmyk/plantkit/releases/download/moleculedesk-v0.2.0/PlantKit-MoleculeDesk-0.2.0-win-x64.zip','下载植研集分子绘图 .zip（Windows 免安装）');
-  const deskRelease=out('https://github.com/hegreushioda-cmyk/plantkit/releases/tag/moleculedesk-v0.2.0','版本说明与校验值 ↗');
+  const moleculeDesk=out('https://github.com/hegreushioda-cmyk/plantkit/releases/download/moleculedesk-v0.4.0/PlantKit-MoleculeDesk-0.4.0-win-x64.zip','下载植研集分子绘图 0.4.0 .zip（Windows 免安装）');
+  const deskLicense='<aside class="hm-license"><strong>没有 License？</strong> Schrödinger 官网安装包需商业或教育许可证，无证使用带水印。植研集分子绘图 0.4.0 内置开源 PyMOL 3.2，永久免 License、无水印，含中文 AI 工作台与原版经典界面。</aside>';
+  const deskRelease=out('https://github.com/hegreushioda-cmyk/plantkit/releases/tag/moleculedesk-v0.4.0','版本说明与校验值 ↗');
   function exampleLinks(p,walk=false){
     const demo=p.demo?out(p.demo[1],str(p.demo[0])+' ↗'):'';
     if(p.key==='openalex'||p.key==='paper/1'){
@@ -80,7 +81,7 @@ const PlantManual = ((catalog,book) => {
         str(f.title)+(p.key==='openalex'?' · 两条样例 JSON ↗':' · 复查 ↗'))).join('');
     }
     if(p.ch.id!=='pymol')return demo;
-    const kit=(walk?'':moleculeDesk+download('pymol-8wec.zip','下载出图练习包 .zip'))+deskRelease;
+    const kit=(walk?'':download('pymol-8wec.zip','下载出图练习包 .zip'))+deskRelease;
     if(!walk&&p.index&&p.index!==3)return demo+kit;
     return demo+kit+scriptLink(p.ch,'下载本章脚本 .pml');
   }
@@ -219,8 +220,9 @@ const PlantManual = ((catalog,book) => {
     return `<header class="hm-strap">${mark(p.ch.id)}
         <div><span>PyMOL　/　第 ${p.no} ${p.index?'节':'章'}　·　PDB 8WEC</span>
           <h1 tabindex="-1">${str(p.title)}</h1></div>
-        <a class="hm-software" href="${str(openURL(p.ch))}" data-guide-use="pymol" target="_blank" rel="noopener noreferrer">获取 PyMOL ↗</a>
+        <a class="hm-software" href="${str(openURL(p.ch))}" data-guide-use="pymol" target="_blank" rel="noopener noreferrer">官网版（需许可）↗</a>
         <span class="hm-demos">${moleculeDesk}${download('pymol-8wec.zip','↓ 下载练习包')}</span></header>
+      ${deskLicense}
       <nav class="hm-lessons" aria-label="本章专题">${siblings.map(v=>guide(v.key,
         `<span>${v.no}</span>${labels[v.index]}`,'',p.key)).join('')}</nav>
       ${screens.gallery(p,panel)}`;
@@ -242,6 +244,7 @@ const PlantManual = ((catalog,book) => {
     const intro=walk?walkthrough(p,siblings):`<div class="hm-strap">${mark(ch.id)}<div><span><em class="hm-group">${str(ch.group.title)}　/　</em><em>第 ${p.no} ${p.index?'节':'章'}</em></span>
         <b>${str(ch.tool.name)}</b></div>${useTool(ch,embedded)}</div>
       <h1 tabindex="-1">${str(p.title)}</h1>
+      ${ch.id==='pymol'?deskLicense+'<div class="hm-demos">'+moleculeDesk+'</div>':''}
       ${count?`<nav class="hm-lessons" aria-label="本章专题">${siblings.map(v=>guide(v.key,
         str(v.index?(short[ch.id]?.[v.index-1]||v.title):'本章概览'),'',p.key)).join('')}</nav>`:''}
       ${screens.gallery(p)}`;

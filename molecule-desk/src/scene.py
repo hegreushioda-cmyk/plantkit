@@ -32,6 +32,23 @@ STYLES = {
     "球体": "spheres",
     "线条": "lines",
     "卡通＋表面": "cartoon_surface",
+    "球棍": "ball_and_stick",
+    "柔性胖瘦管": "putty",
+}
+RENDERS = {"标准光追": 0, "顶刊黑边插画": 1, "黑白素描线稿": 2, "色块教科书风": 3}
+RENDER_KEYS = (
+    "ray_trace_mode",
+    "cartoon_fancy_helices",
+    "show_disulfides",
+    "electrostatic",
+)
+ESP_OBJECTS = ("model1_e_chg", "model1_e_map", "model1_e_pot")
+SULFUR = "(model1 and resn CYS+CYX and name SG)"
+BRIDGES = f"(byres ({SULFUR} and bound_to {SULFUR}))"
+REPRESENTATIONS = {
+    "cartoon_surface": ("cartoon", "surface"),
+    "ball_and_stick": ("sticks",),
+    "putty": ("cartoon",),
 }
 ALIASES = {
     "蓝色": "湖蓝",
@@ -61,6 +78,7 @@ CHAIN = re.compile("[A-Za-z0-9_]{0,12}", re.ASCII)
 
 MODES = {
     "按链分色": "chain",
+    "N→C 彩虹渐变": "chainbow",
     "pLDDT 置信度": "plddt",
     "二级结构": "ss",
     "按元素": "element",
@@ -71,6 +89,7 @@ PRESETS = {
     "配体口袋与氢键": "pocket",
     "AlphaFold 置信度": "plddt",
     "半透明表面叠合": "surface",
+    "表面静电势 · 真空近似": "electrostatic",
 }
 PLDDT = [
     ("b > 90", "0053d6"),
@@ -83,6 +102,11 @@ PLDDT = [
 def initial(chains, polymer):
     return dict(
         polymer=polymer,
+        ray_trace_mode=0,
+        cartoon_fancy_helices=False,
+        show_disulfides=False,
+        disulfides=0,
+        electrostatic=False,
         bg="white",
         style="cartoon" if polymer else "sticks",
         colors={c: BASE[i % len(BASE)] for i, c in enumerate(chains)},
@@ -138,12 +162,13 @@ def residues(value):
     return "+".join(s.replace("-", r"\-", 1) if s.startswith("-") else s for s in parts)
 
 
-FLAGS = {"show_ions", "show_waters", "show_ligands", "show_model2"}
+FLAGS = {*RENDER_KEYS[1:], "show_ions", "show_waters", "show_ligands", "show_model2"}
 TRIGGERS = {"align_models", "fit", "clear_highlights", "by_chain", "clear_pocket"}
 KEYS = (
     FLAGS
     | TRIGGERS
     | {
+        "ray_trace_mode",
         "turn",
         "bg",
         "style",
@@ -154,6 +179,7 @@ KEYS = (
         "chain_visibility",
         "pocket",
         "highlight_residues",
+        "selection",
         "preset",
         "zoom_target",
         "ligand_visibility",
@@ -171,6 +197,8 @@ def checked(data, chains):
             require(type(v) is bool)
         elif key in TRIGGERS:
             require(v is True)
+        elif key == "ray_trace_mode":
+            require(type(v) is int and v in RENDERS.values())
         elif key == "style":
             require(v in STYLES.values())
         elif key == "bg":
@@ -213,6 +241,17 @@ def checked(data, chains):
                 require(type(v.get(k, True)) is bool)
             target = v.get("ligand", "auto")
             require(type(target) is int or type(target) is str and len(target) <= 50)
+        elif key == "selection":
+            require(
+                type(v) is dict
+                and v
+                and not v.keys() - {"sticks", "label", "color", "zoom", "pocket"}
+            )
+            for k, option in v.items():
+                if k == "color":
+                    shade(option)
+                else:
+                    require(type(option) is bool)
         elif key == "highlight_residues":
             require(
                 type(v) is dict
@@ -251,7 +290,7 @@ def actions(plan, chains):
                 k: fields["value"]
                 if fields.keys() == {"value"}
                 else True
-                if not fields and k in TRIGGERS
+                if not fields and (k in TRIGGERS or k == "electrostatic")
                 else fields
             }
         result.append(checked(item, chains))
@@ -281,6 +320,9 @@ def transition(state, plan):
     views = []
     for step in actions(plan, state["colors"]):
         step = step.copy()
+        if "selection" in step:
+            require(state.get("selected"), "请先在画布或序列中点选。")
+            views.append(("selection", step.pop("selection")))
         preset = step.pop("preset", None)
         if preset:
             step.update(bg="white", style="cartoon", color_mode="chain", by_chain=True)
@@ -294,15 +336,48 @@ def transition(state, plan):
                     show_waters=False,
                     chain_visibility=dict.fromkeys(out["colors"], True),
                 )
+            elif preset == "electrostatic":
+                step.update(
+                    electrostatic=True,
+                    fit=True,
+                    clear_pocket=True,
+                    clear_highlights=True,
+                )
             elif preset == "pocket":
                 step["pocket"] = {"radius": 4, "hbonds": True, "labels": True}
             elif preset == "plddt":
                 step.update(color_mode="plddt", fit=True)
             else:
                 step.update(style="cartoon_surface", surface_alpha=0.58)
-        if step.keys() - {"turn", "fit", "zoom_target", "bg", "show_model2"}:
+        if (
+            out["style"] == "putty"
+            and not "style" in step
+            and ({"color_mode", "colors", "by_chain", "all"} & step.keys())
+        ):
+            step["style"] = "cartoon"
+        if {
+            "style",
+            "pocket",
+            "color_mode",
+            "show_disulfides",
+            "highlight_residues",
+            "by_chain",
+            "all",
+            "colors",
+        } & step.keys():
+            step.setdefault("electrostatic", False)
+        if step.keys() - {
+            "turn",
+            "fit",
+            "zoom_target",
+            "bg",
+            "show_model2",
+            "ray_trace_mode",
+            "cartoon_fancy_helices",
+        }:
             out["session"] = False
         for k in (
+            *RENDER_KEYS,
             "style",
             "bg",
             "color_mode",
@@ -314,7 +389,11 @@ def transition(state, plan):
             if k in step:
                 out[k] = step[k]
         require(
-            out["polymer"] or out["style"] not in ("cartoon", "cartoon_surface"),
+            out["polymer"]
+            or (
+                not out["electrostatic"]
+                and out["style"] not in ("cartoon", "cartoon_surface", "putty")
+            ),
             "当前文件没有聚合物链。",
         )
         if step.get("by_chain") or step.get("color_mode") == "chain":
@@ -419,6 +498,21 @@ def parse(text, state):
         text,
     ):
         raise ValueError("请直接描述要显示的效果，例如“白底，B 链浅蓝”。")
+    if re.search(r"选中|点选|选区|刚选|当前位点", text):
+        selection = {}
+        for key, pattern in [
+            ("sticks", "棒状|高亮"),
+            ("label", "标注|标出|标签"),
+            ("zoom", "聚焦|居中|放大"),
+            ("pocket", "口袋|氢键|极性接触"),
+        ]:
+            if re.search(pattern, text):
+                selection[key] = True
+        color = re.search(COLOR_RE, text)
+        if color:
+            selection["color"] = COLORS.get(color[0], color[0])
+        require(selection, "试试“选中位点标成红色棒状并标注”。")
+        return checked({"selection": selection}, state["colors"])
     if re.search(r"按链|不同链|分链|每条链|链分色|各链|区分链", text):
         plan["by_chain"] = True
     if re.search("居中|复位|摆正|适应窗口|重置视角|回到正面|全景|初始视角", text):
@@ -427,6 +521,8 @@ def parse(text, state):
         ("show_ligands", "配体|辅因子"),
         ("show_ions", "金属离子|离子"),
         ("show_waters", "水分子|水"),
+        ("show_disulfides", "二硫键"),
+        ("cartoon_fancy_helices", "立体管状螺旋|管状螺旋"),
     ]:
         m = re.search(r"(隐藏|显示|打开|关闭|不显示)(?:全部|所有)?(?:" + rx + ")", text)
         if m:
@@ -475,6 +571,20 @@ def parse(text, state):
         plan["color_mode"] = "ss"
     if "按元素" in text:
         plan["color_mode"] = "element"
+    for mode, pattern in enumerate(
+        ("标准光追", "顶刊|黑边|描边插画", "素描|线稿", "色块|教科书")
+    ):
+        if re.search(pattern, text):
+            plan["ray_trace_mode"] = mode
+    if "管状螺旋" in text:
+        plan.setdefault("cartoon_fancy_helices", True)
+    if re.search("静电表面|表面静电势|静电势", text):
+        plan["electrostatic"] = not bool(re.search("(隐藏|关闭|不显示).*静电", text))
+        text = re.sub("静电表面|表面静电势|静电势", "", text)
+    if re.search("彩虹|chainbow", text, re.I):
+        plan["color_mode"] = "chainbow"
+    if "胖瘦管" in text:
+        plan["style"] = "putty"
     if re.search(r"半透明表面|卡通[+加和]表面", text):
         plan["style"] = "cartoon_surface"
         text = re.sub(r"半透明表面|卡通[+加和]表面", "", text)
@@ -488,8 +598,6 @@ def parse(text, state):
     ]:
         if name in text:
             plan["style"] = value
-    if "球棍" in text:
-        raise ValueError("球棍样式尚未提供，可以试试棒状或球体。")
 
     def bg(m):
         word = m.group(0)
@@ -601,6 +709,7 @@ def inspect_structure(cmd, name, session=False):
         )
     s.update(
         sequence=seq,
+        disulfides=len(cmd.get_bonds(SULFUR.replace("model1", name))),
         ligands=sorted(
             groups.values(), key=lambda g: contacts.isdisjoint(g["indices"])
         ),
@@ -613,6 +722,9 @@ def inspect_structure(cmd, name, session=False):
         s["show_ions"] = bool(s["ions"])
     if session:
         s["objects"] = cmd.get_names("objects")
+        s["ray_trace_mode"] = cmd.get_setting_int("ray_trace_mode")
+        s["cartoon_fancy_helices"] = bool(cmd.get_setting_int("cartoon_fancy_helices"))
+        s["electrostatic"] = all(n in s["objects"] for n in ESP_OBJECTS)
         enabled = cmd.get_names("objects", enabled_only=1)
         s["model2"] = (
             "model2" in s["objects"] and cmd.get_type("model2") == "object:molecule"
@@ -649,7 +761,7 @@ def inspect_structure(cmd, name, session=False):
         reps = [
             r
             for r in STYLES.values()
-            if r != "cartoon_surface" and cmd.count_atoms(scope(s) + " and rep " + r)
+            if r not in REPRESENTATIONS and cmd.count_atoms(scope(s) + " and rep " + r)
         ]
         if reps:
             s["style"] = (
@@ -662,12 +774,19 @@ def session_edits(state):
     """Keep editable overlays in our PSE without file paths, coordinates or chat."""
     edits = [
         {"colors": state["colors"]},
-        {"color_mode": state["color_mode"], "surface_alpha": state["surface_alpha"]},
+        {k: state[k] for k in ("style", "color_mode", "surface_alpha", *RENDER_KEYS)},
     ]
     if state["pocket"]:
         edits.append({"pocket": state["pocket"]})
     edits.extend({"highlight_residues": h} for h in state["highlights"])
+    if state["electrostatic"]:
+        edits.append({"electrostatic": True})
     return json.dumps(edits)
+
+
+def store_edits(cmd, state):
+    cmd._pymol.session.plantkit_edits = session_edits(state)
+    cmd._pymol.session.plantkit_density = json.dumps(state.get("density"))
 
 
 def restore_edits(cmd, state):
@@ -677,13 +796,15 @@ def restore_edits(cmd, state):
         return state
     try:
         edits = json.loads(raw)
-        require(type(edits) is list and len(edits) <= 103)
+        require(type(edits) is list and len(edits) <= 104)
         updated = state
         for step in edits:
             require(
                 type(step) is dict
                 and not step.keys()
                 - {
+                    *RENDER_KEYS,
+                    "style",
                     "colors",
                     "color_mode",
                     "surface_alpha",
@@ -692,7 +813,14 @@ def restore_edits(cmd, state):
                 }
             )
             updated = change(updated, step)
-        for key in ("color_mode", "surface_alpha", "highlights", "pocket"):
+        for key in (
+            "style",
+            "color_mode",
+            "surface_alpha",
+            "highlights",
+            "pocket",
+            *RENDER_KEYS,
+        ):
             state[key] = updated[key]
         state["colors"] = (
             edits[0]["colors"]
@@ -721,6 +849,8 @@ def load_structure(cmd, path, name="model1", *, trusted=False):
                 for n in cmd.get_names("objects")
                 if cmd.get_type(n) == "object:molecule"
             ]
+            if not molecules and "density_map" in cmd.get_names("objects"):
+                return dict(initial([], False), session=True, native=True)
             require(molecules, "会话没有分子对象。")
             if name not in molecules:
                 require(name not in cmd.get_names(), "会话中 model1 名称冲突。")
@@ -763,6 +893,16 @@ def operations(s):
     for k, v in [
         ("ray_opaque_background", int(s["bg"] != "transparent")),
         ("ray_shadows", 0),
+        ("ray_trace_mode", s["ray_trace_mode"]),
+        ("ray_trace_gain", 0.08),
+        ("cartoon_fancy_helices", int(s["cartoon_fancy_helices"])),
+        ("cartoon_side_chain_helper", 1),
+        ("label_outline_color", "black" if s["bg"] == "black" else "white"),
+        ("label_color", "white" if s["bg"] == "black" else "black"),
+        ("label_font_id", 7),
+        ("float_labels", 1),
+        ("ray_trace_fog", 0 if s["ray_trace_mode"] else -1),
+        ("label_position", "[0,0,2.5]"),
         ("orthoscopic", 1),
         ("antialias", 2),
         ("specular", 0.22),
@@ -781,6 +921,18 @@ def operations(s):
     if s["session"]:
         return
     yield "delete", ("hbonds",)
+    for obj in ESP_OBJECTS:
+        yield "delete", (obj,)
+    yield "enable", ("model1",)
+    if s["electrostatic"]:
+        yield "vacuum_esp", ("model1",)
+        return
+    ball = s["style"] == "ball_and_stick"
+    yield "set", ("stick_ball", int(ball), "model1")
+    yield "set", ("stick_ball_ratio", 1.7, "model1")
+    yield "set", ("stick_radius", 0.14 if ball else 0.20, "model1")
+    yield "set", ("valence", 1, "model1")
+    yield "cartoon", ("putty" if s["style"] == "putty" else "automatic", subject)
     yield "hide", ("everything", "model1")
     yield (
         "set",
@@ -790,12 +942,25 @@ def operations(s):
             "model1",
         ),
     )
-    for rep in (
-        ("cartoon", "surface") if s["style"] == "cartoon_surface" else (s["style"],)
-    ):
+    for rep in REPRESENTATIONS.get(s["style"], (s["style"],)):
         yield "show", (rep, subject)
     mode = s["color_mode"]
-    if mode in ("chain", "uniform"):
+    if s["style"] == "putty":
+        yield "spectrum", ("b", "blue_white_red", subject)
+    elif mode == "chainbow":
+        for c in s["colors"]:
+            yield (
+                "spectrum",
+                (
+                    "count",
+                    "rainbow",
+                    chain_sel(c) if s["polymer"] else subject,
+                    0,
+                    -1,
+                    1,
+                ),
+            )
+    elif mode in ("chain", "uniform"):
         for c, color in s["colors"].items():
             yield (
                 "color",
@@ -855,17 +1020,29 @@ def operations(s):
             yield "hide", ("labels", "hbonds")
             yield "set", ("dash_color", "0x1aa587", "hbonds")
             yield "set", ("dash_radius", 0.065, "hbonds")
+    if s["show_disulfides"]:
+        yield "show", ("sticks", BRIDGES)
+        yield "color", ("0xe6bb2e", BRIDGES)
     for c, visible in s["visible"].items():
         if not visible:
             yield "hide", ("everything", chain_sel(c))
     if s["highlights"] or p:
         yield "set", ("label_color", "white" if s["bg"] == "black" else "black")
-        yield "set", ("label_size", 16)
+        yield "set", ("label_size", 20)
 
 
 def paint(cmd, state):
     for name, args in operations(state):
-        getattr(cmd, name)(*args)
+        if name == "vacuum_esp":
+            from pymol import util
+
+            require(
+                cmd.count_atoms("model1 and polymer.protein"), "真空静电势需要蛋白质。"
+            )
+            util.protein_vacuum_esp("model1", _self=cmd)
+            require(cmd.count_atoms(ESP_OBJECTS[0]), "无法为此蛋白质分配电荷。")
+        else:
+            getattr(cmd, name)(*args)
 
 
 def fit(cmd, state):
@@ -898,8 +1075,40 @@ def align(cmd):
     raise ValueError("无法叠合，请检查两份结构是否具有可比的原子。")
 
 
+def style_selection(cmd, options):
+    # The target is always the local selection. Never interpolate model output.
+    require(
+        "sele" in cmd.get_names("selections") and cmd.count_atoms("sele"),
+        "选区已清空。",
+    )
+    if "sticks" in options:
+        (cmd.show if options["sticks"] else cmd.hide)("sticks", "sele")
+    if options.get("color"):
+        cmd.color("0x" + options["color"][1:], "sele")
+    if "label" in options:
+        target = "sele and name CA+C1'"
+        if not cmd.count_atoms(target):
+            target = "first sele"
+        cmd.label(target, "resn+resi" if options["label"] else "")
+        cmd.set("label_color", "front")
+        cmd.set("label_size", 20)
+    if options.get("pocket"):
+        nearby = "(byres ((polymer or organic) within 4 of sele)) and not (byres sele)"
+        cmd.show("sticks", "sele or (" + nearby + ")")
+        cmd.delete("hbonds")
+        if cmd.count_atoms(nearby):
+            cmd.distance("hbonds", "sele", nearby, 3.6, 2)
+            cmd.hide("labels", "hbonds")
+            cmd.set("dash_color", "0x1aa587", "hbonds")
+        cmd.zoom("sele", buffer=7, animate=0)
+    elif options.get("zoom"):
+        cmd.zoom("sele", buffer=5, animate=0)
+
+
 def run_views(cmd, state, views):
     for op, *args in views:
+        if op == "selection":
+            style_selection(cmd, args[0])
         if op == "fit":
             fit(cmd, state)
         if op == "turn":
@@ -913,20 +1122,27 @@ def run_views(cmd, state, views):
 
 def script(s, view, ext, width, height):
     require(ext in structures.COORD + (".pse",))
-    lines = [
-        "# Run from the export directory in an empty PyMOL session.",
-        "load source1" + ext + ("" if ext == ".pse" else ", model1"),
-    ]
-    if s["model2"] and s.get("ext2"):
-        require(s["ext2"] in structures.COORD)
-        if s.get("session_model2"):
-            lines.append("delete model2")
-        lines.append("load source2" + s["ext2"] + ", model2")
-    if s["alignment"]:
-        method = s["alignment"]["method"]
-        lines.append(method + " " + ", ".join(alignment_args(method)))
-    lines.append(f"viewport {width}, {height}")
-    lines.extend(name + " " + ", ".join(map(str, args)) for name, args in operations(s))
+    lines = ["# Run from the export directory in an empty PyMOL session."]
+    if s.get("native"):
+        # Arbitrary local commands can have side effects. Replay their result only.
+        lines.extend(["load figure.pse", f"viewport {width}, {height}"])
+    else:
+        lines.append("load source1" + ext + ("" if ext == ".pse" else ", model1"))
+        if s["model2"] and s.get("ext2"):
+            require(s["ext2"] in structures.COORD)
+            if s.get("session_model2"):
+                lines.append("delete model2")
+            lines.append("load source2" + s["ext2"] + ", model2")
+        if s["alignment"]:
+            method = s["alignment"]["method"]
+            lines.append(method + " " + ", ".join(alignment_args(method)))
+        lines.append(f"viewport {width}, {height}")
+        lines.extend(
+            'from pymol import util\nutil.protein_vacuum_esp("model1", _self=cmd)'
+            if name == "vacuum_esp"
+            else name + " " + ", ".join(map(str, args))
+            for name, args in operations(s)
+        )
     lines.extend(
         [
             "set_view (" + ", ".join(f"{x:.10f}" for x in view) + ")",
@@ -948,29 +1164,43 @@ def save_project(cmd, folder, state, view, width, height, ext):
         len(view) == 18
         and all(type(x) in (float, int) and math.isfinite(x) for x in view)
     )
-    original = load_structure(cmd, folder / ("source1" + ext), trusted=True)
-    require(
-        original["polymer"] == state["polymer"]
-        and original["colors"].keys() == state["colors"].keys(),
-        "结构文件发生变化。",
-    )
-    checked(
-        {k: state[k] for k in ("bg", "style", "colors", "color_mode", "surface_alpha")},
-        original["colors"],
-    )
-    if state["model2"] and state.get("ext2"):
-        require(state["ext2"] in structures.COORD)
-        cmd.delete("model2")
-        load_structure(cmd, folder / ("source2" + state["ext2"]), "model2")
-    if state["alignment"]:
-        method = state["alignment"]["method"]
-        args = alignment_args(method)
-        getattr(cmd, method)(*args)
-    cmd.viewport(width, height)
-    paint(cmd, state)
+    if state.get("native"):
+        cmd.load(str(folder / "figure.pse"), format="pse", quiet=1)
+        cmd.viewport(width, height)
+    else:
+        original = load_structure(cmd, folder / ("source1" + ext), trusted=True)
+        require(
+            original["polymer"] == state["polymer"]
+            and original["colors"].keys() == state["colors"].keys(),
+            "结构文件发生变化。",
+        )
+        checked(
+            {
+                k: state[k]
+                for k in (
+                    "bg",
+                    "style",
+                    "colors",
+                    "color_mode",
+                    "surface_alpha",
+                    *RENDER_KEYS,
+                )
+            },
+            original["colors"],
+        )
+        if state["model2"] and state.get("ext2"):
+            require(state["ext2"] in structures.COORD)
+            cmd.delete("model2")
+            load_structure(cmd, folder / ("source2" + state["ext2"]), "model2")
+        if state["alignment"]:
+            method = state["alignment"]["method"]
+            args = alignment_args(method)
+            getattr(cmd, method)(*args)
+        cmd.viewport(width, height)
+        paint(cmd, state)
     cmd.set_view(view, animate=0)
     cmd.scene("overview", "store")
-    cmd._pymol.session.plantkit_edits = session_edits(state)
+    store_edits(cmd, state)
     cmd.save(str(folder / "figure.pse"))
     cmd.png(
         str(folder / "figure.png"), width=width, height=height, dpi=300, ray=1, quiet=1

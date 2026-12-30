@@ -1,9 +1,14 @@
 """Launch the real Qt client without stealing keyboard focus. Only open our own PSE."""
 
 import os
+import tempfile
 import sys
 import traceback
 from pathlib import Path
+
+_profile = tempfile.TemporaryDirectory(prefix="desk-test-")
+os.environ["LOCALAPPDATA"] = _profile.name
+
 import desk
 
 desk.environment()

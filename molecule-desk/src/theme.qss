@@ -23,7 +23,7 @@ QPushButton#light:hover { background:#d5ecdf; }
 QPushButton#quiet { color: #536c61; background: transparent; border: 1px solid transparent; padding:6px 9px; font-size:13px; }
 QPushButton#quiet:hover { background:#f0f4f1; color:#103d30; }
 QPushButton#chip { border-color: #e1e9e4; color:#416351; padding:5px 9px; font-size:12px; border-radius:7px; }
-QPushButton#segment { padding:7px 3px; font-size:13px; }
+QPushButton#segment { padding:5px 2px; font-size:12px; }
 QPushButton#segment:checked { font-weight: 600; }
 QPushButton#mode { background:#eaf5ef; color:#19644c; font-size:12px; border:1px solid #d9eee1; padding: 5px 10px; }
 QPushButton#mode:hover { border-color:#67a88b; }
@@ -44,3 +44,17 @@ QListWidget::item { padding:1px 7px; color:#326555; border-right:1px solid #dfeb
 QTreeWidget::item { min-height:29px; }
 QTreeWidget::item:selected, QListWidget::item:selected, QListWidget::item:hover { background:#daeee4; color:#11513e; }
 QCheckBox, QDoubleSpinBox { font-size:12px; }
+
+QFrame#hud { background:#eef7f3; border-radius:7px; }
+QLabel#hudText { color:#1f6652; font-size:13px; padding-left:5px; font-weight:600; }
+QLabel#prompt { color:#11644e; font: bold 15px "Consolas"; }
+QPushButton#inline { padding:3px 6px; font-size:12px; border-radius:5px; border-color:#dcebe3; color:#17664d; }
+QPushButton#inline:hover { background:#d8efe4; }
+QComboBox#compact { padding:4px 8px; font-size:12px; }
+QLineEdit#command, QPlainTextEdit#terminal { font:14px "Consolas", "Microsoft YaHei UI"; padding:6px; }
+QPlainTextEdit#terminal { background:#15342e; color:#e0f5ea; border:none; }
+QTextBrowser#feed { color:#304f46; background:#f3f8f5; border:1px solid #dfede6; border-radius:8px; padding:5px; font-size:13px; }
+QMenu { background:white; padding:6px; border:1px solid #cfddd6; }
+QMenu::item { padding:6px 20px; font-size:13px; }
+QMenu::item:selected { background:#e1f3ea; color:#105441; }
+QMenu::separator { height:1px; background:#d8e4dd; margin:4px; }

@@ -1,5 +1,6 @@
 """Check real launcher command lines with a minimal, non-graphical desk module."""
 
+import os
 import json
 import shutil
 import subprocess
@@ -7,6 +8,9 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+_profile = tempfile.TemporaryDirectory(prefix="desk-test-")
+os.environ["LOCALAPPDATA"] = _profile.name
 
 bundle = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory(prefix="植研集 便携测试 ") as tmp:

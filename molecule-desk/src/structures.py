@@ -11,7 +11,13 @@ from assistant_api import NoRedirect
 
 CAP = 120 * 1024 * 1024
 COORD = (".pdb", ".cif", ".mmcif", ".mol", ".mol2", ".sdf")
-SUFFIXES = COORD + (".pdb.gz", ".mmcif.gz", ".cif.gz", ".pse", ".pml")
+MAPS = (".mrc", ".map", ".ccp4")
+SUFFIXES = (
+    MAPS
+    + tuple(x + ".gz" for x in MAPS)
+    + COORD
+    + (".pdb.gz", ".mmcif.gz", ".cif.gz", ".pse", ".pml")
+)
 PDB = re.compile(r"[1-9][A-Z0-9]{3}|PDB_[A-Z0-9]{8}")
 ACC = re.compile(r"[OPQ]\d[A-Z0-9]{3}\d|[A-NR-Z]\d(?:[A-Z][A-Z0-9]{2}\d){1,2}")
 
@@ -77,6 +83,17 @@ def fetch(code):
     acc = code.removeprefix("AF-").removesuffix("-F1")
     if not ACC.fullmatch(acc) or code not in (acc, "AF-" + acc + "-F1"):
         raise ValueError("请填写 PDB 编号或 UniProt 登录号，如 8WEB 或 Q94F62。")
+    item = prediction(acc)
+    return (
+        get(item["cifUrl"]),
+        acc + " · " + item.get("uniprotDescription", "")[:160],
+        "AlphaFold",
+    )
+
+
+def prediction(acc):
+    if not ACC.fullmatch(acc):
+        raise ValueError("请填写 UniProt 登录号，如 Q94F62。")
     items = json.loads(get("https://alphafold.ebi.ac.uk/api/prediction/" + acc, 2**21))
     item = next(
         (
@@ -89,8 +106,28 @@ def fetch(code):
     )
     if not item:
         raise ValueError("没有找到 AlphaFold 模型。")
-    return (
-        get(item["cifUrl"]),
-        acc + " · " + item.get("uniprotDescription", "")[:160],
-        "AlphaFold",
-    )
+    return item
+
+
+def fetch_pae(acc):
+    import numpy as np
+
+    url = prediction(acc).get("paeDocUrl", "")
+    if not url or urlsplit(url).netloc != "alphafold.ebi.ac.uk":
+        raise ValueError("此模型未提供可信的 PAE 数据。")
+    doc = json.loads(get(url, 20 * 1024 * 1024))
+    rows = doc[0]["predicted_aligned_error"]
+    if not 1 <= len(rows) <= 3000 or any(len(r) != len(rows) for r in rows):
+        raise ValueError("PAE 必须是 1 至 3000 阶方阵。")
+    matrix = np.asarray(rows, dtype=np.float32)
+    # AlphaFold DB v6 declares a 31.75 Å cap and rounds individual cells to integers.
+    if doc[0].get("max_predicted_aligned_error") == 31.75:
+        matrix[matrix == 32] = 31.75
+    if (
+        matrix.ndim != 2
+        or not np.isfinite(matrix).all()
+        or matrix.min() < 0
+        or matrix.max() > 31.75
+    ):
+        raise ValueError("PAE 误差应在 0 至 31.75 Å 范围内。")
+    return matrix

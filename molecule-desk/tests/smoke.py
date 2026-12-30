@@ -2,8 +2,13 @@
 
 import sys
 import os
+import tempfile
 import traceback
 from pathlib import Path
+
+_profile = tempfile.TemporaryDirectory(prefix="desk-test-")
+os.environ["LOCALAPPDATA"] = _profile.name
+
 import desk
 
 desk.environment()
@@ -12,7 +17,6 @@ from studio import C, G
 
 dst = Path(sys.argv[1]).resolve()
 dst.mkdir(exist_ok=True, parents=True)
-os.environ["LOCALAPPDATA"] = str(dst / "_appdata")
 log = (dst / "test.log").open("w", encoding="utf-8", buffering=1)
 
 
@@ -43,7 +47,7 @@ def capture():
         window.canvas.fb_scale,
         "state",
         list(window.state or {}),
-        window.reply.text(),
+        window.last_message,
     )
     write(
         "canvas:",
@@ -73,7 +77,7 @@ def capture():
     window.undo()
     window.open_file(s.SAMPLE, compare=True)
     assert window.state["alignment"] and window.state["alignment"]["atoms"] > 1000, (
-        window.reply.toolTip()
+        window.last_message
     )
     window.toggle2.click()
     assert not window.state["show_model2"]
@@ -88,7 +92,7 @@ def capture():
     window.prompt.setPlainText("把 B 链换成浅蓝，向右旋转 20 度，透明背景")
     view = window.cmd.get_view()
     window.run_btn.click()
-    write("prompt =>", window.reply.text(), window.state["bg"])
+    write("prompt =>", window.last_message, window.state["bg"])
     assert (
         window.state["colors"]["B"] == "#8bcdf6" and window.state["bg"] == "transparent"
     )
@@ -134,7 +138,7 @@ def capture():
     )
     window.process_reply({"script": "quit"})
     assert window.state == previous
-    assert window.reply.objectName() == "error"
+    assert window.last_error
     window.process_reply({"style": "cartoon", "bg": "black"})
     assert window.state["bg"] == "black"
     window.undo()
@@ -176,7 +180,7 @@ def wait_done():
     if window.job:
         C.QTimer.singleShot(100, wait_done)
         return
-    write(window.reply.toolTip(), window.last_folder)
+    write(window.last_message, window.last_folder)
     assert window.last_folder and (window.last_folder / "figure.png").exists()
     image = G.QImage(str(window.last_folder / "figure.png"))
     write("render", image.size(), image.hasAlphaChannel(), image.pixelColor(0, 0))
@@ -186,7 +190,7 @@ def wait_done():
     window.grab().save(str(dst / "exported.png"))
     window.open_file(window.last_folder / "figure.pse", trusted=True)
     assert window.state["session"] and window.state["bg"] == "transparent", (
-        window.reply.toolTip()
+        window.last_message
     )
     assert window.apply({"style": "sticks"})
     window.undo()

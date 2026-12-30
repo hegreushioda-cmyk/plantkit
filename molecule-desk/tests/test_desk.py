@@ -1,9 +1,14 @@
+import os
 import json
 import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+
+_profile = tempfile.TemporaryDirectory(prefix="desk-test-")
+os.environ["LOCALAPPDATA"] = _profile.name
+
 import desk
 
 desk.environment()
@@ -12,7 +17,6 @@ import scene
 from unittest import mock
 import gzip
 import io
-import os
 from contextlib import chdir
 import pymol2
 import structures
@@ -365,10 +369,172 @@ class TestActions(unittest.TestCase):
         self.assertGreater(len(catalog), 3)
 
 
+def density_data():
+    import struct
+    import numpy as np
+
+    header = bytearray(1024)
+    struct.pack_into(
+        "<10i6f3i",
+        header,
+        0,
+        24,
+        24,
+        24,
+        2,
+        0,
+        0,
+        0,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        90,
+        90,
+        90,
+        1,
+        2,
+        3,
+    )
+    xyz = np.indices((24, 24, 24)) - 12
+    values = np.exp(-np.sum(xyz**2, axis=0) / 20).astype("<f4")
+    struct.pack_into(
+        "<3fii", header, 76, values.min(), values.max(), values.mean(), 1, 0
+    )
+    struct.pack_into("<4s4sf", header, 208, b"MAP ", b"DA", values.std())
+    return bytes(header) + values.tobytes()
+
+
 class TestRealScene(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cmd = self.enterContext(pymol2.PyMOL()).cmd
+
+    def test_publication_styles(self):
+        c = self.cmd
+        s = scene.load_structure(c, SAMPLE)
+        s = scene.change(
+            s, scene.parse("球棍，显示配体，顶刊黑边插画，立体管状螺旋", s)
+        )
+        scene.paint(c, s)
+        self.assertEqual(s["style"], "ball_and_stick")
+        self.assertEqual(c.get_setting_int("stick_ball", "model1"), 1)
+        self.assertEqual(c.get_setting_int("valence", "model1"), 1)
+        self.assertAlmostEqual(
+            c.get_setting_float("stick_radius", "model1"), 0.14, places=4
+        )
+        self.assertTrue(c.count_atoms("organic and rep sticks"))
+        self.assertEqual(c.get_setting_int("cartoon_side_chain_helper"), 1)
+        self.assertEqual(c.get_setting_int("cartoon_fancy_helices"), 1)
+        for text, mode in scene.RENDERS.items():
+            s = scene.change(s, scene.parse(text, s))
+            scene.paint(c, s)
+            self.assertEqual(c.get_setting_int("ray_trace_mode"), mode)
+            self.assertIn(
+                f"set ray_trace_mode, {mode}",
+                scene.script(s, c.get_view(), ".cif", 900, 600),
+            )
+        for patch in (
+            {"ray_trace_mode": True},
+            {"ray_trace_mode": 4},
+            {"show_disulfides": "yes"},
+            {"electrostatic": "quit"},
+        ):
+            with self.assertRaises(ValueError):
+                scene.change(s, patch)
+
+    def test_motifs(self):
+        c = self.cmd
+        s = scene.load_structure(c, SAMPLE)
+        s = scene.change(s, scene.parse("N→C 彩虹渐变，显示二硫键", s))
+        scene.paint(c, s)
+        self.assertEqual(s["disulfides"], 3)
+        self.assertEqual(
+            c.count_atoms(scene.BRIDGES + " and name SG and rep sticks"), 6
+        )
+        colors = []
+        c.iterate("chain A and name CA", "add(color)", space={"add": colors.append})
+        self.assertGreater(len(set(colors)), 50)
+        self.assertGreater(c.get_color_tuple(colors[0])[2], 0.8)
+        self.assertGreater(c.get_color_tuple(colors[-1])[0], 0.8)
+        s = scene.change(s, scene.parse("柔性胖瘦管，隐藏二硫键", s))
+        scene.paint(c, s)
+        self.assertEqual(s["style"], "putty")
+        self.assertTrue(c.count_atoms("rep cartoon"))
+        self.assertFalse(c.count_atoms(scene.BRIDGES + " and rep sticks"))
+
+    def test_density_mesh(self):
+        import tools3d
+
+        c = self.cmd
+        c.pseudoatom("model1", pos=[9, 9, 9])
+        for ext in structures.MAPS:
+            path = self.root / ("map" + ext + ".gz")
+            path.write_bytes(gzip.compress(density_data()))
+            settings = tools3d.load_map(c, *structures.read_local(path))
+            tools3d.mesh(c, settings)
+            self.assertEqual(c.get_type("density_mesh"), "object:mesh")
+            self.assertAlmostEqual(c.get_extent("density_mesh")[0][0], 7, places=2)
+            c.select("sele", "model1")
+            c.enable("sele")
+            tools3d.mesh(c, dict(settings, local=True, sigma=2.5))
+        c.delete("model1")
+        tools3d.mesh(c, settings)
+        self.assertIn("density_mesh", c.get_names())
+
+    def test_exports(self):
+        import exports, struct
+
+        c = self.cmd
+        s = scene.load_structure(c, SAMPLE)
+        scene.paint(c, s)
+        c.hide("everything")
+        c.show("sticks", "chain B and resi 63")
+        for ext in (".fasta", ".pdb", ".cif", ".obj", ".stl", ".pse"):
+            path = self.root / ("导出" + ext)
+            exports.save(c, s, path)
+            self.assertGreater(path.stat().st_size, 100)
+        self.assertIn(">", (self.root / "导出.fasta").read_text(encoding="utf8"))
+        self.assertIn("\nf ", (self.root / "导出.obj").read_text(encoding="ascii"))
+        data = (self.root / "导出.stl").read_bytes()
+        self.assertEqual(len(data), 84 + 50 * struct.unpack_from("<I", data, 80)[0])
+
+    def test_pae(self):
+        import pae
+
+        metadata = b'[{"cifUrl":"https://alphafold.ebi.ac.uk/a","paeDocUrl":"https://alphafold.ebi.ac.uk/b"}]'
+        with mock.patch.object(
+            structures,
+            "get",
+            side_effect=[metadata, b'[{"predicted_aligned_error":[[0,30],[3,0]]}]'],
+        ):
+            matrix = structures.fetch_pae("Q94F62")
+        image = pae.heatmap(matrix)
+        self.assertEqual(image.pixelColor(0, 0).name(), "#0d6c45")
+        self.assertEqual(image.pixelColor(1, 0).name(), "#f4f7f5")
+        rounded = (
+            b'[{"predicted_aligned_error":[[32]],"max_predicted_aligned_error":31.75}]'
+        )
+        with mock.patch.object(structures, "get", side_effect=[metadata, rounded]):
+            self.assertEqual(structures.fetch_pae("Q94F62")[0, 0], 31.75)
+        for rows in ([[0, 1]], [[32]], [[float("nan")]]):
+            data = json.dumps([{"predicted_aligned_error": rows}]).encode()
+            with (
+                mock.patch.object(structures, "get", side_effect=[metadata, data]),
+                self.assertRaises(ValueError),
+            ):
+                structures.fetch_pae("Q94F62")
+        with (
+            mock.patch.object(
+                structures,
+                "prediction",
+                return_value={"paeDocUrl": "https://example.org/x"},
+            ),
+            self.assertRaises(ValueError),
+        ):
+            structures.fetch_pae("Q94F62")
 
     def test_compressed(self):
         data = gzip.compress(SAMPLE.read_bytes())
@@ -508,7 +674,11 @@ NO_CHARGES
             {
                 "actions": [
                     {"align_models": True},
-                    {"preset": "surface"},
+                    {
+                        "preset": "surface",
+                        "ray_trace_mode": 1,
+                        "cartoon_fancy_helices": True,
+                    },
                     {"pocket": {}},
                     {"color_mode": "plddt"},
                 ]
@@ -529,6 +699,8 @@ NO_CHARGES
             )
             self.assertTrue(restored["session"] and restored["model2"])
             self.assertEqual(restored["style"], "cartoon_surface")
+            self.assertEqual(restored["ray_trace_mode"], 1)
+            self.assertTrue(restored["cartoon_fancy_helices"])
             self.assertEqual(len(restored["ligands"]), 1)
             self.assertEqual(restored["color_mode"], "plddt")
             self.assertTrue(restored["pocket"]["hbonds"])
@@ -548,6 +720,298 @@ NO_CHARGES
             )
             for a, b in zip(view, replay.get_view()):
                 self.assertAlmostEqual(a, b, places=3)
+
+
+class TestWorkbench(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import studio
+        from PySide6.QtTest import QTest
+
+        cls.app = studio.create_app()
+        cls.config = ("https://example.com", "mock", "")
+        api.save_settings(cls.config, enabled=True)
+        cls.window = studio.Studio()
+        cls.window.setWindowOpacity(0)
+        cls.window.setAttribute(studio.Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        cls.window.show()
+        QTest.qWait(900)
+        cls.cmd = cls.window.cmd
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.window.close()
+        cls.app.quit()
+
+    def setUp(self):
+        self.window.open_file(SAMPLE)
+        self.assertTrue(self.window.state)
+
+    def test_esp_undo(self):
+        c, w = self.cmd, self.window
+        count = c.count_atoms("model1")
+        self.assertTrue(w.apply(scene.parse("静电表面", w.state)), w.last_message)
+        self.assertTrue(c.count_atoms("model1_e_chg and rep surface"))
+        self.assertEqual(count, c.count_atoms("model1"))
+        self.assertTrue(set(scene.ESP_OBJECTS) <= set(c.get_names("objects")))
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)
+            c.png(str(path / "esp.png"), width=320, height=240, ray=1)
+            c.save(str(path / "esp.pse"))
+            self.assertGreater((path / "esp.png").stat().st_size, 1000)
+            self.assertGreater((path / "esp.pse").stat().st_size, 1000)
+        self.assertTrue(w.apply({"style": "sticks"}))
+        self.assertFalse(set(scene.ESP_OBJECTS) & set(c.get_names("objects")))
+        w.undo()
+        self.assertIn("model1_e_pot", c.get_names("objects"))
+        w.undo()
+        self.assertFalse(set(scene.ESP_OBJECTS) & set(c.get_names("objects")))
+        self.assertIn("model1", c.get_names("objects", enabled_only=1))
+        self.assertEqual(count, c.count_atoms("model1"))
+
+    def test_mutate_undo(self):
+        c, w = self.cmd, self.window
+        c.select("sele", "model1 and chain B and resi 63")
+        w.sync_selection()
+        self.assertTrue(w.mutate("B", "63", "TRP"), w.last_message)
+        self.assertEqual(
+            c.count_atoms("sele and resn TRP and name CA and rep labels"), 1
+        )
+        self.assertIn("THR63 → TRP", w.last_message)
+        self.assertEqual(w.state["sequence"]["B"]["63"], "W")
+        self.assertIsNone(c.get_wizard())
+        w.undo()
+        self.assertEqual(
+            c.count_atoms("model1 and chain B and resi 63 and resn THR"), 7
+        )
+        self.assertEqual(w.state["sequence"]["B"]["63"], "T")
+
+    def test_pae_selection(self):
+        import numpy as np
+        import pae
+        from PySide6.QtTest import QTest
+        from studio import Qt, C
+
+        w = self.window
+        plot = pae.Heatmap(np.zeros((100, 100)))
+        plot.selected.connect(w.select_pae)
+        plot.resize(472, 472)
+        self.assertFalse(plot.grab().isNull())
+        p = plot.bounds().topLeft()
+        QTest.mousePress(plot, Qt.LeftButton, pos=p + C.QPoint(241, 261))
+        QTest.mouseRelease(plot, Qt.LeftButton, pos=p + C.QPoint(249, 265))
+        self.assertGreater(w.state["selected"]["residues"], 1)
+        self.assertFalse(self.cmd.count_atoms("sele and not resi 61-63+66-67"))
+        self.assertIn("残基", w.hud.text())
+
+    def test_density_controls(self):
+        import exports
+
+        w, c = self.window, self.cmd
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "密度.mrc"
+            path.write_bytes(density_data())
+            w.open_file(path)
+            self.assertTrue(w.density_bar.isVisible(), w.last_message)
+            w.sigma.setValue(2.2)
+            w.hide_mesh.click()
+            self.assertNotIn("density_mesh", c.get_names("objects", enabled_only=1))
+            w.hide_mesh.click()
+            saved = path.with_suffix(".pse")
+            exports.save(c, w.state, saved)
+            w.open_file(saved, trusted=True)
+            self.assertTrue(w.density_bar.isVisible(), w.last_message)
+            self.assertEqual(w.sigma.value(), 2.2)
+            w.remove_mesh()
+            self.assertNotIn("density_map", c.get_names("objects"))
+            w.undo()
+            self.assertIn("density_mesh", c.get_names("objects"))
+
+    def test_recent_and_save(self):
+        from studio import W
+
+        w = self.window
+        for i in range(12):
+            w.remember_file(f"8WE{i}")
+        w.remember_file("8WE5")
+        self.assertEqual(len(w.recent_files()), 10)
+        self.assertEqual(w.recent_files()[0], "8WE5")
+        self.assertTrue(api.settings_path().with_name("recent.json").exists())
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "会话.pse"
+            w.apply(
+                {
+                    "ray_trace_mode": 1,
+                    "cartoon_fancy_helices": True,
+                    "style": "ball_and_stick",
+                }
+            )
+            with mock.patch.object(
+                W.QFileDialog, "getSaveFileName", return_value=(str(path), "")
+            ):
+                w.quick_save.activated.emit()
+            self.assertTrue(path.exists(), w.last_message)
+            w.open_file(path, trusted=True)
+            self.assertEqual(w.state["ray_trace_mode"], 1)
+            self.assertEqual(w.state["style"], "ball_and_stick")
+            self.assertTrue(w.state["cartoon_fancy_helices"])
+        self.assertEqual(api.load_state(), (self.config, True))
+
+    def test_rotating_gif(self):
+        import exports
+        from studio import G, Qt
+
+        c, w = self.cmd, self.window
+        w.rock.click()
+        self.assertTrue(c.get_setting_int("rock"))
+        w.rock.click()
+        view = c.get_view()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "spin.gif"
+            exports.rotation(
+                c,
+                path,
+                lambda: w.grab_frame().scaledToWidth(180, Qt.SmoothTransformation),
+                frames=24,
+            )
+            self.assertEqual(path.read_bytes()[:6], b"GIF89a")
+            reader = G.QImageReader(str(path))
+            self.assertEqual(reader.imageCount(), 24)
+            frames = [reader.read() for _ in range(24)]
+            self.assertFalse(any(f.isNull() for f in frames))
+            del reader
+            self.assertNotEqual(frames[0], frames[1])
+        for a, b in zip(view, c.get_view()):
+            self.assertAlmostEqual(a, b, places=4)
+
+    def test_auto_online(self):
+        self.assertEqual(self.window.config, self.config)
+        self.assertEqual(api.load_state(), (self.config, True))
+        self.assertEqual(
+            api.endpoint(self.window.config[0]),
+            "https://example.com/v1/chat/completions",
+        )
+
+    def test_console(self):
+        from PySide6.QtTest import QTest
+        from studio import Qt
+
+        w = self.window
+        w.command.setText("count_atoms model1")
+        QTest.keyClick(w.command, Qt.Key.Key_Return)
+        output = w.console.toPlainText()
+        self.assertIn(str(self.cmd.count_atoms("model1")), output)
+        self.assertNotIn("DEBUG", output)
+        w.command.setText("create example, chain C")
+        w.execute_command()
+        self.assertIn("example", self.cmd.get_names("objects"))
+        self.assertIn("created", w.console.toPlainText())
+        QTest.keyClick(w.command, Qt.Key.Key_Up)
+        self.assertEqual(w.command.text(), "create example, chain C")
+        QTest.keyClick(w.command, Qt.Key.Key_Down)
+        self.assertEqual(w.command.text(), "")
+        w.command.setText("show sticks, exampl")
+        QTest.keyClick(w.command, Qt.Key.Key_Tab)
+        self.assertEqual(w.command.text(), "show sticks, example")
+        w.undo()
+        self.assertNotIn("example", self.cmd.get_names("objects"))
+        w.command.setText("delete all")
+        w.execute_command()
+        self.assertFalse(self.cmd.get_names("objects"))
+        w.undo()
+        self.assertGreater(self.cmd.count_atoms("model1"), 6000)
+        w.toggle_log()
+
+    def test_pick(self):
+        w = self.window
+        self.cmd.select("sele", "model1 and chain B and resi 63")
+        info = w.sync_selection()
+        self.assertEqual(w.site.text(), "B:63")
+        self.assertEqual(w.chain.currentData(), "B")
+        self.assertTrue(w.sequence.selectedItems())
+        self.assertEqual(info["residues"], 1)
+        ctx = api.build_scene_context(w.state)["selected"]
+        self.assertEqual(
+            ctx, dict(chain="B", resn="THR", resi="63", atoms=7, is_ligand=False)
+        )
+        self.assertTrue(
+            w.apply(scene.parse("把当前选中位点标成红色棒状并标注", w.state))
+        )
+        self.assertEqual(self.cmd.count_atoms("sele and rep sticks"), 7)
+        self.assertEqual(self.cmd.count_atoms("sele and rep labels"), 1)
+        self.assertTrue(w.apply(scene.parse("聚焦刚选中的位置看口袋氢键", w.state)))
+        self.assertIn("hbonds", self.cmd.get_names("objects"))
+        self.assertFalse(w.apply({"selection": {"color": "#aaaaaa; quit"}}))
+        self.assertFalse(w.apply({"selection": {"target": "all"}}))
+        w.clear_selection()
+        self.assertIsNone(api.build_scene_context(w.state)["selected"])
+        w.select_residue(w.sequence.item(0))
+        self.assertTrue(self.cmd.count_atoms("sele"))
+        self.assertTrue(w.state["selected"])
+        self.cmd.select("sele", scene.ligand_sel(w.state["ligands"][0]))
+        w.sync_selection()
+        self.assertTrue(api.build_scene_context(w.state)["selected"]["is_ligand"])
+
+    def test_measure(self):
+        w = self.window
+        w.measure.setChecked(True)
+        for atom in ("N", "CA"):
+            self.cmd.select("sele", "model1 and chain B and resi 63 and name " + atom)
+            w.picked()
+        self.assertIn("dist_01", self.cmd.get_names("objects"), w.last_message)
+        self.assertIn("Å", w.console.toPlainText())
+        self.assertIsNone(w.first_atom)
+        self.assertTrue(w.clear_dist.isVisible())
+        w.clear_distances()
+        self.assertNotIn("dist_01", self.cmd.get_names("objects"))
+        w.undo()
+        self.assertIn("dist_01", self.cmd.get_names("objects"))
+        w.clear_selection()
+
+    def test_native_replay(self):
+        w = self.window
+        w.command.setText("create comparison, chain C")
+        w.execute_command()
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            self.cmd.save(str(folder / "figure.pse"))
+            with pymol2.PyMOL() as engine:
+                scene.save_project(
+                    engine.cmd, folder, w.state, self.cmd.get_view(), 900, 360, ".cif"
+                )
+            script = (folder / "figure.pml").read_text(encoding="ascii")
+            self.assertIn("load figure.pse", script)
+            self.assertNotIn("create comparison", script)
+            with pymol2.PyMOL() as engine:
+                engine.cmd.load(str(folder / "figure.pse"))
+                self.assertIn("comparison", engine.cmd.get_names("objects"))
+
+    def test_bookmarks(self):
+        w = self.window
+        w.save_view()
+        saved = self.cmd.get_view()
+        w.standard_view("y")
+        self.assertNotEqual(saved, self.cmd.get_view())
+        w.recall_view(0)
+        for a, b in zip(saved, self.cmd.get_view()):
+            self.assertAlmostEqual(a, b, places=4)
+
+    def test_clipboard(self):
+        w = self.window
+        w.size_box.setCurrentIndex(0)
+        clipboard = self.app.clipboard()
+        from studio import C
+
+        previous = C.QMimeData()
+        data = clipboard.mimeData()
+        if data:
+            for fmt in data.formats():
+                previous.setData(fmt, data.data(fmt))
+        try:
+            w.copy_image()
+            self.assertEqual(clipboard.image().width(), 900, w.last_message)
+        finally:
+            clipboard.setMimeData(previous)
 
 
 if __name__ == "__main__":
