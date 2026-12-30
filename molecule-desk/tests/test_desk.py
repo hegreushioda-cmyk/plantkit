@@ -1307,10 +1307,201 @@ class TestWorkbench(unittest.TestCase):
         self.assertIn("dist_01", self.cmd.get_names("objects"))
         w.clear_selection()
 
+    def pick_scopes(self):
+        import tools3d
+
+        self.cmd.select("sele", "model1 and chain B and resi 63 and name CA")
+        return tools3d.pick_scopes(self.window.sync_selection())
+
+    def test_scope_actions(self):
+        import studio
+
+        w, c = self.window, self.cmd
+        scopes = self.pick_scopes()
+        self.assertEqual([c.count_atoms(s) for s in list(scopes.values())[:2]], [1, 7])
+        self.assertLess(c.count_atoms(scopes["chain"]), c.count_atoms("model1"))
+        for key, sel in scopes.items():
+            with self.subTest(scope=key):
+                menu = studio.W.QMenu()
+                w.scope_menu(menu, sel)
+                show, hide, color, orient, origin = menu.actions()
+                self.assertEqual(len(show.menu().actions()), 8)
+                self.assertEqual(len(hide.menu().actions()), 5)
+                show.menu().actions()[1].trigger()
+                self.assertEqual(c.count_atoms("rep sticks"), c.count_atoms(sel))
+                hide.menu().actions()[1].trigger()
+                self.assertFalse(c.count_atoms("rep sticks"))
+                w.undo()
+                self.assertEqual(c.count_atoms("rep sticks"), c.count_atoms(sel))
+                w.undo()
+                with mock.patch.object(
+                    studio.W.QColorDialog,
+                    "getColor",
+                    return_value=studio.G.QColor("#fc0272"),
+                ):
+                    color.trigger()
+                colors = []
+                c.iterate("all", "add(color)", space={"add": colors.append})
+                self.assertEqual(
+                    colors.count(c.get_color_index("0xfc0272")), c.count_atoms(sel)
+                )
+                w.undo()
+                self.assertFalse(w.history)
+
+    def test_context_menu(self):
+        w, c = self.window, self.cmd
+        c.select("sele", "model1 and chain B and resi 63")
+        info = w.sync_selection()
+        pos = w.canvas.mapToGlobal(w.canvas.rect().center())
+        w.context_menu(pos, info)
+        actions = {a.text(): a for a in w.menu.actions()}
+        self.assertIn("虚拟氨基酸点突变…", actions)
+        self.assertEqual(len(actions["按层级精细操作"].menu().actions()), 4)
+        self.assertIn("结构拆解、移动与清理", actions)
+        for count in (1, 0):
+            actions["添加 / 清除残基标签"].trigger()
+            self.assertEqual(c.count_atoms("sele and rep labels"), count)
+            w.menu.close()
+            w.context_menu(pos, info)
+            actions = {a.text(): a for a in w.menu.actions()}
+        w.menu.close()
+        w.clear_selection()
+        w.context_menu(pos, None)
+        self.assertEqual(len([a for a in w.menu.actions() if not a.isSeparator()]), 5)
+        w.menu.close()
+        w.menu = None
+
+    def test_extract_copy_and_tree(self):
+        from PySide6.QtTest import QTest
+        from studio import Qt
+
+        w, c = self.window, self.cmd
+        scopes = self.pick_scopes()
+        original = c.count_atoms("model1")
+        for extract, scope in [(True, "residue"), (False, "chain"), (True, "chain")]:
+            sel = scopes[scope]
+            count = c.count_atoms(sel)
+            w.split_object(sel, extract)
+            name = "extract_01" if extract else "copy_01"
+            self.assertIn(name, c.get_names("objects"), w.last_message)
+            self.assertEqual(c.count_atoms(name), count)
+            self.assertEqual(
+                c.count_atoms("model1"), original - (count if extract else 0)
+            )
+            tree = w.components
+
+            def item():
+                return tree.findItems(name, Qt.MatchFlag.MatchRecursive)[0]
+
+            self.assertTrue(w.state["native"])
+            self.assertEqual(tree.itemWidget(item(), 1).text(), "聚焦")
+            tree.itemWidget(item(), 1).click()
+            w.undo()
+            item().setCheckState(0, Qt.CheckState.Unchecked)
+            QTest.qWait(60)
+            self.assertNotIn(name, c.get_names("objects", enabled_only=1))
+            w.undo()
+            tree.itemWidget(item(), 2).click()
+            self.assertNotIn(name, c.get_names("objects"))
+            w.undo()
+            self.assertEqual(c.count_atoms(name), count)
+            w.undo()
+            self.assertEqual(c.get_names("objects"), ["model1"])
+            self.assertEqual(c.count_atoms("model1"), original)
+
+    def test_translate_and_drag(self):
+        import numpy as np
+        import tools3d
+
+        w, c = self.window, self.cmd
+        sel = self.pick_scopes()["chain"]
+        before = c.get_coords(sel)
+        rest = c.get_coords("not " + sel)
+        direction = before.mean(axis=0) - rest.mean(axis=0)
+        for vector in ([10, 0, 0], [0, -10, 0], None):
+            self.assertTrue(
+                w.native_edit(tools3d.translate, c, sel, vector), w.last_message
+            )
+            expected = vector if vector else 12 * direction / np.linalg.norm(direction)
+            np.testing.assert_allclose(c.get_coords(sel), before + expected, atol=2e-5)
+            np.testing.assert_allclose(c.get_coords("not " + sel), rest)
+            w.undo()
+            np.testing.assert_allclose(c.get_coords(sel), before)
+        w.start_drag("model1")
+        self.assertTrue(w.drag_bar.isVisible(), w.last_message)
+        self.assertEqual(c.get_editor_scheme(), 3)
+        w.finish_drag()
+        self.assertFalse(w.drag_bar.isVisible())
+        self.assertNotEqual(c.get_editor_scheme(), 3)
+        w.undo()
+
+    def test_cleanup_and_remove(self):
+        import numpy as np
+        import tools3d
+
+        w, c = self.window, self.cmd
+        scopes = self.pick_scopes()
+        residue = scopes["residue"]
+        before = c.get_coords("model1")
+        other = c.get_coords("not " + residue)
+        self.assertFalse(w.native_edit(tools3d.clean_local, c, "model1"))
+        self.assertIn("400", w.last_message)
+        self.assertFalse(w.history)
+        self.assertTrue(w.native_edit(tools3d.clean_local, c, residue), w.last_message)
+        np.testing.assert_allclose(c.get_coords("not " + residue), other)
+        self.assertEqual(c.get_names("objects"), ["model1"])
+        w.undo()
+        np.testing.assert_allclose(c.get_coords("model1"), before)
+        if not c.count_atoms("solvent"):
+            c.pseudoatom("water", resn="HOH", name="O", elem="O")
+        for sel in (residue, scopes["chain"], "solvent"):
+            count = c.count_atoms(sel)
+            self.assertGreater(count, 0)
+            self.assertTrue(w.native_edit(c.remove, sel, rescan=True), w.last_message)
+            # Atom indices shift after removal. Check the old residue identity.
+            target = "model1 and chain B and resi 63" if sel == residue else sel
+            self.assertEqual(c.count_atoms(target), 0)
+            w.undo()
+            self.assertEqual(c.count_atoms(sel), count)
+
+    def test_annotation_and_toggle(self):
+        import studio
+        import numpy as np
+
+        w, c = self.window, self.cmd
+        atom = self.pick_scopes()["atom"]
+        for sel, pos in [(atom, c.get_atom_coords(atom)), (None, c.get_position())]:
+            text = "B:63 'THR' · 批注"
+            with mock.patch.object(
+                studio.W.QInputDialog, "getText", return_value=(text, True)
+            ):
+                w.insert_note(sel)
+            self.assertIn("note_1", c.get_names("objects"), w.last_message)
+            self.assertEqual(c.count_atoms("note_1 and rep labels"), 1)
+            np.testing.assert_allclose(c.get_atom_coords("note_1"), pos, atol=1e-5)
+            labels = []
+            c.iterate("note_1", "add(label)", space={"add": labels.append})
+            self.assertEqual(labels, [text])
+            w.undo()
+            self.assertNotIn("note_1", c.get_names("objects"))
+        self.assertFalse(w.native_menu.isChecked())
+        with mock.patch.object(c, "button", wraps=c.button) as button:
+            for action in ("menu", "none"):
+                w.native_menu.trigger()
+                button.assert_called_with("single_right", "none", action)
+                self.assertEqual(c.get_setting_int("internal_gui"), 0)
+
     def test_native_replay(self):
+        import tools3d
+
         w = self.window
         w.command.setText("create comparison, chain C")
         w.execute_command()
+        scopes = self.pick_scopes()
+        w.split_object(scopes["residue"], False)
+        w.split_object(scopes["residue"], True)
+        w.native_edit(tools3d.add_note, w.cmd, None, "Study site")
+        w.edit_objects(["copy_01"], "disable")
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             self.cmd.save(str(folder / "figure.pse"))
@@ -1323,7 +1514,15 @@ class TestWorkbench(unittest.TestCase):
             self.assertNotIn("create comparison", script)
             with pymol2.PyMOL() as engine:
                 engine.cmd.load(str(folder / "figure.pse"))
-                self.assertIn("comparison", engine.cmd.get_names("objects"))
+                self.assertEqual(
+                    set(engine.cmd.get_names("objects")),
+                    {"model1", "comparison", "extract_01", "copy_01", "note_1"},
+                )
+                self.assertNotIn(
+                    "copy_01", engine.cmd.get_names("objects", enabled_only=1)
+                )
+                self.assertEqual(engine.cmd.count_atoms("note_1 and rep labels"), 1)
+                self.assertEqual(engine.cmd.count_atoms("extract_01"), 7)
 
     def test_bookmarks(self):
         w = self.window

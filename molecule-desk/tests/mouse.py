@@ -124,6 +124,60 @@ def check():
         QTest.qWait(250)
         gesture(point, False, True)
         if not size:
+            for use_native in (False, True):
+                window.clear_selection()
+                window.native_menu.setChecked(use_native)
+                mods = (
+                    Qt.KeyboardModifier.NoModifier
+                    if use_native
+                    else Qt.KeyboardModifier.ShiftModifier
+                )
+                at = C.QPoint(40, 95) if use_native else point
+                QTest.mouseMove(canvas, at, 30)
+                QTest.qWait(100)
+                QTest.mouseClick(canvas, Qt.MouseButton.RightButton, mods, at)
+                QTest.qWait(650)
+                assert window.menu is None and canvas.native_popup
+                assert window.cmd.get_setting_int("internal_gui") == 0
+                popup = canvas.grabFramebuffer()
+                popup.save(
+                    str(out / ("native-main.png" if use_native else "native-pick.png"))
+                )
+                assert (
+                    sum(
+                        popup.pixelColor(x, y).value() < 60
+                        for x in range(0, popup.width(), 5)
+                        for y in range(0, popup.height(), 5)
+                    )
+                    > 300
+                ), "Native menu was not drawn"
+                # Hover the first menu action (Drag Matrix) in framebuffer
+                # coordinates, even when the test window is transparent.
+                target = C.QPoint(12, 24)
+                if not use_native:
+                    target = at + C.QPoint(4, round(12 / canvas.fb_scale))
+                    canvas.pymol.drag(
+                        int(target.x() * canvas.fb_scale),
+                        int((canvas.height() - target.y()) * canvas.fb_scale),
+                        0,
+                    )
+                    QTest.qWait(200)
+                QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=target)
+                QTest.qWait(90)
+                QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=target)
+                QTest.qWait(750)
+                assert not canvas.native_popup
+                if not use_native:
+                    assert window.drag_bar.isVisible(), window.last_message
+                    window.finish_drag()
+                    window.undo()
+                    assert not window.drag_bar.isVisible()
+                    QTest.qWait(250)
+                if use_native:
+                    gesture(point, True, True)
+                    window.fit_btn.click()
+                    QTest.qWait(180)
+            window.native_menu.setChecked(False)
             window.measure.setChecked(True)
             gesture(point, False)
             assert window.first_atom

@@ -6,9 +6,81 @@ import re
 import struct
 import tempfile
 import numpy as np
+import pymol
 
 import scene
 import structures
+
+
+def pick_scopes(info):
+    model, chain = info["model"], info["chain"]
+    atom = f"({model} and index {info['index']})"
+    return {
+        "atom": atom,
+        "residue": f"(byres {atom})",
+        "chain": f'({model} and chain "{chain}")' if chain else model,
+        "object": model,
+    }
+
+
+def translate(cmd, sel, vector=None, distance=12):
+    if vector is None:
+        coords = cmd.get_coords(sel, state=-1)
+        rest = cmd.get_coords(f"not ({sel}) and not elem PS", state=-1)
+        direction = np.zeros(3)
+        if rest is not None and len(rest):
+            direction = coords.mean(axis=0) - rest.mean(axis=0)
+        norm = np.linalg.norm(direction)
+        if norm < 1e-5:
+            # A standalone object has no interface. Use the camera's X axis.
+            direction = np.asarray(cmd.get_view()[:3])
+            norm = np.linalg.norm(direction)
+        vector = (direction * (distance / norm)).tolist()
+    cmd.translate(vector, sel, camera=0)
+
+
+def clean_local(cmd, sel):
+    scene.require(
+        0 < cmd.count_atoms(sel) <= 400, "请选择不超过 400 个原子的残基或配体。"
+    )
+    try:
+        cmd.clean(sel)
+    except pymol.IncentiveOnlyException:
+        # Open-source PyMOL has no MMFF Clean. Sculpt a temporary copy so
+        # constraints, sculpt state and coordinates outside the site stay intact.
+        tmp = cmd.get_unused_name("_desk_sculpt")
+        try:
+            cmd.create(tmp, f"(byobj {sel}) within 5 of {sel}", -1, 1, zoom=0)
+            mobile = f"({tmp} in {sel})"
+            scene.require(
+                cmd.count_atoms(mobile) == cmd.count_atoms(sel), "无法定位松弛范围。"
+            )
+            cmd.flag("fix", f"{tmp} and not {mobile}", "set")
+            cmd.flag("fix", mobile, "clear")
+            cmd.sculpt_activate(tmp, 1)
+            cmd.sculpt_iterate(tmp, 1, 25)
+            cmd.sculpt_deactivate(tmp)
+            cmd.update(sel, mobile, target_state=-1, source_state=1)
+        finally:
+            cmd.delete(tmp)
+        return "已用开源 PyMOL Sculpt 松弛局部几何，周围原子固定。此构建不含 MMFF 能量最小化。"
+
+
+def add_note(cmd, atom, text):
+    pos = cmd.get_atom_coords(atom) if atom else cmd.get_position()
+    index = 1
+    names = set(cmd.get_names())
+    while f"note_{index}" in names:
+        index += 1
+    name = f"note_{index}"
+    cmd.pseudoatom(name, pos=pos)
+    cmd.hide("everything", name)
+    cmd.label(name, repr(text))
+    cmd.set("label_color", "front", name)
+    cmd.set("label_outline_color", "back", name)
+    cmd.set("label_size", 20, name)
+    cmd.show("labels", name)
+
 
 AMINO = {
     "ALA": "A · 丙氨酸",

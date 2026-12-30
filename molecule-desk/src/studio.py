@@ -650,6 +650,27 @@ class Canvas(PyMOLGLWidget):
     start_pos = None
     right_press = None
     dragged = False
+    native_popup = False
+
+    def bind_right(self):
+        mode = "menu" if self.gui.native_menu.isChecked() else "none"
+        self.cmd.button("single_right", "none", mode)
+
+    def open_native_menu(self, position):
+        if not self.gui.state:
+            return
+        point = self.mapFromGlobal(position)
+        x = int(self.fb_scale * point.x())
+        y = int(self.fb_scale * (self.height() - point.y()))
+        self.gui.remember(self.gui.snapshot())
+        self.gui.state = dict(self.gui.state, native=True)
+        self.native_popup = True
+        self.cmd.button("single_right", "none", "menu")
+        self.pymol.button(2, 0, x, y, 0)
+        self.pymol.button(2, 1, x, y, 0)
+        # PyMOL resolves single clicks after its double-click timeout.
+        C.QTimer.singleShot(350, self.bind_right)
+        self.update()
 
     def initializeGL(self):
         super().initializeGL()
@@ -671,7 +692,10 @@ class Canvas(PyMOLGLWidget):
     def mousePressEvent(self, ev):
         self.start_pos = ev.position()
         self.dragged = False
-        if ev.button() == Qt.MouseButton.RightButton and not ev.modifiers():
+        if ev.button() == Qt.MouseButton.RightButton and ev.modifiers() in (
+            Qt.KeyboardModifier.NoModifier,
+            Qt.KeyboardModifier.ShiftModifier,
+        ):
             # Defer tiny movements so a context click never changes the camera.
             self.right_press = self._event_x_y_mod(ev)
         else:
@@ -699,6 +723,20 @@ class Canvas(PyMOLGLWidget):
         self.start_pos = None
         menu = None
         if (
+            self.right_press
+            and click
+            and (self.gui.native_menu.isChecked() or self.right_press[2])
+        ):
+            self.right_press = None
+            self.open_native_menu(ev.globalPosition().toPoint())
+            return
+        if self.native_popup:
+            self.native_popup = False
+            if not self.right_press:
+                super().mousePressEvent(ev, 1)
+                C.QTimer.singleShot(80, self.gui.native_menu_done)
+                return
+        if (
             click
             and not ev.modifiers()
             and ev.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton)
@@ -710,7 +748,8 @@ class Canvas(PyMOLGLWidget):
             self.pymol.drag(*self._event_x_y_mod(ev))
             self.right_press = None
         if self.right_press:
-            # Forward a left pick. PyMOL's own right menu would swallow the next drag.
+            # Pick the exact atom before expanding to the requested granularity.
+            self.cmd.set("mouse_selection_mode", 0)
             self.pymol.button(0, 0, *self.right_press)
             self.pymol.button(0, 1, *self.right_press)
             self.right_press = None
@@ -738,7 +777,7 @@ class Studio(W.QWidget):
         self.bookmarks = []
         self.first_atom = None
         self.menu = None
-        self.setWindowTitle("植研集 · 分子绘图 0.5.1")
+        self.setWindowTitle("植研集 · 分子绘图 0.5.2")
         self.setObjectName("root")
         self.setMinimumSize(970, 580)
         s = W.QApplication.primaryScreen().availableGeometry()
@@ -777,7 +816,7 @@ class Studio(W.QWidget):
         label(top, "植研集", "title")
         label(top, " / ", "small")
         label(top, "分子绘图", "heading")
-        label(top, "0.5.1", "tag")
+        label(top, "0.5.2", "tag")
         top.addStretch()
         self.search_button = button(
             top,
@@ -798,6 +837,9 @@ class Studio(W.QWidget):
         files.addSeparator()
         menu_action(files, "快速保存会话 (.pse)\tCtrl+S", lambda: self.save_as(".pse"))
         more = menu_button(top, "更多  ▾").menu()
+        self.native_menu = more.addAction("使用原版 PyMOL 黑框右键菜单")
+        self.native_menu.setCheckable(True)
+        self.native_menu.toggled.connect(lambda: self.canvas.bind_right())
         menu_action(
             more, "打开经典 PyMOL 界面", lambda: os.startfile(ROOT / "经典界面.exe")
         )
@@ -834,6 +876,17 @@ class Studio(W.QWidget):
         overlay = W.QVBoxLayout(self.canvas)
         overlay.setContentsMargins(4, 4, 4, 4)
         hud = box(overlay, "hud", True, 4, 4)
+        drag = box(overlay, "hud", True, 4, 4)
+        self.drag_bar = drag.parentWidget()
+        self.drag_bar.hide()
+        label(
+            drag,
+            "正在拖拽对象位置（Shift+左键/中键移动旋转对象）",
+            "hudText",
+            1,
+            elide=True,
+        )
+        button(drag, "完成拖拽", self.finish_drag, "inline")
         overlay.addStretch()
         self.hud_bar = hud.parentWidget()
         self.hud_bar.hide()
@@ -1241,7 +1294,7 @@ class Studio(W.QWidget):
         self.cmd.set("animation", 0)
         self.cmd.config_mouse("three_button_viewing")
         self.cmd.button("single_left", "none", "sele")
-        self.cmd.button("single_right", "none", "none")
+        self.canvas.bind_right()
         self.cmd.button("double_left", "none", "sele")
         self.set_pick_mode()
 
@@ -1299,39 +1352,45 @@ class Studio(W.QWidget):
                 feedback.append(result)
         self.output("\n".join([f"PyMOL> {line}", *feedback]))
         self.first_atom = None
-        self.state = dict(self.state, native=True)
         try:
-            if "model1" in cmd.get_names("objects") and cmd.count_atoms("model1"):
-                observed = scene.inspect_structure(cmd, "model1", session=True)
-                for key in ("kind", "title", "ext2", "title2", "alignment"):
-                    if key in self.state and (
-                        observed["model2"] or key in ("kind", "title")
-                    ):
-                        observed[key] = self.state[key]
-                if observed["sequence"] == self.state["sequence"]:
-                    if (
-                        self.state.get("density")
-                        and "density_mesh" in observed["objects"]
-                    ):
-                        observed["density"] = self.state["density"]
-                    for key in (
-                        "highlights",
-                        "pocket",
-                        "surface_alpha",
-                        "color_mode",
-                        "show_disulfides",
-                    ):
-                        observed[key] = self.state[key]
-                    if len(observed["ligands"]) != len(self.state["ligands"]):
-                        observed["pocket"] = None
-                self.state = dict(observed, native=True)
-            else:
-                self.state = dict(scene.initial([], False), native=True, session=True)
-            self.sync_structure()
+            self.read_scene()
         except Exception as err:
             self.output(f"结构信息更新失败：{err}")
         self.refresh()
         self.canvas.setFocus()
+
+    def read_scene(self):
+        cmd = self.cmd
+        self.state = dict(self.state, native=True)
+        if "model1" in cmd.get_names("objects") and cmd.count_atoms("model1"):
+            observed = scene.inspect_structure(cmd, "model1", session=True)
+            for key in ("kind", "title", "ext2", "title2", "alignment"):
+                if key in self.state and (
+                    observed["model2"] or key in ("kind", "title")
+                ):
+                    observed[key] = self.state[key]
+            if self.state.get("density") and "density_mesh" in observed["objects"]:
+                observed["density"] = self.state["density"]
+            if observed["sequence"] == self.state["sequence"]:
+                for key in (
+                    "highlights",
+                    "pocket",
+                    "surface_alpha",
+                    "color_mode",
+                    "show_disulfides",
+                ):
+                    observed[key] = self.state[key]
+                if len(observed["ligands"]) != len(self.state["ligands"]):
+                    observed["pocket"] = None
+            self.state = dict(observed, native=True)
+        else:
+            self.state = dict(
+                scene.initial([], False),
+                native=True,
+                session=True,
+                objects=cmd.get_names("objects"),
+            )
+        self.sync_structure()
 
     def sync_structure(self):
         c = self.chain.currentData()
@@ -1376,7 +1435,7 @@ class Studio(W.QWidget):
         self.cmd.enable("sele")
         self.sync_selection()
 
-    def sync_selection(self):
+    def sync_selection(self, hit=None):
         if not self.state:
             return
         cmd = self.cmd
@@ -1390,9 +1449,15 @@ class Studio(W.QWidget):
                 "add((model, chain, resn, resi, name, index, segi))",
                 space={"add": atoms.append},
             )
-            model, chain, resn, resi, name, index, segi = atoms[0]
+            picked = (
+                next((a for a in atoms if hit == (a[0], a[5])), atoms[0])
+                if hit
+                else atoms[0]
+            )
+            model, chain, resn, resi, name, index, segi = picked
             residues = len({(m, c, n, r, seg) for m, c, n, r, _, _, seg in atoms})
-            ligand = bool(cmd.count_atoms("(first sele) and organic"))
+            atom = f"({model} and index {index})"
+            ligand = bool(cmd.count_atoms(atom + " and organic"))
             info = dict(
                 model=model,
                 chain=chain,
@@ -1419,12 +1484,16 @@ class Studio(W.QWidget):
         else:
             hint = ""
         previous = self.state.get("selected")
-        if previous != info or (info and not self.sequence.selectedItems()):
+        if (
+            "selected" not in self.state
+            or previous != info
+            or (info and not self.sequence.selectedItems())
+        ):
             self.state = dict(self.state, selected=info)
             self.sequence.clearSelection()
             if info:
                 self.site.setText(f"{chain}:{resi}")
-                if model == "model1" and cmd.count_atoms("(first sele) and polymer"):
+                if model == "model1" and cmd.count_atoms(atom + " and polymer"):
                     self.chain.setCurrentIndex(self.chain.findData(chain))
                     for i in range(self.sequence.count()):
                         item = self.sequence.item(i)
@@ -1464,7 +1533,19 @@ class Studio(W.QWidget):
         return info
 
     def picked(self, menu=None):
-        info = self.sync_selection()
+        hit = []
+        if menu is not None:
+            mode = (
+                0
+                if self.measure.isChecked()
+                else self.granularity.checkedAction().data()
+            )
+            self.cmd.set("mouse_selection_mode", mode)
+            hit = self.cmd.index("?sele")
+            if hit and mode:
+                expand = {1: "byres", 2: "bychain", 5: "byobj"}[mode]
+                self.cmd.select("sele", f"{expand} (sele)")
+        info = self.sync_selection(hit[0] if hit else None)
         if menu is not None:
             self.context_menu(menu, info)
         elif info and self.measure.isChecked() and info["atoms"] == 1:
@@ -1515,82 +1596,280 @@ class Studio(W.QWidget):
             self.edit_objects(names, "delete")
         self.sync_selection()
 
-    def edit_objects(self, names, operation):
-        self.remember(self.snapshot())
-        for name in names:
-            getattr(self.cmd, operation)(name)
-        self.state = dict(self.state, native=True)
-        if "hbonds" in names and operation == "delete" and self.state["pocket"]:
-            self.state["pocket"] = dict(self.state["pocket"], hbonds=False)
-        self.refresh()
+    def native_edit(self, action, *args, rescan=False, **kwargs):
+        """Keep an entire local edit (including partial failures) atomic."""
+        before = None
+        try:
+            before = self.snapshot()
+            report = action(*args, **kwargs)
+            self.state = dict(
+                self.state, native=True, objects=self.cmd.get_names("objects")
+            )
+            if rescan:
+                self.first_atom = None
+                self.read_scene()
+            self.refresh()
+            self.remember(before)
+            if isinstance(report, str) and report:
+                self.message(report)
+            return True
+        except Exception as err:
+            if before:
+                self.restore(before)
+            self.message(f"未完成操作。{err}", True)
+            return False
 
-    def pick_color(self, whole_chain=False):
-        info = self.state.get("selected")
-        if not info:
-            return
-        if (
-            whole_chain
-            and info["model"] == "model1"
-            and info["chain"] in self.state["colors"]
-        ):
-            self.recolor(info["chain"])
-            return
+    def native_menu_done(self):
+        try:
+            self.read_scene()
+            self.drag_bar.setVisible(self.cmd.get_editor_scheme() == 3)
+            if self.cmd.get_setting_int("internal_gui"):
+                self.cmd.set("internal_gui", 0)
+            self.canvas.bind_right()
+            self.refresh()
+        except Exception as err:
+            self.message(f"更新会话失败。{err}", True)
+
+    def edit_objects(self, names, operation):
+        def edit():
+            for name in names:
+                getattr(self.cmd, operation)(name)
+            if "hbonds" in names and operation == "delete" and self.state["pocket"]:
+                self.state = dict(
+                    self.state, pocket=dict(self.state["pocket"], hbonds=False)
+                )
+
+        self.native_edit(edit, rescan=operation == "delete")
+
+    def pick_color(self, sel=None):
         color = W.QColorDialog.getColor(G.QColor("#db5751"), self, "修改选区颜色")
         if color.isValid():
-            if whole_chain:
-                self.edit_chain(color.name())
+            if sel:
+                self.native_edit(
+                    self.cmd.color, "0x" + color.name()[1:], sel, rescan=True
+                )
             else:
                 self.apply({"selection": {"color": color.name()}})
 
-    def edit_chain(self, color=None):
-        info = self.state["selected"]
-        if (
-            not color
-            and info["model"] == "model1"
-            and info["chain"] in self.state["colors"]
-        ):
-            self.apply({"chain_visibility": {info["chain"]: False}})
-            return
-        self.remember(self.snapshot())
-        if color:
-            self.cmd.color("0x" + color[1:], "bychain (first sele)")
+    def show_scope(self, sel, rep):
+        if rep == "ball_and_stick":
+            self.cmd.set("sphere_scale", 0.25, sel)
+            self.cmd.set("stick_radius", 0.14, sel)
+            self.cmd.show("sticks", sel)
+            self.cmd.show("spheres", sel)
         else:
-            self.cmd.hide("everything", "bychain (first sele)")
-        self.state = dict(self.state, native=True)
-        self.refresh()
+            if rep == "spheres":
+                self.cmd.unset("sphere_scale", sel)
+            self.cmd.show(rep, sel)
+
+    def scope_menu(self, menu, sel):
+        show = menu.addMenu("显示样式")
+        for title, rep in [
+            ("卡通 (Cartoon)", "cartoon"),
+            ("棒状 (Sticks)", "sticks"),
+            ("球棍 (Ball && Stick)", "ball_and_stick"),
+            ("球体 (Spheres)", "spheres"),
+            ("分子表面 (Surface)", "surface"),
+            ("网格 (Mesh)", "mesh"),
+            ("点云 (Dots)", "dots"),
+            ("线条 (Lines)", "lines"),
+        ]:
+            menu_action(
+                show,
+                title,
+                lambda r=rep: self.native_edit(self.show_scope, sel, r, rescan=True),
+            )
+        hide = menu.addMenu("隐藏")
+        for title, rep in [
+            ("隐藏全部", "everything"),
+            ("仅隐藏棒状", "sticks"),
+            ("仅隐藏表面", "surface"),
+            ("仅隐藏标签", "labels"),
+        ]:
+            menu_action(
+                hide,
+                title,
+                lambda r=rep: self.native_edit(self.cmd.hide, r, sel, rescan=True),
+            )
+        menu_action(
+            hide,
+            "隐藏非极性氢",
+            lambda: self.native_edit(
+                self.cmd.hide,
+                "everything",
+                f"({sel}) and hydro and neighbor elem C",
+                rescan=True,
+            ),
+        )
+        menu_action(menu, "单独修改颜色…", lambda: self.pick_color(sel))
+        menu_action(
+            menu,
+            "对准最佳视角 (Orient)",
+            lambda: self.native_edit(self.cmd.orient, sel, animate=0),
+        )
+        menu_action(
+            menu,
+            "设为旋转中心 (Origin)",
+            lambda: self.native_edit(self.cmd.origin, sel),
+        )
+
+    def split_object(self, sel, extract):
+        def split():
+            name = self.cmd.get_unused_name(
+                "extract_" if extract else "copy_", alwaysnumber=1
+            )
+            operation = self.cmd.extract if extract else self.cmd.create
+            operation(name, sel, zoom=0)
+            scene.require(self.cmd.count_atoms(name), "没有可提取的原子。")
+            self.cmd.select("sele", name, enable=1)
+            return f"已创建 {name}，可在「组分」中单独操作。"
+
+        self.native_edit(split, rescan=True)
+
+    def custom_shift(self, sel):
+        distance, ok = W.QInputDialog.getDouble(
+            self,
+            "空间平移拆解",
+            "沿远离其余原子中心的方向平移（Å，负值靠近）",
+            12,
+            -1000,
+            1000,
+            2,
+        )
+        if ok and distance:
+            self.native_edit(tools3d.translate, self.cmd, sel, distance=distance)
+
+    def start_drag(self, model, mode=1):
+        if self.native_edit(self.cmd.drag, model, mode=mode):
+            self.drag_bar.show()
+            self.canvas.setFocus()
+
+    def finish_drag(self):
+        if not self.drag_bar.isHidden():
+            self.cmd.drag()
+            self.cmd.set_wizard()
+            self.drag_bar.hide()
+            self.configure()
+            self.canvas.update()
+
+    def structure_menu(self, menu, scopes):
+        residue, chain, model = scopes["residue"], scopes["chain"], scopes["object"]
+        extract = menu.addMenu("提取为独立对象 (Extract)")
+        copy = menu.addMenu("复制为新对象 (Copy to Object)")
+        for title, sel in [("当前残基 / 配体", residue), ("整条链", chain)]:
+            menu_action(
+                extract, "提取" + title, lambda s=sel: self.split_object(s, True)
+            )
+            menu_action(copy, "复制" + title, lambda s=sel: self.split_object(s, False))
+        menu_action(copy, "复制整个对象", lambda: self.split_object(model, False))
+        shift = menu.addMenu("空间平移拆解（拉开结合面）")
+        menu_action(
+            shift,
+            "向镜头外拉开 12 Å（拆解展示）",
+            lambda: self.native_edit(tools3d.translate, self.cmd, chain),
+        )
+        for axis, i in [("X", 0), ("Y", 1)]:
+            for delta in [10, -10]:
+                vector = [0, 0, 0]
+                vector[i] = delta
+                menu_action(
+                    shift,
+                    f"沿 {axis} 轴平移 {delta:+d} Å",
+                    lambda v=vector: self.native_edit(
+                        tools3d.translate, self.cmd, chain, v
+                    ),
+                )
+        menu_action(shift, "自定义平移距离…", lambda: self.custom_shift(chain))
+        shift.addSeparator()
+        menu_action(
+            shift,
+            "启用鼠标自由拖拽此对象 (Drag Matrix)",
+            lambda: self.start_drag(model),
+        )
+        menu_action(
+            shift, "拖拽对象坐标 (Drag Coords)", lambda: self.start_drag(model, 0)
+        )
+        menu_action(
+            menu,
+            "局部几何构象松弛 (Clean)",
+            lambda: self.native_edit(tools3d.clean_local, self.cmd, residue),
+        )
+        menu.addSeparator()
+        for title, sel in [
+            ("删除选中残基 / 配体", residue),
+            ("删除整条链", chain),
+            ("一键清理全部结晶水与溶剂", "solvent"),
+        ]:
+            menu_action(
+                menu,
+                title,
+                lambda s=sel: self.native_edit(self.cmd.remove, s, rescan=True),
+            )
+
+    def insert_note(self, atom):
+        text, ok = W.QInputDialog.getText(self, "悬浮文字批注", "批注内容")
+        if ok and text.strip():
+            self.native_edit(
+                tools3d.add_note, self.cmd, atom, text.strip(), rescan=True
+            )
+
+    def fit_scene(self):
+        self.cmd.orient("enabled", animate=0)
+        self.cmd.zoom("enabled", buffer=3, animate=0)
 
     def context_menu(self, position, info):
         menu = self.menu = W.QMenu(self)
         menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        atom = None
         if info:
+            scopes = tools3d.pick_scopes(info)
+            atom = scopes["atom"]
             menu.addAction(self.selection_title).setEnabled(False)
             menu.addSeparator()
-            menu.addAction(
-                "居中聚焦选区", lambda: self.apply({"selection": {"zoom": True}})
-            )
-            menu.addAction(
-                "切换棒状突出显示",
-                lambda: self.apply(
-                    {
-                        "selection": {
-                            "sticks": not self.cmd.count_atoms("sele and rep sticks")
-                        }
-                    }
-                ),
-            )
-            menu.addAction(
-                "添加残基标签", lambda: self.apply({"selection": {"label": True}})
-            )
-            menu.addAction(
-                "4Å 结合口袋与氢键", lambda: self.apply({"selection": {"pocket": True}})
-            )
-            menu.addAction("修改此链颜色…", lambda: self.pick_color(True))
-            menu.addAction("隐藏此链", lambda: self.edit_chain())
-            menu.addAction("清除选区", self.clear_selection)
+            for title, option in [
+                ("居中聚焦选区", "zoom"),
+                ("切换棒状突出显示", "sticks"),
+                ("添加 / 清除残基标签", "label"),
+                ("4Å 结合口袋与氢键", "pocket"),
+            ]:
+                rep = {"sticks": "sticks", "label": "labels"}.get(option)
+                enabled = not rep or not self.cmd.count_atoms(f"sele and rep {rep}")
+                menu_action(
+                    menu,
+                    title,
+                    lambda k=option, v=enabled: self.native_edit(
+                        scene.style_selection, self.cmd, {k: v}
+                    ),
+                )
+            if info["model"] == "model1" and self.cmd.count_atoms(
+                atom + " and polymer.protein"
+            ):
+                menu_action(menu, "虚拟氨基酸点突变…", self.mutation_dialog)
+            fine = menu.addMenu("按层级精细操作")
+            for title, key in [
+                ("当前原子 (Atom)", "atom"),
+                ("当前残基 (Residue)", "residue"),
+                ("所在整条链 (Chain)", "chain"),
+                ("整个对象 (Object)", "object"),
+            ]:
+                self.scope_menu(fine.addMenu(title), scopes[key])
+            self.structure_menu(menu.addMenu("结构拆解、移动与清理"), scopes)
+            menu_action(menu, "清除选区", self.clear_selection)
             menu.addSeparator()
-        menu.addAction("复位全景视角", lambda: self.apply({"fit": True}))
-        menu.addAction("光追高清预览 (Ray)", self.ray)
-        menu.addAction("复制当前画面到剪贴板", self.copy_image)
+        menu_action(
+            menu,
+            "在此处插入悬浮文字批注… (Pseudoatom Label)",
+            lambda: self.insert_note(atom),
+        )
+        menu_action(menu, "复位全景视角", lambda: self.native_edit(self.fit_scene))
+        menu_action(menu, "光追高清预览 (Ray)", self.ray)
+        menu_action(menu, "复制当前画面到剪贴板", self.copy_image)
+        menu.addSeparator()
+        menu_action(
+            menu,
+            "弹出原版 PyMOL 黑框菜单 (Shift+右键)",
+            lambda: self.canvas.open_native_menu(position),
+        )
         menu.popup(position)
 
     def standard_view(self, axis):
@@ -1801,6 +2080,8 @@ class Studio(W.QWidget):
         def control(item, col, title, callback, color=None):
             obj = W.QPushButton(title)
             obj.setObjectName("chip")
+            if col == 1 and title:
+                obj.setStyleSheet("padding: 5px 1px")
             obj.clicked.connect(lambda: callback())
             if color:
                 obj.setIcon(icon(color))
@@ -1878,6 +2159,15 @@ class Studio(W.QWidget):
                 groups[category] = add(tree, category)
                 groups[category].setExpanded(True)
             item = add(groups[category], name, "object", name, name in enabled)
+            if self.cmd.get_type(name) == "object:molecule":
+                control(
+                    item,
+                    1,
+                    "聚焦",
+                    lambda n=name: self.native_edit(
+                        self.cmd.zoom, n, buffer=4, animate=0
+                    ),
+                )
             control(item, 2, "删除", lambda n=name: self.edit_objects([n], "delete"))
         self.clear_dist.setVisible(
             any(
@@ -2347,6 +2637,8 @@ class Studio(W.QWidget):
         W.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         old = None
         try:
+            self.finish_drag()
+            self.canvas.native_popup = False
             old = self.cmd.get_session() if self.state else None
             with tempfile.TemporaryDirectory() as d:
                 local = Path(d) / ("source" + ext)
@@ -2376,6 +2668,7 @@ class Studio(W.QWidget):
                     )
                     if ext == ".pse":
                         self.configure()
+                        new["native"] = True
                         density = tools3d.saved_density(self.cmd)
                         if density:
                             new.update(native=True, density=density)
@@ -2627,6 +2920,8 @@ class Studio(W.QWidget):
             return False
 
     def restore(self, before):
+        self.finish_drag()
+        self.canvas.native_popup = False
         self.state, view, snapshot = before
         if snapshot:
             self.cmd.set_session(snapshot)
@@ -2850,6 +3145,8 @@ class Studio(W.QWidget):
                 raise OSError("请选择其他目录。")
             if self.data:
                 (target / ("source1" + self.ext)).write_bytes(self.data)
+            if len(self.cmd.get_names("objects")) > 1:
+                self.state = dict(self.state, native=True)
             if self.state.get("native"):
                 scene.store_edits(self.cmd, self.state)
                 self.cmd.save(str(target / "figure.pse"))

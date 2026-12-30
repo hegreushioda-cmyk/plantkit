@@ -1089,7 +1089,12 @@ def style_selection(cmd, options):
         target = "sele and name CA+C1'"
         if not cmd.count_atoms(target):
             target = "first sele"
-        cmd.label(target, "resn+resi" if options["label"] else "")
+        if options["label"]:
+            cmd.label(target, "resn+resi")
+            cmd.show("labels", target)
+        else:
+            cmd.label("sele", "")
+            cmd.hide("labels", "sele")
         cmd.set("label_color", "front")
         cmd.set("label_size", 20)
     if options.get("pocket"):
