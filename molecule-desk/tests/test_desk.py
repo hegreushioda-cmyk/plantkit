@@ -515,6 +515,39 @@ class TestActions(unittest.TestCase):
             api.save_settings(None)
             self.assertFalse(api.settings_path().exists())
 
+    def test_download_progress_and_cancel(self):
+        body = b"abc" * 50000
+        stream = io.BytesIO(body)
+        stream.headers = {"Content-Length": str(len(body))}
+        updates = []
+        with mock.patch.object(structures, "build_opener") as opener:
+            opener.return_value.open.return_value = stream
+            data = structures.get(
+                "https://files.rcsb.org/download/8WEB.cif.gz",
+                progress=lambda *args: updates.append(args),
+            )
+        self.assertEqual(data, body)
+        self.assertEqual([n for n, _, _ in updates], [0, 65536, 131072, len(body)])
+        self.assertTrue(
+            all(t == len(body) and "8WEB" in stage for _, t, stage in updates[1:])
+        )
+        stop = threading.Event()
+        stream = io.BytesIO(body)
+
+        def cancel(received, total, stage):
+            self.assertEqual((received, total), (65536, 0))
+            stop.set()
+
+        with self.assertRaisesRegex(InterruptedError, "已取消下载"):
+            structures.bounded(stream, progress=cancel, stop=stop)
+        self.assertEqual(stream.tell(), 65536)
+        with self.assertRaises(InterruptedError):
+            structures.fetch_pdb_titles(["8WEB"], stop=stop)
+        short = io.BytesIO(b"a")
+        short.headers = {"Content-Length": "2"}
+        with self.assertRaisesRegex(ValueError, "下载不完整"):
+            structures.bounded(short)
+
     def test_online_sources(self):
         with mock.patch.object(
             structures,
@@ -972,6 +1005,41 @@ class TestWorkbench(unittest.TestCase):
         )
         self.assertEqual(w.state["sequence"]["B"]["63"], "T")
 
+    def test_download_bar_cancel(self):
+        from PySide6.QtTest import QTest
+
+        w = self.window
+        release = threading.Event()
+
+        def slow_fetch(code, progress, stop):
+            progress(100, 400, "正在下载 " + code)
+            release.wait(3)
+            # A result queued after cancellation must never replace the scene.
+            return SAMPLE.read_bytes(), "late", "RCSB"
+
+        with mock.patch.object(structures, "fetch", side_effect=slow_fetch):
+            w.online("8WEB")
+            job = w.request
+            try:
+                self.assertTrue(w.download.isVisible())
+                self.assertEqual(w.download.meter.maximum(), 0)
+                for _ in range(120):
+                    QTest.qWait(10)
+                    if w.download.meter.value() == 25:
+                        break
+                self.assertEqual(w.download.meter.value(), 25)
+                w.download.cancel.click()
+                self.assertTrue(job.stop.is_set())
+                self.assertIsNone(w.request)
+                self.assertFalse(w.download.isVisible())
+                w.open_file(SAMPLE)
+            finally:
+                release.set()
+                job.wait(3000)
+                QTest.qWait(60)
+        self.assertFalse(w.downloads)
+        self.assertIn("8WEC", w.name.text())
+
     def test_gene_workflow(self):
         from PySide6.QtTest import QTest
         from studio import GeneSearchDialog, Qt
@@ -998,7 +1066,9 @@ class TestWorkbench(unittest.TestCase):
         ):
             w.prompt.setPlainText("查找拟南芥 AT4G33430 的结构")
             w.submit()
+            self.assertTrue(dialog.download.isVisible())
             wait_for(lambda: not dialog.jobs)
+            self.assertFalse(dialog.download.isVisible())
             self.assertEqual(dialog.species.currentData(), "3702")
             self.assertEqual(dialog.query.text(), "AT4G33430")
             self.assertIn("AF-Q94F62-F1", dialog.af.text())
@@ -1131,9 +1201,9 @@ class TestWorkbench(unittest.TestCase):
         from studio import G, Qt
 
         c, w = self.cmd, self.window
-        w.rock.click()
+        w.rock.trigger()
         self.assertTrue(c.get_setting_int("rock"))
-        w.rock.click()
+        w.rock.trigger()
         view = c.get_view()
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "spin.gif"
@@ -1267,7 +1337,7 @@ class TestWorkbench(unittest.TestCase):
 
     def test_clipboard(self):
         w = self.window
-        w.size_box.setCurrentIndex(0)
+        w.resolutions.actions()[0].trigger()
         clipboard = self.app.clipboard()
         from studio import C
 

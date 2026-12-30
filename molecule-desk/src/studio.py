@@ -5,6 +5,7 @@ import re
 from contextlib import redirect_stdout, redirect_stderr
 import os
 import time
+import threading
 import tempfile
 import subprocess
 import ctypes
@@ -41,8 +42,22 @@ def box(layout, name, horizontal=False, margin=18, gap=10, stretch=0):
     return contents
 
 
-def label(layout, text, role="", stretch=0):
-    obj = W.QLabel(text)
+class ElidedLabel(W.QLabel):
+    """Keep the original text available to tools even in a narrow window."""
+
+    def paintEvent(self, ev):
+        area = self.contentsRect()
+        text = self.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, area.width()
+        )
+        painter = G.QPainter(self)
+        painter.setPen(self.palette().windowText().color())
+        painter.drawText(area, self.alignment(), text)
+        painter.end()
+
+
+def label(layout, text, role="", stretch=0, *, elide=False):
+    obj = ElidedLabel(text) if elide else W.QLabel(text)
     obj.setTextFormat(Qt.TextFormat.PlainText)
     obj.setObjectName(role)
     layout.addWidget(obj, stretch)
@@ -60,6 +75,18 @@ def button(layout, text, callback, role="", stretch=0, tip=""):
         obj.setToolTip(tip)
     layout.addWidget(obj, stretch)
     return obj
+
+
+def menu_button(layout, title, role="quiet"):
+    btn = button(layout, title, None, role)
+    btn.setMenu(W.QMenu(btn))
+    return btn
+
+
+def menu_action(menu, title, callback):
+    action = menu.addAction(title)
+    action.triggered.connect(lambda _=False: callback())
+    return action
 
 
 def rule(layout):
@@ -122,56 +149,73 @@ class ModelRequest(C.QThread):
             self.config = None
 
 
-class FetchRequest(C.QThread):
-    result = C.Signal(object)
+class DownloadBar(W.QFrame):
+    def __init__(self, cancel):
+        super().__init__()
+        line = row(self)
+        self.status = label(line, "", "small", elide=True)
+        self.status.setMinimumWidth(110)
+        self.meter = W.QProgressBar()
+        self.meter.setTextVisible(False)
+        self.meter.setFixedHeight(6)
+        line.addWidget(self.meter, 1)
+        self.cancel = button(line, "取消", cancel, "chip")
+        self.hide()
 
-    def __init__(self, code, compare, parent, gene=""):
-        super().__init__(parent)
-        self.code, self.compare = code, compare
-        self.gene = gene
-
-    def run(self):
-        try:
-            self.result.emit((*structures.fetch(self.code), self.compare))
-        except Exception as exc:
-            self.result.emit(exc)
-
-
-class PaeRequest(C.QThread):
-    result = C.Signal(object)
-
-    def __init__(self, acc, load_model, parent):
-        super().__init__(parent)
-        self.acc, self.load_model = acc, load_model
-
-    def run(self):
-        try:
-            matrix = structures.fetch_pae(self.acc)
-            model = structures.fetch(self.acc) if self.load_model else None
-            self.result.emit((self.acc, matrix, model))
-        except Exception as exc:
-            self.result.emit(exc)
+    def report(self, received, total, stage):
+        if total:
+            percent = (
+                100 if received >= total else min(99, round(received * 100 / total))
+            )
+            self.meter.setRange(0, 100)
+            self.meter.setValue(percent)
+            unit, scale = ("MB", 1 << 20) if total >= 1 << 20 else ("KB", 1024)
+            text = f"{stage} · {received / scale:.1f} / {total / scale:.1f} {unit} ({percent}%)"
+        else:
+            self.meter.setRange(0, 0)
+            text = f"{stage} · {received / 1024:,.0f} KB" if received else stage + "…"
+        self.status.setText(text)
+        self.status.setToolTip(text)
+        self.show()
 
 
 class Lookup(C.QThread):
-    """One bounded network operation. The dialog owns workers until finished."""
+    """Cancelled workers may still be waiting for a socket. Keep them until finished."""
+
+    progress = C.Signal(int, int, str)
 
     def __init__(self, parent, operation, *args):
         super().__init__(parent)
         self.operation, self.args = operation, args
+        self.stop = threading.Event()
+        self.last_update = 0
+
+    def report(self, received, total, stage):
+        now = time.monotonic()
+        if not received or received == total or now - self.last_update >= 0.05:
+            self.progress.emit(received, total, stage)
+            self.last_update = now
 
     def run(self):
         try:
-            self.value = self.operation(*self.args)
+            self.value = self.operation(
+                *self.args, progress=self.report, stop=self.stop
+            )
         except Exception as error:
             self.value = error
+
+
+def download_pae(acc, load_model, **options):
+    matrix = structures.fetch_pae(acc, **options)
+    model = structures.fetch(acc, **options) if load_model else None
+    return acc, matrix, model
 
 
 class GeneSearchDialog(W.QDialog):
     def __init__(self, owner):
         super().__init__(owner)
         self.owner = owner
-        self.setWindowTitle("搜植物基因 · 在线拉取结构")
+        self.setWindowTitle("搜基因 / 结构库")
         size = owner.screen().availableGeometry()
         self.resize(min(1160, size.width() - 46), min(725, size.height() - 64))
         self.hits = []
@@ -181,14 +225,21 @@ class GeneSearchDialog(W.QDialog):
         self.pending = []
         self.title_jobs = set()
         self.items = {}
-        layout = W.QVBoxLayout(self)
-        layout.setContentsMargins(18, 16, 18, 16)
+        outer = W.QVBoxLayout(self)
+        self.tabs = W.QTabWidget()
+        outer.addWidget(self.tabs)
+        online = W.QWidget()
+        self.tabs.addTab(online, "在线搜基因 / 编号")
+        layout = W.QVBoxLayout(online)
+        layout.setContentsMargins(12, 12, 12, 8)
         layout.setSpacing(12)
         head = row()
         layout.addLayout(head)
         label(head, "搜植物基因 · 在线拉取结构", "title")
         label(head, "UniProt  /  RCSB PDB  /  AlphaFold DB", "small", 1)
         self.status = label(head, "输入关键词，或点下方示例", "tag")
+        self.download = DownloadBar(self.cancel_search)
+        outer.addWidget(self.download)
         search = row()
         layout.addLayout(search)
         self.species = W.QComboBox()
@@ -266,6 +317,69 @@ class GeneSearchDialog(W.QDialog):
         self.af_action = button(actions, "载入 AlphaFold 预测结构", self.load_af)
         self.pdb_action = button(actions, "载入选中实验结构", self.load_pdb, "primary")
         self.show_hit(-1)
+        self.add_library()
+
+    def add_library(self):
+        page = W.QWidget()
+        v = W.QVBoxLayout(page)
+        search = W.QLineEdit()
+        search.setPlaceholderText("搜索 PDB 编号、物种、主题或关键词")
+        v.addWidget(search)
+        table = W.QTreeWidget()
+        table.setObjectName("structures")
+        table.setHeaderLabels(["PDB", "结构名称", "物种", "主题", "发布日期"])
+        table.setRootIsDecorated(False)
+        table.setColumnWidth(0, 85)
+        table.header().setStretchLastSection(False)
+        table.header().setSectionResizeMode(1, W.QHeaderView.ResizeMode.Stretch)
+        table.setColumnWidth(2, 200)
+        table.setColumnWidth(4, 110)
+        table.setColumnWidth(3, 140)
+        v.addWidget(table)
+        entries = json.loads(
+            (ROOT / "app/plant_structures.json").read_text(encoding="utf-8")
+        )
+        for rec in entries:
+            item = W.QTreeWidgetItem(
+                table, [rec[k] for k in ("id", "title", "organism", "topic", "date")]
+            )
+            if rec["offline"]:
+                item.setText(0, rec["id"] + " 离线")
+            for j in range(5):
+                item.setToolTip(j, item.text(j))
+
+        def filter_rows(text):
+            first = None
+            for i, r in enumerate(entries):
+                item = table.topLevelItem(i)
+                item.setHidden(
+                    text.lower() not in " ".join(map(str, r.values())).lower()
+                )
+                if first is None and not item.isHidden():
+                    first = item
+            table.setCurrentItem(first)
+
+        search.textChanged.connect(filter_rows)
+        filter_rows("")
+        line = row()
+        v.addLayout(line)
+        label(line, "8WEC 已内置，其他结构从 RCSB 下载。", "small", 1)
+        compare = W.QCheckBox("作为对比结构")
+        line.addWidget(compare)
+        self.tabs.addTab(page, f"植研集内置结构库 ({len(entries)})")
+        self.library_compare = compare
+        self.library_search = search
+
+        def load_entry():
+            item = table.currentItem()
+            if item and not item.isHidden():
+                code = entries[table.indexOfTopLevelItem(item)]["id"]
+                self.accept()
+                self.owner.online(code, compare.isChecked())
+
+        button(line, "载入结构", load_entry, "primary")
+        table.itemDoubleClicked.connect(load_entry)
+        search.returnPressed.connect(load_entry)
 
     def start(self, query, taxon):
         self.query.setText(query)
@@ -288,13 +402,31 @@ class GeneSearchDialog(W.QDialog):
         if len(self.jobs - self.title_jobs) >= 3:
             self.status.setText("有多个查询进行中，请稍后再试")
             return
+        self.stop_jobs()
         self.results.clear()
         self.hits = []
-        self.status.setText("正在查询 UniProt…")
+        self.status.setText("正在查询…")
         self.search_job = Lookup(self, structures.search_genes, term, taxon)
         self.jobs.add(self.search_job)
+        self.download.report(0, 0, "正在检索 UniProt")
+        self.search_job.progress.connect(self.search_progress)
         self.search_job.finished.connect(self.search_done)
         self.search_job.start()
+
+    def search_progress(self, received, total, stage):
+        if self.sender() is self.search_job:
+            self.download.report(received, 0, stage)
+
+    def stop_jobs(self):
+        self.pending.clear()
+        for job in self.jobs:
+            job.stop.set()
+        self.search_job = None
+        self.download.hide()
+
+    def cancel_search(self):
+        self.stop_jobs()
+        self.status.setText("已取消下载")
 
     def search_done(self):
         job = self.sender()
@@ -303,6 +435,7 @@ class GeneSearchDialog(W.QDialog):
         if job is not self.search_job:
             return
         self.search_job = None
+        self.download.hide()
         if isinstance(job.value, Exception):
             self.status.setText("查询失败，请检查输入或网络")
             self.protein.setText(str(job.value)[:180])
@@ -412,20 +545,28 @@ class GeneSearchDialog(W.QDialog):
     def next_title(self):
         while self.pending and len(self.title_jobs) < 3:
             code = self.pending.pop(0)
-            if any(job.args[0] == [code] for job in self.title_jobs):
+            if any(
+                not job.stop.is_set() and job.args[0] == [code]
+                for job in self.title_jobs
+            ):
                 continue
             job = Lookup(self, structures.fetch_pdb_titles, [code])
             self.jobs.add(job)
             self.title_jobs.add(job)
             job.finished.connect(self.title_done)
             job.start()
+        if not self.search_job:
+            if self.pending or any(not job.stop.is_set() for job in self.title_jobs):
+                self.download.report(0, 0, "正在查询 PDB 标题")
+            else:
+                self.download.hide()
 
     def title_done(self):
         job = self.sender()
         self.jobs.remove(job)
         self.title_jobs.remove(job)
         job.deleteLater()
-        if isinstance(job.value, dict):
+        if not job.stop.is_set() and isinstance(job.value, dict):
             self.titles.update(job.value)
             for code, title in job.value.items():
                 if code in self.items:
@@ -446,10 +587,9 @@ class GeneSearchDialog(W.QDialog):
         self.owner.online(code, self.compare.isChecked(), gene)
 
     def done(self, result):
-        self.pending.clear()
         if self.search_job:
             self.status.setText("输入关键词，或点下方示例")
-        self.search_job = None
+        self.stop_jobs()
         super().done(result)
 
 
@@ -598,7 +738,7 @@ class Studio(W.QWidget):
         self.bookmarks = []
         self.first_atom = None
         self.menu = None
-        self.setWindowTitle("植研集 · 分子绘图 0.5.0")
+        self.setWindowTitle("植研集 · 分子绘图 0.5.1")
         self.setObjectName("root")
         self.setMinimumSize(970, 580)
         s = W.QApplication.primaryScreen().availableGeometry()
@@ -606,6 +746,7 @@ class Studio(W.QWidget):
         saved, enabled = assistant_api.load_state()
         self.config = saved if (saved and enabled) else None
         self.request = None
+        self.downloads = set()
         self.job = None
         self.last_folder = None
         self.state = None
@@ -623,7 +764,7 @@ class Studio(W.QWidget):
         layout.setSpacing(0)
         top = box(layout, "top", True, 0, 10)
         top.setContentsMargins(16, 12, 16, 12)
-        top.setSpacing(6)
+        top.setSpacing(12)
         mark = label(top, "")
         mark.setPixmap(
             G.QPixmap(str(ROOT / "app/mark.png")).scaled(
@@ -636,74 +777,72 @@ class Studio(W.QWidget):
         label(top, "植研集", "title")
         label(top, " / ", "small")
         label(top, "分子绘图", "heading")
-        label(top, "0.5.0", "tag")
+        label(top, "0.5.1", "tag")
         top.addStretch()
-        button(top, "使用说明", lambda: os.startfile(ROOT / "使用说明.txt"), "quiet")
-        button(
-            top,
-            "经典界面",
-            lambda: os.startfile(ROOT / "经典界面.exe"),
-            "quiet",
-            tip="另开一个空白的开源 PyMOL 窗口",
-        )
-        self.recent = button(top, "最近打开 ▾", self.recent_menu, "quiet")
-        self.sample = button(top, "植物结构库", self.library, "light")
         self.search_button = button(
             top,
-            "搜基因 / 在线获取",
+            "搜基因 / 结构库",
             self.open_search,
-            "primary",
-            tip="搜基因、位点或粘贴结构链接  Ctrl+F",
+            "light",
+            tip="搜基因、位点、结构编号或打开内置目录  Ctrl+F",
         )
         self.search_button.setShortcut("Ctrl+F")
-        button(top, "载入对比结构", lambda: self.choose(True))
-        self.browse = button(
-            top,
-            "＋  打开结构",
-            self.choose,
-            "primary",
-            tip="选择本地结构、配体、会话或脚本，也可拖入窗口",
+        self.browse = menu_button(top, "＋ 打开文件  ▾", "primary")
+        files = self.browse.menu()
+        menu_action(files, "打开主结构…\tCtrl+O", self.choose)
+        menu_action(files, "载入对比结构并叠合…", lambda: self.choose(True))
+        menu_action(files, "叠加电子密度图 (.mrc / .map)…", self.choose_density)
+        files.addSeparator()
+        self.recent = files.addMenu("最近打开")
+        self.recent.aboutToShow.connect(self.recent_menu)
+        files.addSeparator()
+        menu_action(files, "快速保存会话 (.pse)\tCtrl+S", lambda: self.save_as(".pse"))
+        more = menu_button(top, "更多  ▾").menu()
+        menu_action(
+            more, "打开经典 PyMOL 界面", lambda: os.startfile(ROOT / "经典界面.exe")
         )
-        for i in range(top.count()):
-            widget = top.itemAt(i).widget()
-            if isinstance(widget, W.QPushButton):
-                widget.setStyleSheet("padding:7px 8px")
+        menu_action(more, "PAE 预测误差热图…", self.open_pae)
+        menu_action(more, "虚拟氨基酸点突变…", self.mutation_dialog)
+        more.addSeparator()
+        menu_action(more, "清空助手对话", self.clear_chat)
+        menu_action(more, "使用说明", lambda: os.startfile(ROOT / "使用说明.txt"))
         body = row(None, 16)
         body.setContentsMargins(20, 18, 20, 18)
         layout.addLayout(body, 1)
         left = box(body, "card", margin=12, gap=6, stretch=1)
+        self.stage = left
         line = row()
         left.addLayout(line)
-        self.name = label(line, "准备画布…", "heading")
-        self.name.setSizePolicy(
-            W.QSizePolicy.Policy.Ignored, W.QSizePolicy.Policy.Preferred
-        )
-        line.setStretch(0, 1)
+        self.name = label(line, "准备画布…", "heading", elide=True)
+        self.name.setMinimumWidth(60)
         self.meta = label(line, "", "small")
+        line.addStretch()
         self.undo_btn = button(
             line, "撤销", self.undo, "quiet", tip="撤销上一次助手或按钮操作  Ctrl+Z"
         )
         self.undo_btn.setDisabled(True)
-        self.fit_btn = button(
-            line, "复位视角", lambda: self.apply({"fit": True}), "quiet"
+        self.fit_btn = button(line, "复位", lambda: self.apply({"fit": True}), "quiet")
+        self.make_view_menu(line)
+        button(line, "光追预览", self.ray, "light")
+        self.canvas = Canvas(self)
+        self.canvas.setMinimumSize(260, 82)
+        self.canvas.setSizePolicy(
+            W.QSizePolicy.Policy.Ignored, W.QSizePolicy.Policy.Ignored
         )
-        self.pick_mode = W.QComboBox()
-        self.pick_mode.setObjectName("compact")
-        for title, value in [("按残基", 1), ("按链", 2), ("按原子", 0), ("按对象", 5)]:
-            self.pick_mode.addItem(title, value)
-        self.pick_mode.currentIndexChanged.connect(self.set_pick_mode)
-        line.addWidget(self.pick_mode)
-        self.measure = button(line, "测距", None, "chip")
-        self.measure.setCheckable(True)
-        self.measure.toggled.connect(self.set_pick_mode)
-        self.clear_dist = button(line, "清除测距", self.clear_distances, "chip")
-        self.clear_dist.hide()
-        hud = box(left, "hud", True, 3, 3)
+        left.addWidget(self.canvas, 1)
+        # Overlay the selection controls so a pick never shifts the viewport.
+        overlay = W.QVBoxLayout(self.canvas)
+        overlay.setContentsMargins(4, 4, 4, 4)
+        hud = box(overlay, "hud", True, 4, 4)
+        overlay.addStretch()
+        self.hud_bar = hud.parentWidget()
+        self.hud_bar.hide()
         self.hud = label(
             hud,
-            "点击分子查看残基  ·  左键旋转  ·  右键菜单  ·  右拖或滚轮缩放",
+            "",
             "hudText",
             1,
+            elide=True,
         )
         self.hud.setSizePolicy(
             W.QSizePolicy.Policy.Ignored, W.QSizePolicy.Policy.Preferred
@@ -714,22 +853,21 @@ class Studio(W.QWidget):
             ("标注", lambda: self.apply({"selection": {"label": True}})),
             ("改色", self.pick_color),
             ("4Å 口袋", lambda: self.apply({"selection": {"pocket": True}})),
-            ("点突变…", self.mutation_dialog),
-            ("居中聚焦", lambda: self.apply({"selection": {"zoom": True}})),
-            ("清除", self.clear_selection),
+            ("点突变", self.mutation_dialog),
+            ("聚焦", lambda: self.apply({"selection": {"zoom": True}})),
+            ("×", self.clear_selection),
         ]:
             obj = button(hud, title, handler, "inline")
             obj.hide()
             self.hud_buttons.append(obj)
         self.mut_btn = self.hud_buttons[-3]
         self.hud_buttons[-1].setToolTip("清除选区并退出测距  Esc")
-        self.hud.parentWidget().setFixedHeight(34)
-        self.canvas = Canvas(self)
-        self.canvas.setMinimumSize(260, 82)
-        self.canvas.setSizePolicy(
-            W.QSizePolicy.Policy.Ignored, W.QSizePolicy.Policy.Ignored
+        self.hud_bar.setFixedHeight(36)
+        self.canvas.setToolTip(
+            "点击分子查看残基  ·  左键旋转  ·  右键菜单  ·  右拖或滚轮缩放"
         )
-        left.addWidget(self.canvas, 1)
+        self.download = DownloadBar(self.cancel_download)
+        left.addWidget(self.download)
         self.density_bar = W.QFrame()
         line = row(self.density_bar, 5)
         label(line, "等值面 σ", "caption")
@@ -774,60 +912,29 @@ class Studio(W.QWidget):
         self.legend_row = row(holder, 5)
         self.legend_row.setSizeConstraint(W.QLayout.SizeConstraint.SetFixedSize)
         self.legend.setWidget(holder)
-        self.legend.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        left.addWidget(self.legend)
-        tools = row(None, 4)
-        left.addLayout(tools)
-        for title, axis in [("正视", None), ("侧视", "y"), ("俯视", "x")]:
-            button(tools, title, lambda a=axis: self.standard_view(a), "chip")
-        self.angle_buttons = []
-        self.axis = W.QComboBox()
-        self.axis.setObjectName("compact")
-        self.axis.addItems(["X 轴", "Y 轴", "Z 轴"])
-        self.axis.setCurrentIndex(1)
-        tools.addWidget(self.axis)
-        for angle in (-15, 15):
-            self.angle_buttons.append(
-                button(
-                    tools,
-                    f"{angle:+}°",
-                    lambda a=angle: self.apply(
-                        {"turn": {"axis": "xyz"[self.axis.currentIndex()], "angle": a}}
-                    ),
-                    "chip",
-                )
-            )
-        self.rock = button(tools, "摇摆", None, "chip")
-        self.rock.setCheckable(True)
-        self.rock.clicked.connect(lambda on: self.cmd.rock(int(on)))
-        button(tools, "存机位", self.save_view, "chip")
-        self.view_chips = []
-        for i in range(3):
-            chip = button(
-                tools, f"机位 {i + 1}", lambda i=i: self.recall_view(i), "inline"
-            )
-            self.view_chips.append(chip)
-            chip.hide()
-        self.views = W.QComboBox()
-        self.views.setObjectName("compact")
-        self.views.activated.connect(self.recall_view)
-        self.views.hide()
-        tools.addWidget(self.views)
-        tools.addStretch()
-        button(tools, "光追预览", self.ray, "mode")
-        button(
-            tools, "复制图片", self.copy_image, "mode", tip="复制高清 PNG  Ctrl+Shift+C"
+        self.legend.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
+        tools = row(gap=8)
+        left.addLayout(tools)
+        tools.addWidget(self.legend, 1)
+        self.sequence_btn = button(tools, "序列  ▾", None, "chip")
+        self.sequence_btn.setCheckable(True)
+        self.command_btn = button(
+            tools, "PyMOL>  ▾", None, "chip", tip="本机命令栏  Ctrl+`"
+        )
+        self.command_btn.setCheckable(True)
+        self.command_shortcut = G.QShortcut(G.QKeySequence("Ctrl+`"), self)
+        self.command_shortcut.activated.connect(self.command_btn.click)
         self.site_bar = W.QWidget()
         left.addWidget(self.site_bar)
-        site_controls = W.QVBoxLayout(self.site_bar)
-        site_controls.setSpacing(5)
-        site_controls.setContentsMargins(0, 0, 0, 0)
-        line = row()
-        site_controls.addLayout(line)
+        self.site_bar.hide()
+        self.sequence_btn.toggled.connect(self.toggle_sequence)
+        line = row(self.site_bar, 5)
         self.chain = W.QComboBox()
         self.chain.currentIndexChanged.connect(self.populate_sequence)
-        self.chain.setMinimumWidth(80)
+        self.chain.setObjectName("compact")
+        self.chain.setFixedWidth(82)
         line.addWidget(self.chain)
         self.sequence = W.QListWidget()
         self.sequence.setFlow(W.QListView.Flow.LeftToRight)
@@ -835,26 +942,20 @@ class Studio(W.QWidget):
             W.QAbstractItemView.ScrollMode.ScrollPerPixel
         )
         self.sequence.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.sequence.setFixedHeight(58)
+        self.sequence.setObjectName("sequence")
+        self.sequence.setFixedHeight(48)
         self.sequence.itemClicked.connect(self.select_residue)
         line.addWidget(self.sequence, 1)
-        self.pae_btn = button(
-            line,
-            "PAE 热图",
-            self.open_pae,
-            "mode",
-            tip="查看 AlphaFold 预测误差并框选残基",
-        )
-        line = row(None, 5)
-        site_controls.addLayout(line)
         self.site = W.QLineEdit()
-        self.site.setPlaceholderText("A:120-135 或 125,148")
+        self.site.setFixedWidth(110)
+        self.site.setPlaceholderText("A:120-135")
+        self.site.setToolTip("输入位点或范围，例如 A:120-135 或 125,148")
         self.site.returnPressed.connect(lambda: self.highlight("sticks"))
-        line.addWidget(self.site, 1)
+        line.addWidget(self.site)
         for title, action in [
-            ("高亮棒状", "sticks"),
-            ("标注残基", "label"),
-            ("聚焦位点", "zoom"),
+            ("棒状", "sticks"),
+            ("标注", "label"),
+            ("聚焦", "zoom"),
         ]:
             button(line, title, lambda a=action: self.highlight(a), "chip")
         button(
@@ -889,8 +990,11 @@ class Studio(W.QWidget):
         self.log_area.hide()
         self.log_timer = C.QTimer(self)
         self.log_timer.timeout.connect(self.update_log)
-        line = row(None, 6)
-        left.addLayout(line)
+        self.command_bar = W.QWidget()
+        left.addWidget(self.command_bar)
+        self.command_bar.hide()
+        self.command_btn.toggled.connect(self.toggle_command)
+        line = row(self.command_bar, 6)
         label(line, "PyMOL>", "prompt")
         self.command = CommandLine(self)
         line.addWidget(self.command, 1)
@@ -901,7 +1005,7 @@ class Studio(W.QWidget):
         scroller.setFrameShape(W.QFrame.Shape.NoFrame)
         scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroller.setWidgetResizable(True)
-        scroller.setFixedWidth(346)
+        scroller.setFixedWidth(340)
         scroller.setStyleSheet("QScrollArea {background:transparent;}")
         scroller.viewport().setAutoFillBackground(False)
         body.addWidget(scroller)
@@ -911,11 +1015,11 @@ class Studio(W.QWidget):
         side.setContentsMargins(18, 18, 18, 18)
         side.setSpacing(10)
         scroller.setWidget(panel)
+        panel.setAutoFillBackground(False)
         self.panel = side
         head = row()
         side.addLayout(head)
         label(head, "绘图助手", "heading", 1)
-        button(head, "清空对话", self.clear_chat, "quiet")
         self.mode = button(
             head,
             "离线指令  ∨",
@@ -928,73 +1032,61 @@ class Studio(W.QWidget):
         self.feed.setOpenLinks(False)
         self.feed.setObjectName("feed")
         self.feed.document().setMaximumBlockCount(120)
-        self.feed.setFixedHeight(110)
-        side.addWidget(self.feed)
+        self.feed.setMinimumHeight(42)
+        side.addWidget(self.feed, 1)
+        compose = row()
+        side.addLayout(compose)
         self.prompt = Prompt()
-        self.prompt.setPlaceholderText("例如，搜基因 BAK1，或 B 链换成浅蓝")
-        self.prompt.setFixedHeight(78)
+        self.prompt.setPlaceholderText("搜基因 BAK1，或 B 链换成浅蓝")
+        self.prompt.setFixedHeight(56)
         self.prompt.submit.connect(self.submit)
-        side.addWidget(self.prompt)
-        chips = row(None, 6)
-        side.addLayout(chips)
-        for title, query in [
-            ("白底分色", "白底，按链着色，视角复位"),
-            ("浅蓝 B 链", "B 链改成浅蓝色"),
-            ("透明底", "透明背景"),
-        ]:
-            button(
-                chips,
-                title,
-                lambda q=query: self.prompt.setPlainText(q),
-                "chip",
-                1,
-                query,
-            )
+        compose.addWidget(self.prompt, 1)
         self.run_btn = button(
-            side,
-            "应用指令   ↵",
+            compose,
+            "发送 ↵",
             self.submit,
             "light",
-            tip="按回车应用，Shift + 回车换行",
+            tip="按回车发送，Shift + 回车换行",
         )
         self.last_message = ""
         self.last_error = False
-        rule(side)
         self.tabs = W.QTabWidget()
-        side.addWidget(self.tabs, 1)
-        for title in ("外观", "结构组分", "论文模板"):
+        self.tabs.setObjectName("inspector")
+        side.addWidget(self.tabs)
+        for title in ("外观", "组分", "模板"):
             widget = W.QWidget()
             self.tabs.addTab(widget, title)
             target = W.QVBoxLayout(widget)
             target.setContentsMargins(2, 12, 2, 2)
             target.setSpacing(6)
             if title == "外观":
-                self.panel = target
-                self.make_segments("显示样式", "style", scene.STYLES)
-                self.make_segments("背景", "bg", scene.BG)
-                line = row()
-                target.addLayout(line)
-                label(line, "着色", "caption")
-                self.scheme = W.QComboBox()
-                self.scheme.addItems(list(scene.MODES))
-                self.scheme.textActivated.connect(
-                    lambda text: self.apply({"color_mode": scene.MODES[text]})
+                self.appearance = target
+                self.style_box = self.make_combo(
+                    "显示样式",
+                    "style",
+                    {
+                        "卡通 (Cartoon)": "cartoon",
+                        "卡通 + 半透明表面": "cartoon_surface",
+                        "分子表面 (Surface)": "surface",
+                        "球棍 (Ball & Stick)": "ball_and_stick",
+                        "棒状 (Sticks)": "sticks",
+                        "球体 (Spheres)": "spheres",
+                        "线条 (Lines)": "lines",
+                        "柔性胖瘦管 (Putty)": "putty",
+                    },
                 )
-                line.addWidget(self.scheme, 1)
-                line = row()
-                target.addLayout(line)
-                label(line, "渲染风格", "caption")
-                self.render_mode = W.QComboBox()
-                self.render_mode.addItems(list(scene.RENDERS))
-                self.render_mode.activated.connect(
-                    lambda v: self.apply({"ray_trace_mode": v})
+                self.make_segments("画布背景", "bg", scene.BG)
+                self.scheme = self.make_combo("配色方案", "color_mode", scene.MODES)
+                self.scheme.insertSeparator(self.scheme.count())
+                self.scheme.addItem("恢复默认分色")
+                self.render_mode = self.make_combo(
+                    "渲染风格", "ray_trace_mode", scene.RENDERS
                 )
                 self.render_mode.setToolTip("光追预览和 PNG 导出时生效")
-                line.addWidget(self.render_mode, 1)
                 line = row()
                 target.addLayout(line)
                 self.fancy = W.QCheckBox("立体管状螺旋")
-                self.bridges = W.QCheckBox("二硫键")
+                self.bridges = W.QCheckBox("显示二硫键")
                 self.fancy.clicked.connect(
                     lambda on: self.apply({"cartoon_fancy_helices": on})
                 )
@@ -1003,11 +1095,7 @@ class Studio(W.QWidget):
                 )
                 line.addWidget(self.fancy)
                 line.addWidget(self.bridges)
-                self.color_row = row(None, 5)
-                target.addLayout(self.color_row)
-                target.addStretch()
-            elif title == "结构组分":
-                button(target, "叠加密度图…", self.choose_density, "light")
+            elif title == "组分":
                 self.components = W.QTreeWidget()
                 self.components.setHeaderHidden(True)
                 self.components.setIndentation(12)
@@ -1018,7 +1106,7 @@ class Studio(W.QWidget):
                 )
                 self.components.setColumnWidth(1, 36)
                 self.components.setColumnWidth(2, 72)
-                self.components.setMinimumHeight(170)
+                self.components.setMinimumHeight(130)
                 self.components.itemChanged.connect(self.toggle_component)
                 target.addWidget(self.components, 1)
                 line = row(None, 5)
@@ -1039,55 +1127,41 @@ class Studio(W.QWidget):
                     line, "清除口袋", lambda: self.apply({"clear_pocket": True}), "chip"
                 )
             else:
-                label(target, "一键应用到当前结构", "small")
                 for title, preset in scene.PRESETS.items():
                     button(
                         target,
-                        title,
+                        "真空表面静电势" if preset == "electrostatic" else title,
                         lambda v=preset: self.apply({"preset": v}),
                         "light",
                     )
                 target.addStretch()
-        self.panel = side
         rule(side)
-        exp = row()
-        side.addLayout(exp)
-        label(exp, "导出宽度", "caption")
-        exp.addStretch()
-        self.size_box = W.QComboBox()
-        self.size_box.setMinimumWidth(174)
-        for size in (900, 1800, 3000, 4500):
-            self.size_box.addItem(f"{size:,} px   ·   300 dpi", size)
-        self.size_box.setCurrentIndex(1)
-        exp.addWidget(self.size_box)
-        actions = row(None, 6)
+        actions = row(gap=10)
         side.addLayout(actions)
-        self.export_btn = button(
-            actions, "导出图片与工程", self.choose_folder, "primary", 1
+        button(
+            actions,
+            "复制图片",
+            self.copy_image,
+            "light",
+            tip="复制高清 PNG  Ctrl+Shift+C",
         )
-        self.more = button(actions, "更多导出 ▾", self.export_menu, "light")
+        split = row(gap=0)
+        actions.addLayout(split, 1)
+        self.export_btn = button(
+            split,
+            "导出图片与工程",
+            self.choose_folder,
+            "primary",
+            1,
+            tip="按画布比例渲染 PNG，附会话、脚本和结构文件",
+        )
+        self.export_btn.setProperty("split", "main")
+        self.more = menu_button(split, "▾", "primary")
+        self.more.setProperty("split", "arrow")
+        self.more.setToolTip("导出宽度、其他格式与上次导出目录")
+        self.make_export_menu(self.more.menu())
         self.quick_save = G.QShortcut(G.QKeySequence("Ctrl+S"), self)
         self.quick_save.activated.connect(lambda: self.save_as(".pse"))
-        self.results = row()
-        side.addLayout(self.results)
-        self.open_dest = button(
-            self.results,
-            "PNG 图片  ·  PSE 会话  ·  PML 脚本",
-            self.open_last,
-            "quiet",
-            1,
-        )
-        self.edit_dest = button(
-            self.results,
-            "继续编辑  ↗",
-            self.edit_last,
-            "quiet",
-            1,
-            "在经典界面打开刚导出的会话",
-        )
-        self.edit_dest.hide()
-        self.open_dest.setToolTip("按画布比例渲染，另附一份结构文件。")
-        self.open_dest.setCursor(Qt.CursorShape.ArrowCursor)
         self.shortcut = G.QShortcut(G.QKeySequence("Ctrl+Z"), self)
         self.shortcut.activated.connect(self.undo)
         self.shortcut_open = G.QShortcut(G.QKeySequence("Ctrl+O"), self)
@@ -1097,19 +1171,36 @@ class Studio(W.QWidget):
         self.copy_shortcut = G.QShortcut(G.QKeySequence("Ctrl+Shift+C"), self)
         self.copy_shortcut.activated.connect(self.copy_image)
 
+    def make_combo(self, title, key, options):
+        line = row()
+        self.appearance.addLayout(line)
+        label(line, title, "field")
+        combo = W.QComboBox()
+        combo.setObjectName("field")
+        for name, value in options.items():
+            combo.addItem(name, value)
+        line.addWidget(combo, 1)
+
+        def activate(index):
+            value = combo.itemData(index)
+            plan = {"by_chain": True} if value is None else {key: value}
+            self.apply(plan)
+
+        combo.activated.connect(activate)
+        return combo
+
     def make_segments(self, title, key, options):
-        line = row(None, 5)
-        self.panel.addLayout(line)
-        if key == "bg":
-            label(line, title, "caption")
+        line = row()
+        self.appearance.addLayout(line)
+        label(line, title, "field")
+        segments = row(gap=0)
+        line.addLayout(segments, 1)
         self.segments[key] = {}
-        for i, (title, value) in enumerate(options.items()):
-            if i and i % 4 == 0:
-                line = row(None, 5)
-                self.panel.addLayout(line)
+        for i, (name, value) in enumerate(options.items()):
             btn = button(
-                line, title, lambda v=value: self.apply({key: v}), "segment", 1
+                segments, name, lambda v=value: self.apply({key: v}), "segment", 1
             )
+            btn.setProperty("position", ("first", "middle", "last")[i])
             btn.setCheckable(True)
             self.segments[key][value] = btn
 
@@ -1117,21 +1208,17 @@ class Studio(W.QWidget):
         super().resizeEvent(event)
         if hasattr(self, "panel"):
             small = event.size().height() < 735
-            self.panel.setSpacing(4 if small else 5)
-            self.feed.setFixedHeight(76 if small else 90)
+            pad = 7 if small else 12
+            self.stage.setContentsMargins(12, pad, 12, pad)
+            compact = event.size().height() < 635
+            self.panel.setSpacing(5 if compact else 7 if small else 15)
+            self.appearance.setSpacing(8 if small else 13)
+            self.tabs.setFixedHeight(268 if small else 292)
             self.logs.setFixedHeight(108 if small else 126)
-            self.update_tools()
-            wide = event.size().width() >= 1100
-            self.meta.setVisible(wide)
-            for control in [self.axis, *self.angle_buttons]:
-                control.setVisible(wide)
-            self.prompt.setFixedHeight(48 if small else 60)
-            self.panel.setContentsMargins(
-                14 if small else 18,
-                8 if small else 12,
-                14 if small else 18,
-                8 if small else 12,
-            )
+            self.meta.setVisible(event.size().width() >= 1100)
+            margin = 12 if small else 18
+            vertical = 8 if compact else margin
+            self.panel.setContentsMargins(margin, vertical, margin, vertical)
 
     def started(self):
         if not self.canvas.isValid():
@@ -1168,7 +1255,8 @@ class Studio(W.QWidget):
 
     def append_chat(self, who, text, color="#365f9e"):
         self.feed.append(
-            f'<span style="color:{color}"><b>{who}</b></span>　{html.escape(text)}'
+            f'<p style="line-height:145%;margin:4px 0 8px">'
+            f'<span style="color:{color}"><b>{who}</b></span>　{html.escape(text)}</p>'
         )
         self.feed.verticalScrollBar().setValue(self.feed.verticalScrollBar().maximum())
 
@@ -1263,7 +1351,8 @@ class Studio(W.QWidget):
         measuring = self.measure.isChecked()
         self.pick_mode.setEnabled(not measuring)
         self.cmd.set(
-            "mouse_selection_mode", 0 if measuring else self.pick_mode.currentData()
+            "mouse_selection_mode",
+            0 if measuring else self.granularity.checkedAction().data(),
         )
         if self.state:
             self.sync_selection()
@@ -1328,7 +1417,7 @@ class Studio(W.QWidget):
             self.selection_title = summary
             hint = "已点选　" + summary
         else:
-            hint = "点击分子查看残基  ·  左键旋转  ·  右键菜单  ·  右拖或滚轮缩放"
+            hint = ""
         previous = self.state.get("selected")
         if previous != info or (info and not self.sequence.selectedItems()):
             self.state = dict(self.state, selected=info)
@@ -1356,10 +1445,12 @@ class Studio(W.QWidget):
             )
         if info and previous != info and (self.state.get("density") or {}).get("local"):
             self.change_density()
-        self.hud.setText(hint)
+        self.hud_bar.setVisible(bool(info) or measuring)
+        self.hud.setText(hint.partition("（")[0] if info and not measuring else hint)
         self.hud.setToolTip(hint)
-        for obj in self.hud_buttons:
+        for obj in self.hud_buttons[:-1]:
             obj.setVisible(bool(info) and not measuring)
+        self.hud_buttons[-1].setVisible(bool(info) or measuring)
         self.mut_btn.setVisible(
             bool(
                 info
@@ -1508,22 +1599,55 @@ class Studio(W.QWidget):
             plan.append({"turn": {"axis": axis, "angle": 90}})
         self.apply({"actions": plan})
 
-    def save_view(self):
-        self.bookmarks.append(self.cmd.get_view())
-        self.views.addItem(f"机位 {len(self.bookmarks)}")
-        self.views.setCurrentIndex(len(self.bookmarks) - 1)
-        self.update_tools()
+    def make_view_menu(self, line):
+        tools = menu_button(line, "视角与工具  ▾").menu()
+        for title, axis in [("正视", None), ("侧视", "y"), ("俯视", "x")]:
+            menu_action(tools, title, lambda a=axis: self.standard_view(a))
+        tools.addSeparator()
+        for title, axis, angle in [
+            ("左转", "y", -15),
+            ("右转", "y", 15),
+            ("上转", "x", 15),
+            ("下转", "x", -15),
+            ("绕 Z 轴 −", "z", -15),
+            ("绕 Z 轴 +", "z", 15),
+        ]:
+            menu_action(
+                tools,
+                title + " 15°",
+                lambda a=axis, v=angle: self.apply({"turn": {"axis": a, "angle": v}}),
+            )
+        self.rock = tools.addAction("立体摇摆 (Rock)")
+        self.rock.setCheckable(True)
+        self.rock.triggered.connect(lambda on: self.cmd.rock(int(on)))
+        tools.addSeparator()
+        menu_action(tools, "保存当前机位", self.save_view)
+        self.views = tools.addMenu("已存机位")
+        self.views.setEnabled(False)
+        tools.addSeparator()
+        self.measure = tools.addAction("点选测距模式")
+        self.measure.setCheckable(True)
+        self.measure.toggled.connect(self.set_pick_mode)
+        self.clear_dist = menu_action(tools, "清除测距", self.clear_distances)
+        self.clear_dist.setVisible(False)
+        self.pick_mode = tools.addMenu("点选粒度")
+        self.granularity = G.QActionGroup(self.pick_mode)
+        for title, value in [("按残基", 1), ("按链", 2), ("按原子", 0), ("按对象", 5)]:
+            action = self.pick_mode.addAction(title)
+            self.granularity.addAction(action)
+            action.setData(value)
+            action.setCheckable(True)
+            action.setChecked(value == 1)
+        self.granularity.triggered.connect(self.set_pick_mode)
 
-    def update_tools(self):
-        self.site_bar.setVisible(self.height() >= 740 or self.log_area.isHidden())
-        chips = self.width() >= 1200 and len(self.bookmarks) <= len(self.view_chips)
-        for i, button in enumerate(self.view_chips):
-            button.setVisible(chips and i < len(self.bookmarks))
-        self.views.setVisible(not chips and bool(self.bookmarks))
+    def save_view(self):
+        index = len(self.bookmarks)
+        self.bookmarks.append(self.cmd.get_view())
+        menu_action(self.views, f"机位 {index + 1}", lambda: self.recall_view(index))
+        self.views.setEnabled(True)
 
     def recall_view(self, index):
         self.remember((self.state, self.cmd.get_view(), None))
-        self.views.setCurrentIndex(index)
         self.cmd.set_view(self.bookmarks[index], animate=0)
         self.canvas.update()
 
@@ -1542,7 +1666,7 @@ class Studio(W.QWidget):
         try:
             with tempfile.TemporaryDirectory() as directory:
                 file = str(Path(directory) / "frame.png")
-                width = self.size_box.currentData()
+                width = self.resolutions.checkedAction().data()
                 self.cmd.png(
                     file,
                     width,
@@ -1561,20 +1685,38 @@ class Studio(W.QWidget):
         finally:
             W.QApplication.restoreOverrideCursor()
 
+    def toggle_sequence(self, visible):
+        self.site_bar.setVisible(visible)
+        self.sequence_btn.setText("序列  ▴" if visible else "序列  ▾")
+        if visible and self.sequence.selectedItems():
+            self.sequence.scrollToItem(
+                self.sequence.currentItem(),
+                W.QAbstractItemView.ScrollHint.PositionAtCenter,
+            )
+
+    def toggle_command(self, visible):
+        self.command_bar.setVisible(visible)
+        self.command_btn.setText("PyMOL>  ▴" if visible else "PyMOL>  ▾")
+        if visible:
+            self.command.setFocus()
+        elif self.log_btn.isChecked():
+            self.toggle_log()
+
     def toggle_log(self):
-        self.log_area.setVisible(self.log_area.isHidden())
-        self.log_btn.setChecked(not self.log_area.isHidden())
-        self.update_tools()
-        if self.log_area.isHidden():
-            self.log_timer.stop()
-        else:
+        visible = self.log_area.isHidden()
+        if visible:
+            self.command_btn.setChecked(True)
             self.update_log()
             self.log_timer.start(400)
+        else:
+            self.log_timer.stop()
+        self.log_area.setVisible(visible)
+        self.log_btn.setChecked(visible)
 
     def update_log(self):
         if not self.state:
             return
-        width = self.size_box.currentData()
+        width = self.resolutions.checkedAction().data()
         height = round(width * self.canvas.height() / self.canvas.width())
         txt = scene.script(self.state, self.cmd.get_view(), self.ext, width, height)
         if self.log.toPlainText() != txt:
@@ -1623,6 +1765,9 @@ class Studio(W.QWidget):
             return
         key, value = data
         show = item.checkState(0) == Qt.CheckState.Checked
+        if key == "density":
+            C.QTimer.singleShot(0, self.toggle_mesh)
+            return
         if key == "object":
             C.QTimer.singleShot(
                 0, lambda: self.edit_objects([value], "enable" if show else "disable")
@@ -1712,14 +1857,21 @@ class Studio(W.QWidget):
         )
         enabled = set(self.cmd.get_names("objects", enabled_only=1))
         groups = {}
+        if s.get("density"):
+            group = groups["测量与网格对象"] = add(tree, "测量与网格对象")
+            group.setExpanded(True)
+            item = add(
+                group, "电子密度网格", "density", None, "density_mesh" in enabled
+            )
+            control(item, 2, "移除", self.remove_mesh)
         for name in self.cmd.get_names("objects"):
             if name in ("density_mesh", "density_map", *scene.ESP_OBJECTS):
                 continue
             if name == "model1" or name == "model2" and s["model2"]:
                 continue
             category = (
-                "测量与相互作用"
-                if self.cmd.get_type(name) == "object:measurement"
+                "测量与网格对象"
+                if self.cmd.get_type(name) in ("object:measurement", "object:mesh")
                 else "会话对象"
             )
             if category not in groups:
@@ -1764,7 +1916,8 @@ class Studio(W.QWidget):
             self.message("无法写入最近打开记录。", True)
 
     def recent_menu(self):
-        menu = W.QMenu(self)
+        menu = self.recent
+        menu.clear()
         for value in self.recent_files():
             title = self.fontMetrics().elidedText(
                 value, Qt.TextElideMode.ElideMiddle, 480
@@ -1774,8 +1927,6 @@ class Studio(W.QWidget):
             action.triggered.connect(lambda checked=False, v=value: self.reopen(v))
         if not menu.actions():
             menu.addAction("暂无记录").setEnabled(False)
-        menu.exec(self.recent.mapToGlobal(self.recent.rect().bottomLeft()))
-        menu.deleteLater()
 
     def reopen(self, value):
         if Path(value).is_absolute():
@@ -1784,10 +1935,17 @@ class Studio(W.QWidget):
             gene, _, code = value.rpartition(" · ")
             self.online(code.removesuffix(" (AlphaFold)"), gene=gene)
 
-    def export_menu(self):
-        menu = W.QMenu(self)
+    def make_export_menu(self, menu):
+        menu.addAction("图片宽度  ·  300 dpi").setEnabled(False)
+        self.resolutions = G.QActionGroup(menu)
+        for width in (900, 1800, 3000, 4500):
+            action = menu.addAction(f"{width:,} px")
+            self.resolutions.addAction(action)
+            action.setData(width)
+            action.setCheckable(True)
+            action.setChecked(width == 1800)
+        menu.addSeparator()
         for title, ext in [
-            ("快速保存会话 (.pse)   Ctrl+S", ".pse"),
             ("导出氨基酸序列 (.fasta)", ".fasta"),
             ("导出当前结构或选区 (.pdb / .cif)", ".pdb .cif"),
             ("导出 3D 打印 / PPT 三维模型 (.stl / .obj)", ".stl .obj"),
@@ -1796,8 +1954,11 @@ class Studio(W.QWidget):
             menu.addAction(title).triggered.connect(
                 lambda checked=False, e=ext: self.save_as(e)
             )
-        menu.exec(self.more.mapToGlobal(self.more.rect().bottomLeft()))
-        menu.deleteLater()
+        menu.addSeparator()
+        self.open_dest = menu_action(menu, "打开上次导出目录", self.open_last)
+        self.edit_dest = menu_action(menu, "在经典界面继续编辑", self.edit_last)
+        self.open_dest.setEnabled(False)
+        self.edit_dest.setEnabled(False)
 
     def save_as(self, formats):
         if not self.state:
@@ -1901,11 +2062,9 @@ class Studio(W.QWidget):
             acc = acc.strip().upper()
         else:
             acc = self.state["title"].split()[0]
-        self.message("正在从 AlphaFold DB 获取预测误差…")
-        self.request = PaeRequest(acc, load, self)
-        self.request.result.connect(self.pae_ready)
-        self.request.finished.connect(self.end_request)
-        self.request.start()
+        self.start_download(
+            Lookup(self, download_pae, acc, load), "正在查询 AlphaFold DB"
+        )
 
     def pae_ready(self, result):
         if isinstance(result, Exception):
@@ -1998,6 +2157,7 @@ class Studio(W.QWidget):
         except Exception as exc:
             self.message(str(exc), True)
         self.sync_density()
+        self.draw_components()
         self.canvas.update()
 
     def toggle_mesh(self):
@@ -2006,6 +2166,7 @@ class Studio(W.QWidget):
         else:
             self.cmd.enable("density_mesh")
         self.sync_density()
+        self.draw_components()
         self.canvas.update()
 
     def remove_mesh(self):
@@ -2032,71 +2193,16 @@ class Studio(W.QWidget):
         if name:
             self.open_file(Path(name), compare=compare)
 
-    def library(self):
-        if self.request:
-            return
-        dialog = W.QDialog(self)
-        dialog.setWindowTitle("植研集植物结构库")
-        dialog.resize(760, 510)
-        v = W.QVBoxLayout(dialog)
-        search = W.QLineEdit()
-        search.setPlaceholderText("搜索 PDB 编号、物种、主题或关键词")
-        v.addWidget(search)
-        table = W.QTreeWidget()
-        table.setHeaderLabels(["PDB", "结构名称", "物种", "主题", "发布日期"])
-        table.setRootIsDecorated(False)
-        table.setColumnWidth(0, 85)
-        table.setColumnWidth(1, 260)
-        table.setColumnWidth(2, 140)
-        table.setColumnWidth(3, 140)
-        v.addWidget(table)
-        entries = json.loads(
-            (ROOT / "app/plant_structures.json").read_text(encoding="utf-8")
-        )
-        for rec in entries:
-            item = W.QTreeWidgetItem(
-                table, [rec[k] for k in ("id", "title", "organism", "topic", "date")]
-            )
-            if rec["offline"]:
-                item.setText(0, rec["id"] + " 离线")
-            for j in range(5):
-                item.setToolTip(j, item.text(j))
-
-        def filter_rows(text):
-            first = None
-            for i, r in enumerate(entries):
-                item = table.topLevelItem(i)
-                item.setHidden(
-                    text.lower() not in " ".join(map(str, r.values())).lower()
-                )
-                if first is None and not item.isHidden():
-                    first = item
-            table.setCurrentItem(first)
-
-        search.textChanged.connect(filter_rows)
-        filter_rows("")
-        line = row()
-        v.addLayout(line)
-        label(line, "8WEC 已内置，其他结构从 RCSB 下载。", "small", 1)
-        compare = W.QCheckBox("作为对比结构")
-        line.addWidget(compare)
-        button(line, "载入结构", dialog.accept, "primary")
-        table.itemDoubleClicked.connect(dialog.accept)
-        if dialog.exec() and table.currentItem():
-            r = entries[table.indexOfTopLevelItem(table.currentItem())]
-            if r["offline"]:
-                self.open_file(SAMPLE, compare=compare.isChecked())
-            else:
-                self.online(r["id"], compare.isChecked())
-
     def open_search(self, query="", taxon="33090"):
         if self.request:
             return
         if self.gene_dialog is None:
             self.gene_dialog = GeneSearchDialog(self)
         dialog = self.gene_dialog
-        dialog.compare.setChecked(False)
-        dialog.compare.setEnabled(bool(self.state))
+        dialog.tabs.setCurrentIndex(0)
+        for check in (dialog.compare, dialog.library_compare):
+            check.setChecked(False)
+            check.setEnabled(bool(self.state))
         dialog.open()
         dialog.query.setFocus()
         dialog.query.selectAll()
@@ -2113,18 +2219,46 @@ class Studio(W.QWidget):
         if structures.parse_direct_target(code) == ("pdb", "8WEC"):
             self.open_file(SAMPLE, compare=compare, gene=gene)
             return
-        self.message("正在获取结构…")
-        self.request = FetchRequest(code, compare, self, gene)
-        self.request.result.connect(self.fetched)
-        self.request.finished.connect(self.end_request)
-        self.request.start()
+        job = Lookup(self, structures.fetch, code)
+        job.gene, job.compare = gene, compare
+        self.start_download(job, "正在获取结构")
 
-    def fetched(self, result):
-        if isinstance(result, Exception):
-            self.message("下载失败，请检查编号与网络。" + str(result), True)
+    def start_download(self, job, stage):
+        self.request = job
+        self.downloads.add(job)
+        self.download.report(0, 0, stage)
+        job.progress.connect(self.download_progress)
+        job.finished.connect(self.download_done)
+        job.start()
+
+    def download_progress(self, received, total, stage):
+        if self.sender() is self.request:
+            self.download.report(
+                received, 0 if stage.startswith("正在查询") else total, stage
+            )
+
+    def cancel_download(self):
+        if isinstance(self.request, Lookup):
+            self.request.stop.set()
+            self.request = None
+            self.download.hide()
+            self.message("已取消下载。")
+
+    def download_done(self):
+        job = self.sender()
+        self.downloads.remove(job)
+        job.deleteLater()
+        if job is not self.request:
             return
-        data, title, kind, compare = result
-        self.install(data, ".cif", title, kind, compare, gene=self.request.gene)
+        self.request = None
+        self.download.hide()
+        if job.operation is download_pae:
+            self.pae_ready(job.value)
+        elif isinstance(job.value, Exception):
+            self.message("下载失败，请检查编号与网络。" + str(job.value), True)
+        else:
+            data, title, kind = job.value
+            self.install(data, ".cif", title, kind, job.compare, gene=job.gene)
 
     def preview(self, path, data):
         dialog = W.QDialog(self)
@@ -2195,7 +2329,9 @@ class Studio(W.QWidget):
                 (
                     "内置示例"
                     if path == SAMPLE
-                    else "本地预测模型" if metadata else "本地 " + ext[1:].upper()
+                    else "本地预测模型"
+                    if metadata
+                    else "本地 " + ext[1:].upper()
                 ),
                 compare,
                 path,
@@ -2251,7 +2387,7 @@ class Studio(W.QWidget):
                         scene.paint(self.cmd, new)
                         scene.fit(self.cmd, new)
                     self.data, self.ext, self.data2 = data, ext, None
-                    self.name.setText(title[:30] + ("…" if len(title) > 30 else ""))
+                    self.name.setText(title)
                     self.name.setToolTip(str(path or title))
                     self.meta.setText(f"{self.cmd.count_atoms('?model1'):,} 原子")
                     self.site.clear()
@@ -2280,9 +2416,8 @@ class Studio(W.QWidget):
                     if len(positions) == len(self.local_pae):
                         self.pae_tokens = positions
                 self.views.clear()
-                self.views.hide()
+                self.views.setEnabled(False)
                 self.bookmarks.clear()
-                self.update_tools()
             self.populate_sequence()
             self.refresh()
             self.message(
@@ -2291,7 +2426,7 @@ class Studio(W.QWidget):
                 else (
                     "保留原会话视图，外观操作作用于 model1。"
                     if ext == ".pse"
-                    else f"{kind}  ·  {len(new['ligands'])} 个配体，可在「结构组分」查看。"
+                    else f"{kind}  ·  在「组分」查看 {len(new['ligands'])} 个配体。"
                 )
             )
             if prediction:
@@ -2333,31 +2468,21 @@ class Studio(W.QWidget):
                 obj.setChecked(s[key] == value)
         self.undo_btn.setEnabled(bool(self.history))
         self.rock.setChecked(bool(self.cmd.get_setting_int("rock")))
-        self.render_mode.setCurrentIndex(s["ray_trace_mode"])
+        self.render_mode.setCurrentIndex(self.render_mode.findData(s["ray_trace_mode"]))
         self.fancy.setChecked(s["cartoon_fancy_helices"])
-        self.bridges.setText(f"二硫键（{s['disulfides']} 对）")
+        self.bridges.setToolTip(f"当前结构有 {s['disulfides']} 对二硫键")
         self.bridges.setChecked(s["show_disulfides"])
         self.sync_density()
-        self.scheme.setCurrentIndex(list(scene.MODES.values()).index(s["color_mode"]))
-        while self.color_row.count():
-            item = self.color_row.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-        if len(s["colors"]) <= 4:
-            for c, col in s["colors"].items():
-                b = button(
-                    self.color_row, c or "无名", lambda c=c: self.recolor(c), "chip", 1
-                )
-                b.setIcon(icon(col))
-        button(
-            self.color_row, "恢复分色", lambda: self.apply({"by_chain": True}), "quiet"
-        )
+        self.scheme.setCurrentIndex(self.scheme.findData(s["color_mode"]))
+        self.style_box.setCurrentIndex(self.style_box.findData(s["style"]))
         while self.legend_row.count():
             self.legend_row.takeAt(0).widget().deleteLater()
         legend = (
             "esp"
             if s["electrostatic"]
-            else "putty" if s["style"] == "putty" else s["color_mode"]
+            else "putty"
+            if s["style"] == "putty"
+            else s["color_mode"]
         )
         if legend in ("chain", "uniform"):
             for chain, color in s["colors"].items():
@@ -2656,7 +2781,13 @@ class Studio(W.QWidget):
             self.request = ModelRequest(self.config, text, self)
             self.request.result.connect(self.process_reply)
             self.request.finished.connect(self.end_request)
-            for w in [self.mode, self.browse, self.sample, self.run_btn, self.prompt]:
+            for w in [
+                self.mode,
+                self.browse,
+                self.search_button,
+                self.run_btn,
+                self.prompt,
+            ]:
                 w.setDisabled(True)
             self.request.start()
 
@@ -2678,7 +2809,13 @@ class Studio(W.QWidget):
     def end_request(self):
         self.request.deleteLater()
         self.request = None
-        for w in [self.mode, self.browse, self.sample, self.run_btn, self.prompt]:
+        for w in [
+            self.mode,
+            self.browse,
+            self.search_button,
+            self.run_btn,
+            self.prompt,
+        ]:
             w.setEnabled(True)
 
     def choose_folder(self):
@@ -2718,7 +2855,7 @@ class Studio(W.QWidget):
                 self.cmd.save(str(target / "figure.pse"))
             if self.data2 and self.state.get("ext2"):
                 (target / ("source2" + self.state["ext2"])).write_bytes(self.data2)
-            width = self.size_box.currentData()
+            width = self.resolutions.checkedAction().data()
             height = round(width * self.canvas.height() / self.canvas.width())
             args = dict(
                 state=self.state,
@@ -2758,9 +2895,8 @@ class Studio(W.QWidget):
             )
         ):
             self.last_folder = self.target
-            self.open_dest.setText("打开文件夹  ↗")
-            self.edit_dest.show()
-            self.open_dest.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.open_dest.setEnabled(True)
+            self.edit_dest.setEnabled(True)
             self.open_dest.setToolTip(str(self.target))
             self.message("已保存图片、会话、脚本和原始结构。")
         else:
@@ -2801,7 +2937,12 @@ class Studio(W.QWidget):
         )
 
     def closeEvent(self, event):
-        if self.job or self.request or (self.gene_dialog and self.gene_dialog.jobs):
+        if (
+            self.job
+            or self.request
+            or self.downloads
+            or (self.gene_dialog and self.gene_dialog.jobs)
+        ):
             self.message("正在处理请求，请等本次任务结束后再关闭。", True)
             event.ignore()
             return

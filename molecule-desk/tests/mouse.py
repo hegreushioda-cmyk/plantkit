@@ -109,7 +109,9 @@ def check():
         window.clear_selection()
         gesture(point, False)
         assert window.state["selected"]["atoms"] > 1
-        assert window.sequence.selectedItems()
+        assert window.sequence.selectedItems() and not window.sequence.isVisible()
+        assert window.hud_bar.isVisible()
+        assert canvas.grabFramebuffer().size() == frame.size()
         assert window.apply({"selection": {"label": True}})
         QTest.qWait(230)
         labeled = canvas.grabFramebuffer()
@@ -139,7 +141,8 @@ def check():
             window.clear_selection()
         gesture(point, True, True)
         gesture(point + C.QPoint(1, 1), True)
-        gesture(C.QPoint(15, 15), False)
+        gesture(C.QPoint(15, 60), False)
+        assert not window.hud_bar.isVisible() and not window.state["selected"]
         gesture(point, False)
     window.fit_btn.click()
     QTest.qWait(150)

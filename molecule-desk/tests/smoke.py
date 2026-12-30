@@ -59,6 +59,43 @@ def capture():
     assert window.components.topLevelItem(0).childCount() == 3
     assert window.components.topLevelItem(1).childCount() == 23
     assert window.sequence.count() > 600
+    assert window.canvas.height() >= 0.8 * window.canvas.parentWidget().height()
+    assert not window.hud_bar.isVisible() and not window.sequence.isVisible()
+    assert not window.command.isVisible() and not window.log_area.isVisible()
+    assert not window.download.isVisible()
+    assert not window.edit_dest.isEnabled() and not window.open_dest.isEnabled()
+    assert [a.data() for a in window.resolutions.actions()] == [900, 1800, 3000, 4500]
+    assert window.resolutions.checkedAction().data() == 1800
+    assert window.style_box.count() == len(s.scene.STYLES)
+    assert window.style_box.currentData() == "cartoon"
+    window.sequence_btn.click()
+    assert window.sequence.isVisible() and window.site.isVisible()
+    window.select_residue(window.sequence.item(20))
+    assert window.hud_bar.isVisible()
+    window.sequence_btn.click()
+    assert window.hud_bar.isVisible() and not window.sequence.isVisible()
+    window.hud_buttons[-1].click()
+    assert not window.hud_bar.isVisible() and not window.state["selected"]
+    window.scheme.activated.emit(window.scheme.findData("uniform"))
+    assert window.state["color_mode"] == "uniform"
+    window.scheme.activated.emit(window.scheme.findText("恢复默认分色"))
+    assert window.scheme.currentData() == "chain"
+    assert window.state["colors"]["B"] == "#4085ca"
+    window.save_view()
+    assert window.views.actions()[0].text() == "机位 1"
+    window.views.actions()[0].trigger()
+    window.granularity.actions()[1].trigger()
+    assert window.cmd.get_setting_int("mouse_selection_mode") == 2
+    window.granularity.actions()[0].trigger()
+    assert window.cmd.get_setting_int("mouse_selection_mode") == 1
+    window.open_search()
+    dialog = window.gene_dialog
+    assert dialog.tabs.count() == 2 and dialog.tabs.currentIndex() == 0
+    dialog.tabs.setCurrentIndex(1)
+    dialog.library_search.setText("8WEC")
+    dialog.library_search.returnPressed.emit()
+    assert not dialog.isVisible() and window.state["kind"] == "内置示例"
+    assert not window.views.actions()
     window.tabs.setCurrentIndex(1)
     window.grab().save(str(dst / "components.png"))
     window.tabs.setCurrentIndex(0)
@@ -83,9 +120,14 @@ def capture():
     assert not window.state["show_model2"]
     window.remove_compare()
     window.open_file(s.SAMPLE)
-    window.toggle_log()
+    window.command_shortcut.activated.emit()
+    assert window.command.isVisible() and not window.log_area.isVisible()
+    window.log_btn.click()
+    assert window.log_area.isVisible()
     assert "load source1.cif" in window.log.toPlainText()
-    window.toggle_log()
+    window.command_btn.click()
+    assert not window.command.isVisible() and not window.log_area.isVisible()
+    assert not window.log_timer.isActive()
     window.canvas.grabFramebuffer().save(str(dst / "gl.png"))
     assert window.state and list(window.state["colors"]) == ["A", "B", "C"]
     assert window.canvas.isValid()
@@ -156,7 +198,7 @@ def small():
         window.canvas.size(),
         window.cmd.get_viewport(),
     )
-    window.segments["style"]["surface"].click()
+    window.style_box.activated.emit(window.style_box.findData("surface"))
     window.segments["bg"]["black"].click()
     C.QTimer.singleShot(1200, surface)
 
@@ -164,6 +206,7 @@ def small():
 def surface():
     window.grab().save(str(dst / "surface.png"))
     assert window.state["style"] == "surface" and window.state["bg"] == "black"
+    assert window.style_box.currentData() == "surface"
     window.undo()
     window.undo()
     testfile = dst / "我的结构 1.mmcif"
@@ -186,7 +229,8 @@ def wait_done():
     write("render", image.size(), image.hasAlphaChannel(), image.pixelColor(0, 0))
     assert image.width() == 1800 and image.pixelColor(0, 0).alpha() == 0
     (dst / "project.txt").write_text(str(window.last_folder), encoding="utf-8")
-    assert window.edit_dest.isVisible()
+    assert window.edit_dest.isEnabled() and window.open_dest.isEnabled()
+    assert window.edit_dest in window.more.menu().actions()
     window.grab().save(str(dst / "exported.png"))
     window.open_file(window.last_folder / "figure.pse", trusted=True)
     assert window.state["session"] and window.state["bg"] == "transparent", (

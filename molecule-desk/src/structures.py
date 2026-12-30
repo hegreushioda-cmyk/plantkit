@@ -163,7 +163,7 @@ def _gene_hit(row):
     )
 
 
-def search_genes(query, taxon="33090", size=12):
+def search_genes(query, taxon="33090", size=12, progress=None, stop=None):
     direct = parse_direct_target(query)
     if direct and direct[0] == "uniprot":
         term = direct[1]
@@ -188,7 +188,12 @@ def search_genes(query, taxon="33090", size=12):
         )
     )
     rows = json.loads(
-        get("https://rest.uniprot.org/uniprotkb/search?" + params, 8 << 20)
+        get(
+            "https://rest.uniprot.org/uniprotkb/search?" + params,
+            8 << 20,
+            progress,
+            stop,
+        )
     )
     hits = [_gene_hit(r) for r in rows["results"]]
 
@@ -205,29 +210,60 @@ def search_genes(query, taxon="33090", size=12):
     return sorted(hits, key=rank, reverse=True)
 
 
-def fetch_pdb_titles(pdb_ids):
+def fetch_pdb_titles(pdb_ids, progress=None, stop=None):
     titles = {}
     for code in list(dict.fromkeys(pdb_ids))[:8]:
         if not PDB.fullmatch(code):
             continue
         try:
-            data = get("https://data.rcsb.org/rest/v1/core/entry/" + code, 2**21)
+            data = get(
+                "https://data.rcsb.org/rest/v1/core/entry/" + code,
+                2**21,
+                progress,
+                stop,
+            )
             titles[code] = json.loads(data)["struct"]["title"][:500]
+        except InterruptedError:
+            raise
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return titles
 
 
-def bounded(stream, limit=CAP):
-    data = stream.read(limit + 1)
-    if not data or len(data) > limit:
+def check_stop(stop):
+    if stop is not None and stop.is_set():
+        raise InterruptedError("已取消下载。")
+
+
+def bounded(stream, limit=CAP, progress=None, stop=None):
+    check_stop(stop)
+    try:
+        headers = getattr(stream, "headers", None) or {}
+        total = max(0, int(headers.get("Content-Length", 0)))
+    except (TypeError, ValueError):
+        total = 0
+    if total > limit:
+        raise ValueError(f"文件超出 {limit // 1024 // 1024} MB 限制。")
+    data = io.BytesIO()
+    while data.tell() <= limit:
+        check_stop(stop)
+        chunk = stream.read(min(64 * 1024, limit + 1 - data.tell()))
+        check_stop(stop)
+        if not chunk:
+            break
+        data.write(chunk)
+        if progress and data.tell() <= limit:
+            progress(data.tell(), total, "正在下载")
+    if not data.tell() or data.tell() > limit:
         raise ValueError(f"文件为空或超出 {limit // 1024 // 1024} MB 限制。")
-    return data
+    if total and data.tell() != total:
+        raise ValueError("下载不完整，请重试。")
+    return data.getvalue()
 
 
-def unpack(data):
+def unpack(data, stop=None):
     with gzip.GzipFile(fileobj=io.BytesIO(data)) as f:
-        return bounded(f)
+        return bounded(f, stop=stop)
 
 
 def read_local(path, metadata=None):
@@ -321,8 +357,9 @@ def read_prediction_zip(data, metadata=None):
                     else:
                         metadata["pae"] = pae_matrix(doc)
                         if isinstance(doc, dict):
-                            chains, ids = doc.get("token_chain_ids", []), doc.get(
-                                "token_res_ids", []
+                            chains, ids = (
+                                doc.get("token_chain_ids", []),
+                                doc.get("token_res_ids", []),
                             )
                             if len(chains) == len(ids) == len(metadata["pae"]):
                                 metadata["tokens"] = list(
@@ -344,7 +381,7 @@ def read_prediction_zip(data, metadata=None):
         raise ValueError("无法读取预测 ZIP，请检查文件是否完整。") from exc
 
 
-def get(url, limit=CAP):
+def get(url, limit=CAP, progress=None, stop=None):
     u = urlsplit(url)
     if u.scheme != "https" or u.netloc not in (
         "files.rcsb.org",
@@ -353,11 +390,34 @@ def get(url, limit=CAP):
         "rest.uniprot.org",
     ):
         raise ValueError("不支持的结构来源。")
+    check_stop(stop)
+    report = None
+    if progress:
+        if u.netloc == "rest.uniprot.org":
+            stage = "正在检索 UniProt"
+        elif u.netloc == "data.rcsb.org":
+            stage = "正在查询 PDB 标题"
+        elif u.netloc == "files.rcsb.org":
+            stage = "正在下载 " + PurePosixPath(u.path).name.split(".")[0].split("-")[0]
+        elif u.path.startswith("/api/"):
+            stage = "正在查询 AlphaFold DB"
+        else:
+            stage = (
+                "正在下载 PAE"
+                if u.path.endswith(".json")
+                else "正在下载 AlphaFold 模型"
+            )
+        progress(0, 0, stage)
+
+        def report(received, total, _):
+            progress(received, total, stage)
+
+    check_stop(stop)
     with build_opener(NoRedirect(), HTTPSHandler()).open(url, timeout=20) as f:
-        return bounded(f, limit)
+        return bounded(f, limit, report, stop)
 
 
-def fetch(code):
+def fetch(code, progress=None, stop=None):
     target = parse_direct_target(code)
     if not target:
         raise ValueError("请填写 PDB 编号或 UniProt 登录号，如 8WEB 或 Q94F62。")
@@ -366,27 +426,29 @@ def fetch(code):
         key = code.lower() if code.startswith("PDB_") else code
         base = "https://files.rcsb.org/download/" + key
         try:
-            data = get(base + "-assembly1.cif.gz")
+            data = get(base + "-assembly1.cif.gz", progress=progress, stop=stop)
             kind = "RCSB · 组装体 1"
         except HTTPError:
-            data = get(base + ".cif.gz")
+            data = get(base + ".cif.gz", progress=progress, stop=stop)
             kind = "RCSB · 非对称单元"
-        name = fetch_pdb_titles([code]).get(code)
+        name = fetch_pdb_titles([code], progress, stop).get(code)
         title = code + (" · " + name[:160] if name else "")
-        return unpack(data), title, kind
+        return unpack(data, stop), title, kind
     acc = code
-    item = prediction(acc)
+    item = prediction(acc, progress, stop)
     return (
-        get(item["cifUrl"]),
+        get(item["cifUrl"], progress=progress, stop=stop),
         acc + " · " + item.get("uniprotDescription", "")[:160],
         "AlphaFold",
     )
 
 
-def prediction(acc):
+def prediction(acc, progress=None, stop=None):
     if not ACC.fullmatch(acc):
         raise ValueError("请填写 UniProt 登录号，如 Q94F62。")
-    items = json.loads(get("https://alphafold.ebi.ac.uk/api/prediction/" + acc, 2**21))
+    items = json.loads(
+        get("https://alphafold.ebi.ac.uk/api/prediction/" + acc, 2**21, progress, stop)
+    )
     item = next(
         (
             x
@@ -401,11 +463,11 @@ def prediction(acc):
     return item
 
 
-def fetch_pae(acc):
-    url = prediction(acc).get("paeDocUrl", "")
+def fetch_pae(acc, progress=None, stop=None):
+    url = prediction(acc, progress, stop).get("paeDocUrl", "")
     if not url or urlsplit(url).netloc != "alphafold.ebi.ac.uk":
         raise ValueError("此模型未提供可信的 PAE 数据。")
-    return pae_matrix(json.loads(get(url, 20 * 1024 * 1024)))
+    return pae_matrix(json.loads(get(url, 20 * 1024 * 1024, progress, stop)))
 
 
 def pae_matrix(doc):
