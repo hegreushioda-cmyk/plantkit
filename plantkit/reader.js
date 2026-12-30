@@ -1,10 +1,10 @@
 
 // A quick record check for screening. Leave the retrieval list mounted behind it.
-window.mountReader=function(container,record,back,split=false){
+window.mountReader=function(container,record,back,split=false,{trackSeen=true}={}){
   const saved=readingList.get(record);
   const matched=frontier.lookup(record);
   const r={...saved,...record,...matched};
-  if(!split)frontier.markSeen(r);
+  if(!split&&trackSeen)frontier.markSeen(r);
   if(record.pubTypeList&&record.abstractText){
     r.abstractText=PlantDiscovery.plain(record.abstractText);
     r.flags=PlantDiscovery.unique([...(r.flags||[]),...PlantDiscovery.typesOf(record)]);

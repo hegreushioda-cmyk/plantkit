@@ -25,7 +25,7 @@ function remember(r){
 }
 function clearReadingHistory(){
   lastRecords=[];try{localStorage.removeItem(recordsKey)}catch{}
-  drawFeed();
+  if(deskMode.page==='home')drawFeed();
 }
 function paperRow(r,index,mode){
   const lib=readingList.get(r);
@@ -46,8 +46,7 @@ const lists={};
 function drawFeed(){frontier.draw()}
 function libraryUpdate(){
   const saved=readingList.all();
-  $('#savedNum').textContent=saved.length;
-  $('#savedNum').hidden=!saved.length;
+  updateSavedCount();
   const rows=saved.filter(r=>r.note||r.evidence?.length||Object.values(r.reader||{}).some(Boolean));
   lists.notes=rows;
   const notesExport=$('#notesExportMd');
@@ -62,8 +61,20 @@ function libraryUpdate(){
     pin.setAttribute('aria-pressed',saved);
     pin.setAttribute('aria-label',(saved?'取消收藏 ':'收藏 ')+r.title);
   }
+  PlantNews.syncPins();
 }
 window.addEventListener('readingchange',libraryUpdate);
+function updateSavedCount(){
+  const count=readingList.all().length+PlantNews.savedCount();
+  $('#savedNum').textContent=count;
+  $('#savedNum').hidden=!count;
+}
+window.addEventListener('plantkit:news:bookmarks',()=>{
+  updateSavedCount();
+  PlantNews.syncPins();
+  PlantMorning.refreshBookmarks();
+  if(deskMode.page==='saved')PlantNews.renderSaved($('#papersPage'),true);
+});
 const shortcuts=[
   ['uniprot','蛋白查询','protein'],['structure','结构速查','structure'],
   ['pubmed','PubMed'],['pdb','PDB'],['tair','TAIR'],['molstar','Mol*']
@@ -85,8 +96,32 @@ $('#corpus').onchange=()=>{$('#scopeLab').checked=$('#corpus').value==='lab'};
 function runLiterature(options){
   navigate('papers',{...options,run:true});
 }
+const portalPages=new Set(['portal','morning','news']);
+const searchPop=$('#portalSearchPop');
+function hideSearch(){
+  searchPop.hidden=true;
+  $('#keywords').setAttribute('aria-expanded','false');
+}
+function showPortalSearch(){
+  if(!portalPages.has(deskMode.page)){hideSearch();return;}
+  PlantNews.renderSearch(searchPop,$('#keywords').value.trim());
+  $('#keywords').setAttribute('aria-expanded',String(!searchPop.hidden));
+}
+$('#keywords').addEventListener('input',showPortalSearch);
+$('#keywords').addEventListener('focus',showPortalSearch);
+$('#mainSearch').addEventListener('focusout',event=>{
+  if(!$('#mainSearch').contains(event.relatedTarget))hideSearch();
+});
+function searchFromPortal(mode){
+  const q=$('#keywords').value.trim();
+  if(mode==='papers'){
+    const scope=$('#scopeLab').checked;
+    navigate('papers',{q,scope,run:!!(q||scope)});
+  }else navigate('news',{q,shared:q?new URLSearchParams({q}).toString():''});
+}
 $('#mainSearch').onsubmit=e=>{
   e.preventDefault();const q=$('#keywords').value.trim(),scope=$('#scopeLab').checked;
+  if(portalPages.has(deskMode.page)){searchFromPortal(scope?'papers':'news');return;}
   navigate('papers',{q,scope,run:!!(q||scope)});
 };
 $('#moreLab').onclick=()=>deskMode.feed==='history'?navigate('saved'):runLiterature({scope:deskMode.feed==='lab',sort:'date'});
@@ -118,11 +153,13 @@ $('#toggleRelay').onclick=()=>{
 $('#cross').onkeydown=e=>{if(e.key==='Enter')plantSearch('paper',e.target.value.trim())};
 renderTargets();
 function markNavigation(page){
-  const selected=({structure:'protein',manual:'tools'})[page]||page;
+  const selected=({structure:'protein',manual:'tools',morning:'portal',subscriptions:'portal'})[page]||page;
   $$('.site-head button[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===selected));
 }
-const names={home:'植物分子文献与研究工具',papers:'文献检索',saved:'我的文献',tools:'工具库',manual:'工具手册',notes:'研究笔记',structure:'结构速查',protein:'蛋白与结构',reader:'论文速览'};
-const pageHashes={papers:'#papers',home:'#home',saved:'#saved',tools:'#tools',manual:'#manual',notes:'#notes',structure:'#structure',protein:'#protein',reader:'#read'};
+const names={portal:'植物科学科研门户',morning:'科研早报',news:'科研资讯',subscriptions:'关注与个性化',
+  home:'植物分子文献与研究工具',papers:'文献检索',saved:'我的文献',tools:'工具库',manual:'工具手册',notes:'研究笔记',structure:'结构速查',protein:'蛋白与结构',reader:'论文速览'};
+const pageHashes={portal:'#portal',morning:'#morning',news:'#news',subscriptions:'#subscriptions',
+  papers:'#papers',home:'#home',saved:'#saved',tools:'#tools',manual:'#manual',notes:'#notes',structure:'#structure',protein:'#protein',reader:'#read'};
 const guideView=PlantManual.mount($('#manualPage'),{embedded:true});
 function openGuide(key){
   const fromTools=deskMode.page==='tools';
@@ -133,6 +170,9 @@ function openGuide(key){
 }
 let activeState,serial=0;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
+window.addEventListener('plantkit:news:preferences',()=>{
+  if(deskMode.page==='portal'&&activeState)PlantMorning.mountPortal($('#portalPage'),sessionPages.get(activeState.id));
+});
 function showPage(state,restore=false){
   const {page,id}=state, opts=sessionPages.get(id)||{};
   if(deskMode.page==='manual'&&page!=='manual')guideView.leave();
@@ -140,12 +180,18 @@ function showPage(state,restore=false){
     deskMode.reader?.();deskMode.reader=null;$('#readerPage').replaceChildren();
   }
   activeState=state;deskMode.page=page;
+  hideSearch();
+  $('#corpus option[value=all]').textContent=portalPages.has(page)?'全部内容':'全部文献';
   for(const node of $$('.pane'))node.hidden=node.id!==pageID(page)+'Page';
   markNavigation(page);
   document.title=names[page]+' · 植研集 PlantKit';
   $('#count').hidden=page!=='tools';
   $('#footCopy').hidden=page==='tools';
   if(page==='home')drawFeed();else clearInspector();
+  if(page==='portal')PlantMorning.mountPortal($('#portalPage'),opts);
+  if(page==='morning')PlantMorning.mountEdition($('#morningPage'),opts);
+  if(page==='news')PlantNews.mount($('#newsPage'),opts);
+  if(page==='subscriptions')PlantSubscriptions.mount($('#subscriptionsPage'));
   if(page==='papers'||page==='saved'){
     if(!deskMode.library||(!restore&&opts.run)||(restore&&opts.run&&deskMode.libraryId!==id)){
       deskMode.library?.();$('#papersPage').replaceChildren();
@@ -155,6 +201,7 @@ function showPage(state,restore=false){
       window.changeLiteratureTab?.(page==='saved');
       if(page==='papers')deskMode.libraryId=id;
     }
+    PlantNews.renderSaved($('#papersPage'),page==='saved');
   }
   if(page==='tools'){render()}
   if(page==='manual')guideView.show(opts.guide||'');
@@ -166,7 +213,7 @@ function showPage(state,restore=false){
   }
   if(page==='reader'){
     const rec=readers.get(id);
-    if(rec)deskMode.reader=window.mountReader($('#readerPage'),rec,()=>history.back());
+    if(rec)deskMode.reader=window.mountReader($('#readerPage'),rec,()=>history.back(),false,{trackSeen:opts.trackSeen});
   }
   const top=restore?pageScroll.get(id)||0:opts.top||0;
   if(page==='tools'&&opts.focus!==undefined){
@@ -185,7 +232,8 @@ function navigate(page,opts={},replace=false){
   if(opts.record)readers.set(state.id,opts.record);
   const op=replace?'replaceState':'pushState';
   // Fragments work both on the hosted site and when the file is opened directly.
-  const suffix=opts.guide?'/'+opts.guide:opts.record?.pmid?'='+encodeURIComponent(opts.record.pmid):opts.shared?'?'+opts.shared:'';
+  const recordKey=opts.record?.pmid||PlantDiscovery.validDoi(opts.record?.doi);
+  const suffix=opts.guide?'/'+opts.guide:recordKey?'='+encodeURIComponent(recordKey):opts.shared?'?'+opts.shared:'';
   history[op](state,'',pageHashes[page]+suffix);
   showPage(state);
 }
@@ -195,23 +243,46 @@ window.literatureTab=saved=>{
   deskMode.page=activeState.page=current;
   history.replaceState(activeState,'',pageHashes[current]);markNavigation(current);
   document.title=names[current]+' · 植研集 PlantKit';
+  PlantNews.renderSaved($('#papersPage'),saved);
 };
-window.openReader=record=>{remember(record);navigate('reader',{record})};
+window.openReader=record=>{
+  remember(record);
+  navigate('reader',{record,trackSeen:!portalPages.has(deskMode.page)&&deskMode.page!=='subscriptions'});
+};
 window.addEventListener('popstate',e=>{
   snapshot();
   if(e.state&&sessionPages.has(e.state.id))showPage(e.state,true);
   else fromURL();
 });
 function fromURL(){
-  const hash=location.hash.slice(1),pmid=hash.match(/^read=(\d{5,9})$/)?.[1];
+  const hash=location.hash.slice(1);
   if(!hash&&document.body.dataset.start==='tools'){navigate('tools',{},true);return}
   if(hash.startsWith('manual/')){navigate('manual',{guide:PlantManual.validKey(hash.slice(7))},true);return}
   if(hash.startsWith('papers?')){navigate('papers',{shared:hash.slice(7),run:true},true);return}
-  if(pmid){
-    const target=frontier.lookup({pmid})||labPapers.find(r=>r.pmid===pmid)||readingList.all().find(r=>r.pmid===pmid);
-    if(target){navigate('home',{},true);openReader(target);}
-    else navigate('papers',{q:pmid,run:true},true);
-  }else navigate(Object.hasOwn(names,hash)&&hash!=='reader'?hash:'home',{},true);
+  const namedQuery=hash.match(/^(news|structure|protein)\?(.*)$/);
+  if(namedQuery){
+    const [,page,shared]=namedQuery,q=new URLSearchParams(shared).get('q')?.slice(0,380)||'';
+    navigate(page,{q,shared,run:!!q},true);return;
+  }
+  let readerId='';
+  if(hash.startsWith('read=')){
+    try{readerId=decodeURIComponent(hash.slice(5));}catch{}
+  }
+  const pmid=readerId.match(/^\d{5,9}$/)?.[0],doi=PlantDiscovery.validDoi(readerId);
+  if(pmid||doi){
+    const matches=r=>pmid?r.pmid===pmid:PlantDiscovery.validDoi(r.doi)===doi;
+    const target=frontier.lookup({pmid,doi})||labPapers.find(matches)||readingList.all().find(matches)||
+      PlantNews.catalog().papers.find(p=>matches(p.record))?.record;
+    if(target){
+      // Register the direct-link return location without initializing the workbench.
+      const state={id:++serial,page:'home'};
+      sessionPages.set(state.id,{});
+      history.replaceState(state,'',pageHashes.home);
+      remember(target);navigate('reader',{record:target,trackSeen:false});
+    }else navigate('papers',{q:readerId,run:true},true);
+    return;
+  }
+  navigate(Object.hasOwn(names,hash)&&hash!=='reader'?hash:hash?'home':'portal',{},true);
 }
 const wide=matchMedia('(min-width:1120px)'),phone=matchMedia('(max-width:767px)');
 let selectedKey,inspected,disposeInspector;
@@ -280,7 +351,7 @@ function selectPaper(index,keyboard=false){
 }
 const fullHint=$('#keywords').placeholder;
 function sizeDrawer(){
-  $('#keywords').placeholder=phone.matches?'关键词、DOI 或 PMID':fullHint;
+  $('#keywords').placeholder=phone.matches?'关键词、DOI、PMID 或 PDB':fullHint;
   $('#railDrawer').open=!phone.matches;
   $('#channels').setAttribute('aria-orientation',phone.matches?'horizontal':'vertical');
 }
@@ -293,9 +364,39 @@ $('#featured').addEventListener('click',e=>{
   if(title)selectPaper(+title.dataset.read);
 });
 document.addEventListener('click',e=>{
+  if(!$('#mainSearch').contains(e.target))hideSearch();
   const b=e.target.closest('a,button');
   if(!b)return;
   const d=b.dataset;
+  if(d.mpHealth!==undefined){PlantNews.health();return;}
+  if(d.mpSearch!==undefined){searchFromPortal(d.mpSearch);return;}
+  if(d.mpDetail!==undefined||d.mpRead!==undefined||d.mpPin!==undefined||d.mpIcs!==undefined||d.mpMeeting!==undefined){
+    const item=PlantNews.get(d.mpDetail??d.mpRead??d.mpPin??d.mpIcs??d.mpMeeting);
+    if(!item)return;
+    const fromSearch=searchPop.contains(b);
+    if(fromSearch){
+      $('#keywords').focus({preventScroll:true});
+      hideSearch();
+    }
+    if(d.mpDetail!==undefined)PlantNews.dossier(item);
+    if(d.mpRead!==undefined){if(dialog.open)dialog.close();openReader(item.record);}
+    if(d.mpPin!==undefined){
+      if(item.kind==='paper')readingList.toggle(item.record);else PlantNews.toggleBookmark(item.id);
+    }
+    if(d.mpIcs!==undefined&&item.event)frontier.downloadText(item.id.replace(':','-')+'.ics',PlantCalendar.ics(item.event),'text/calendar;charset=utf-8');
+    if(d.mpMeeting!==undefined){
+      const checked=b.getAttribute('aria-pressed')!=='true';
+      if(frontier.toggleCompare(item.record,checked))PlantMorning.syncMeeting();
+    }
+    return;
+  }
+  if(d.mpMeetingExport!==undefined){
+    const rows=frontier.getCompareSelection(), date=PlantCalendar.dayAt(Date.now());
+    if(rows.length)frontier.downloadText('PlantKit-组会提纲-'+date+'.md',PlantStudio.exportGroupMeetingMarkdown(
+      rows,frontier.getValidDigestsMap(rows),readingList.all(),{date}),'text/markdown;charset=utf-8');
+    return;
+  }
+  PlantMorning.portalAction(b);
   if(d.guide!==undefined){
     if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
     e.preventDefault();openGuide(d.guide);return;
@@ -310,9 +411,12 @@ document.addEventListener('click',e=>{
     if(!b.href)navigate(d.guideUse==='paper'?'papers':d.guideUse);
     return;
   }
-  if(d.page){e.preventDefault();navigate(d.page)}
-  if(d.pdb){e.preventDefault();e.stopPropagation();plantSearch('structure',d.pdb);return}
-  if(d.uniprot){e.preventDefault();e.stopPropagation();plantSearch('protein',d.uniprot);return}
+  if(d.page){
+    if(b.href&&(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0))return;
+    e.preventDefault();navigate(d.page);
+  }
+  if(d.pdb){e.preventDefault();e.stopPropagation();if(dialog.open)dialog.close();plantSearch('structure',d.pdb);return}
+  if(d.uniprot){e.preventDefault();e.stopPropagation();if(dialog.open)dialog.close();plantSearch('protein',d.uniprot);return}
   if(d.area)runLiterature({topic:Number(d.area),scope:$('#scopeLab').checked});
   if(d.search)runLiterature({q:d.search,scope:$('#scopeLab').checked});
   if(d.engine)plantSearch(d.engine,$('#cross').value.trim());
@@ -324,11 +428,24 @@ document.addEventListener('click',e=>{
   }
 });
 document.addEventListener('keydown',e=>{
-  if(dialog.open||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.closest('input,select,textarea,dialog,[contenteditable]')||deskMode.page!=='home')return;
-  if(e.key==='/'){e.preventDefault();$('#keywords').focus();return}
+  if(e.key==='Escape'&&!searchPop.hidden){
+    $('#keywords').focus();hideSearch();return;
+  }
+  if(dialog.open||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.closest('input,select,textarea,dialog,[contenteditable]'))return;
+  if(e.key==='/'&&(deskMode.page==='home'||portalPages.has(deskMode.page))){e.preventDefault();$('#keywords').focus();return}
+  if(deskMode.page!=='home')return;
   const step={j:1,ArrowDown:1,k:-1,ArrowUp:-1}[e.key];
   if(!step||!wide.matches||!inspected)return;
   e.preventDefault();
   selectPaper(lists.featured.indexOf(inspected)+step,true);
 });
+document.addEventListener('load',e=>{
+  if(e.target.matches?.('.mp-plate-media img'))e.target.parentElement.classList.add('has-image');
+},true);
+document.addEventListener('error',e=>{
+  if(e.target.matches?.('.mp-plate-media img')){
+    e.target.parentElement.classList.remove('has-image');
+    e.target.remove();
+  }
+},true);
 render();libraryUpdate();fromURL();

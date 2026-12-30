@@ -38,6 +38,90 @@ await call('Page.addScriptToEvaluateOnNewDocument',{source:`
 `});
 await size(1440,960);
 await call('Page.navigate',{url:require('url').pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href});
+await wait("location.hash==='#portal'&&!!document.querySelector('.mp-masthead')");
+assert(await js(`!localStorage.getItem('plantkit:seen:v1')&&
+ ['.mp-masthead','.mp-lead','.mp-wire','#mpReads','#mpPeers','#mpCalendar','#mpStructures','#mpToolsRadar'].every(
+   selector=>$('#portalPage '+selector).offsetWidth>0)
+ &&$$('.mp-wire-item').length>=6&&$$('.mp-read-item').length>=3&&$$('.mp-cal-item').length>=1
+ &&!!$('.mp-struct-evidence.is-exp')&&!!$('.mp-struct-evidence.is-pred')`),'portal sections, research evidence and unchanged visit baseline');
+assert(await js(`(()=> {
+ const art=$('.mp-lead-figure-btn .mp-plate-media'), image=$('img',art);
+ image?.dispatchEvent(new Event('error'));
+ return !art.classList.contains('has-image')&&!!$('svg polyline',art);
+})()`),'Offline lead plate uses real coordinate projection');
+for(const width of [340,360,375,390,414,480,600,760,768,900,1020,1024,1119,1120,1280,1440]){
+ await size(width,960);
+ assert(await js("document.documentElement.scrollWidth<=innerWidth"),'portal horizontal fit '+width);
+}
+await click('.mp-wire-tabs [data-mp-wire="AI 科研"]');
+assert(await js("$$('.mp-wire-item').length>=5&&$('.mp-wire-list').innerText.includes('Zotero')"));
+await click('.mp-wire-title');
+assert(await js(`dialog.open&&!!$('.mp-dossier')&&!!$('.mp-dossier a[href^="https:"]')`));
+await click('.mp-dossier [data-mp-pin]');
+assert.equal(await js("$('#savedNum').textContent"),'1');
+await click('#dismiss');
+await click('#shelf');
+assert(await js("location.hash==='#saved'&&!$('.mp-saved-extra').hidden&&!$('.mp-saved-extra .lit-paper')"));
+await click('.mp-saved-extra [data-mp-pin]');
+assert(await js("$('.mp-saved-extra').hidden&&$('#savedNum').hidden"));
+await js('history.back()');await wait("location.hash==='#portal'");
+await click('#mpReads [data-mp-pin]');
+assert.equal(await js("$('#savedNum').textContent"),'1');
+await click('#mpReads [data-mp-pin]');
+assert(await js("$('#savedNum').hidden"));
+await js(`window.portalDownloads=[];
+ window.originalPortalAnchorClick=HTMLAnchorElement.prototype.click;
+ HTMLAnchorElement.prototype.click=async function(){
+   if(!this.download)return originalPortalAnchorClick.call(this);
+   const blob=await (await fetch(this.href)).blob();
+   portalDownloads.push({name:this.download,type:blob.type,body:await blob.text()});
+ };`);
+await click('[data-mp-meeting]');
+assert(await js("frontier.getCompareSelection().length===1&&!$('[data-mp-meeting-export]').disabled"));
+await click('[data-mp-meeting-export]');
+await wait("portalDownloads.some(file=>file.type.startsWith('text/markdown')&&file.body.includes('组会文献汇报提纲'))");
+await click('[data-mp-meeting]');
+await click('#mpReads [data-mp-read]');
+await wait("location.hash.startsWith('#read')&&!$('#readerPage').hidden");
+assert(await js("!localStorage.getItem('plantkit:seen:v1')"));
+await click('#backResults');await wait("location.hash==='#portal'");
+await click('#mpCalendar [data-mp-calendar=month]');
+assert(await js("$('#mpCalendar [data-mp-calendar=month]').ariaPressed==='true'"));
+await click('#mpCalendar [data-mp-pin]');
+await click('#mpCalendar [data-mp-calendar=saved]');
+assert.equal(await js("$$('.mp-cal-item').length"),1);
+await click('#mpCalendar [data-mp-ics]');
+await wait("portalDownloads.some(file=>file.name.endsWith('.ics')&&file.type.startsWith('text/calendar')&&file.body.includes('BEGIN:VEVENT'))");
+await click('#mpCalendar [data-mp-pin]');
+assert(await js("!$('.mp-cal-item')&&$('#savedNum').hidden"));
+await click('#mpStructures [data-mp-structure=pred]');
+assert(await js("!!$('.mp-struct-evidence.is-pred')&&!$('.mp-struct-evidence.is-exp')&&!!$('.mp-struct-plate svg[aria-label]')"));
+await click('#mpStructures [data-mp-structure=exp]');
+assert(await js("!!$('.mp-struct-evidence.is-exp')&&!$('.mp-struct-evidence.is-pred')"));
+await click('#openMorningRoute');
+await wait("location.hash==='#morning'&&!!$('.mp-edition-paper')");
+await click('[data-mp-edition-mode=detail]');
+assert(await js("$('[data-mp-edition-mode=detail]').ariaPressed==='true'"));
+await click('[data-mp-edition-export]');
+await wait("portalDownloads.some(file=>file.type.startsWith('text/markdown')&&file.body.includes('植研集科研早报'))");
+await call('Input.dispatchKeyEvent',{type:'keyDown',key:'/'});
+assert(await js("document.activeElement===$('#keywords')"));
+await js("$('#keywords').value='HAK5';$('#keywords').dispatchEvent(new Event('input'))");
+assert(await js("!$('#portalSearchPop').hidden&&$('#portalSearchPop').innerText.includes('蛋白结构')"));
+await click('#portalSearchPop [data-mp-search=news]');
+await wait("location.hash.startsWith('#news?q=')&&!!$('.mp-stream-item')");
+assert(await js("!$('#newsPage').hidden&&$('.mp-news-searchbar input').value==='HAK5'&&!!$('.mp-news-rail')"));
+await js('history.back()');await wait("location.hash==='#morning'");
+await js('history.forward()');await wait("location.hash.startsWith('#news?q=')");
+await click('nav [data-page=portal]');
+await click('#openPersonalize');
+await wait("location.hash==='#subscriptions'&&!!$('#mpAddFollow')");
+await js("$('#mpAddFollow input[name=name]').value='QA institution';$('#mpAddFollow').requestSubmit()");
+assert(await js("PlantSubscriptions.following().some(item=>item.name==='QA institution')"));
+await js("$$('#mpAddFollow + .mp-sub-list [data-remove-follow]').at(-1).click()");
+assert(await js("!PlantSubscriptions.following().some(item=>item.name==='QA institution')&& !localStorage.getItem('plantkit:seen:v1')"));
+await js('HTMLAnchorElement.prototype.click=originalPortalAnchorClick');
+await click('nav [data-page=home]');
 await wait("!!document.querySelector('#featured .front-card')");await delay(220);
 
 const key=key=>call('Input.dispatchKeyEvent',{type:'keyDown',key});

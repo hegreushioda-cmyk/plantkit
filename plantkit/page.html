@@ -6,14 +6,14 @@
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="追踪生物固氮、胞外信号和酶的作用机制领域的新论文和预印本，浏览摘要，收藏、筛选和导出文献。">
-<title>植研集 PlantKit · 植物分子文献与研究工具</title>
+<title>植研集 PlantKit · 植物科学科研资讯与文献工作台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23136b47' d='M5 33Q1 2 36 3Q38 34 10 34L30 9Z'/%3E%3C/svg%3E">
 <style>/* css */</style>
 </head>
 <body>
 <header class="site-head" id="top">
  <div class="wrap navbar">
-   <a class="brand" href="#home" data-page="home" aria-label="植研集首页">
+   <a class="brand" href="#portal" data-page="portal" aria-label="植研集首页">
     <svg viewBox="0 0 42 42" fill="none" aria-hidden="true">
       <path d="M19 39C3 37 .7 23 3 10c16 3 22 13 16 29Z" fill="#58a462"/>
       <path d="M17.5 35Q9 6 38 2C41 24 33 34 17.5 35" fill="#136541"/>
@@ -25,24 +25,29 @@
     </svg>
     植研集<span>PlantKit</span>
    </a>
-
-      <form id="mainSearch" role="search">
-        <select aria-label="检索范围" id="corpus"><option value="all">全部文献</option><option value="lab">课题组论文</option></select>
-        <input id="keywords" aria-label="文献关键词" autocomplete="off" maxlength="380" placeholder="搜索关键词、标题、DOI 或 PMID（按 / 聚焦）">
-        <button class="primary" aria-label="检索文献"><i data-icon="search"></i></button>
-      </form>
    <nav aria-label="主导航">
-     <button data-page="home" aria-pressed="true">工作台</button>
-     <button data-page="papers">深度检索</button>
+     <button data-page="portal" aria-pressed="true">首页</button>
+     <button data-page="news">科研资讯</button>
+     <button data-page="home">文献工作台</button>
      <button data-page="protein">蛋白结构</button>
-     <button data-page="tools">工具库</button>
+     <button data-page="tools">科研工具</button>
      <button data-page="notes">笔记</button>
    </nav>
-   <button id="shelf" data-page="saved"><i data-icon="bookmark"></i>我的文献<span id="savedNum" hidden></span></button>
+   <form id="mainSearch" role="search">
+     <select aria-label="检索范围" id="corpus"><option value="all">全部文献</option><option value="lab">课题组论文</option></select>
+     <input id="keywords" aria-label="搜索资讯与文献" aria-controls="portalSearchPop" autocomplete="off" maxlength="380" placeholder="搜索资讯、论文、DOI、PDB（按 / 聚焦）">
+     <button class="primary" aria-label="检索"><i data-icon="search"></i></button>
+     <div id="portalSearchPop" class="mp-search-pop" hidden></div>
+   </form>
+   <button id="shelf" data-page="saved"><i data-icon="bookmark"></i><span>我的收藏</span><span id="savedNum" hidden></span></button>
  </div>
 </header>
 <main class="wrap" id="main">
- <div id="homePage" class="pane">
+ <div id="portalPage" class="pane"></div>
+ <div id="morningPage" class="pane" hidden></div>
+ <div id="newsPage" class="pane" hidden></div>
+ <div id="subscriptionsPage" class="pane" hidden></div>
+ <div id="homePage" class="pane" hidden>
   <div class="workspace">
     <aside class="ws-rail" aria-label="研究导航">
       <div class="rail-top"><div id="channels" role="tablist" aria-label="切换前沿板块"></div></div>

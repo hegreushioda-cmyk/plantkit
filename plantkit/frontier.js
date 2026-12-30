@@ -534,6 +534,7 @@ const frontier=(()=>{
     return fresh;
   }
   function draw(resetSelection=false){
+    if(deskMode.page!=='home')return;
     if(onlyNew&&!data.rows.some(isNew))onlyNew=false;
     const fresh=visitStatus();
     const id=onlyNew?'new':deskMode.feed,lab=id==='lab',history=id==='history',allTime=lab||history||onlyNew;
@@ -682,7 +683,7 @@ const frontier=(()=>{
     draw,shortJournal,markSeen,visitStatus,select,lookup,panel,versions,digest,
     getProfile:()=>profile,setFeedback,toggleFeedback,openProfile,
     getAllRows:()=>data.rows,getValidDigestsMap,openCompare,downloadText,
-    renderCompareBar,getCompareSelection:()=>[...compareMap.values()],
+    renderCompareBar,toggleCompare,getCompareSelection:()=>[...compareMap.values()],
     getSnapshot:()=>snapshot,isBrowserRefreshed:()=>browserRefreshed,
     openBriefing:()=>globalThis.PlantBriefing?.open?.(getBriefingContext()),
     syncBriefingBadge

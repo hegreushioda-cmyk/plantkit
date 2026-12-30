@@ -1,0 +1,617 @@
+{
+  "checked": "2026-12-30",
+  "sources": [
+    {
+      "name": "学术机会公告",
+      "checked": "2026-12-30",
+      "url": "https://aspb.org/meetings-events/"
+    },
+    {
+      "name": "Protein Data Bank in Europe",
+      "checked": "2026-12-30",
+      "url": "https://www.ebi.ac.uk/pdbe/news"
+    },
+    {
+      "name": "AlphaFold DB",
+      "checked": "2026-12-30",
+      "url": "https://alphafold.ebi.ac.uk/entry/Q9M7K4"
+    },
+    {
+      "name": "华中农业大学",
+      "checked": "2026-12-30",
+      "url": "https://lst.hzau.edu.cn/info/1022/34361.htm"
+    }
+  ],
+  "events": [
+    {
+      "id": "cal:iitkgp-placbio-abstract",
+      "type": "会议摘要投稿截止",
+      "kind": "deadline",
+      "precision": "day",
+      "start": "2026-12-31",
+      "zone": "Asia/Kolkata",
+      "source": "IIT Kharagpur",
+      "title": "PLACBIO 2027 摘要与晚期注册截止",
+      "summary": "印度理工学院卡拉格普尔分校公布了晚期注册和摘要提交的共同截止日。",
+      "url": "https://erp.iitkgp.ac.in/CEP/getbrochure.htm?course_code=4441"
+    },
+    {
+      "id": "cal:ceplas-postdoc",
+      "type": "科研岗位招聘",
+      "kind": "deadline",
+      "precision": "day",
+      "start": "2027-01-04",
+      "zone": "Europe/Berlin",
+      "source": "马克斯·普朗克植物育种研究所",
+      "title": "植物发育生物学博士后申请截止",
+      "summary": "比较发育与遗传学部门招募博士后，研究涉及单细胞分析与植物发育。",
+      "url": "https://www.ceplas.eu/fileadmin/user_upload/Training-and-Careers/Stellenangebote/Postdoc_single_cell_2026.pdf"
+    },
+    {
+      "id": "cal:oxford-funding",
+      "type": "奖学金申请",
+      "kind": "deadline",
+      "precision": "day",
+      "start": "2027-01-06",
+      "zone": "Europe/London",
+      "source": "牛津大学生物学系",
+      "title": "牛津生物学 DPhil 奖学金评审申请节点",
+      "summary": "2027/28 入学申请需在该日期前提交，才能纳入该轮奖学金资助考虑。请核对各项目资格。",
+      "url": "https://biology2.web.ox.ac.uk/dphil"
+    },
+    {
+      "id": "cal:aspb-oral",
+      "type": "会议摘要投稿截止",
+      "kind": "deadline",
+      "precision": "day",
+      "start": "2027-01-08",
+      "zone": "America/Denver",
+      "source": "ASPB",
+      "title": "Plant Biology 2027 口头报告摘要截止",
+      "summary": "面向希望参与同期研讨会口头报告评选的独立摘要。海报有单独的截止日期。",
+      "url": "https://plantbiology.aspb.org/submit-a-proposal-or-abstract/"
+    },
+    {
+      "id": "cal:cranfield-potato",
+      "type": "科研岗位招聘",
+      "kind": "deadline",
+      "precision": "day",
+      "start": "2027-01-17",
+      "zone": "Europe/London",
+      "source": "克兰菲尔德大学",
+      "title": "马铃薯休眠研究员岗位申请截止",
+      "summary": "研究包括马铃薯采后存储、块茎生理和休眠转变。",
+      "url": "https://jobs.cranfield.ac.uk/vacancy/research-fellow-in-plant-science-624808.html"
+    },
+    {
+      "id": "cal:purdue-rojas",
+      "type": "校内学术讲座",
+      "kind": "event",
+      "precision": "instant",
+      "start": "2027-01-20T15:30:00-05:00",
+      "zone": "America/Indiana/Indianapolis",
+      "source": "普渡大学植物学与植物病理学系",
+      "title": "普渡校内研究讲座：Juan Diego Rojas Gutierrez",
+      "summary": "植物学与植物病理学系线下系列讲座，地点 WSLR 116。",
+      "url": "https://ag.purdue.edu/department/btny/seminars.html"
+    },
+    {
+      "id": "cal:nph-timing-abstract",
+      "type": "会议摘要投稿截止",
+      "kind": "deadline",
+      "precision": "day",
+      "start": "2027-01-25",
+      "zone": "Europe/London",
+      "source": "New Phytologist Foundation",
+      "institution": "John Innes Centre",
+      "title": "光合生物的生物节律研讨会：摘要与差旅资助截止",
+      "summary": "第 49 届 New Phytologist Symposium 的摘要和差旅资助申请在同一日截止。",
+      "url": "https://www.newphytologist.org/news/biological-timing-in-photosynthetic-organisms-registration-and-abstract-submission-open"
+    },
+    {
+      "id": "cal:epso-phd",
+      "type": "博士生专项资助",
+      "kind": "deadline",
+      "precision": "day",
+      "start": "2027-01-31",
+      "zone": "Europe/Brussels",
+      "source": "EPSO",
+      "title": "EPSO 青年植物科学家奖博士生申请截止",
+      "summary": "面向符合 EPSO 机构资格的博士生，资助包含会议注册和限额差旅费用。",
+      "url": "https://epsoweb.org/wp-content/uploads/2026/11/26_11_03_EPSO_Young-Plant-Scientists-Award-2027_Call.pdf"
+    },
+    {
+      "id": "cal:royal-exchange",
+      "type": "海外交流机会",
+      "kind": "deadline",
+      "precision": "day",
+      "start": "2027-03-11",
+      "zone": "Europe/London",
+      "source": "英国皇家学会",
+      "title": "International Exchanges 全球第一轮申请截止",
+      "summary": "支持英国研究人员与海外团队互访或单向访问。该轮于 2027 年 1 月 14 日开放。",
+      "url": "https://www.royalsociety.org/grants/international-exchanges/"
+    },
+    {
+      "id": "cal:nph-timing",
+      "type": "国内外学术会议",
+      "kind": "event",
+      "precision": "day",
+      "start": "2027-05-24",
+      "end": "2027-05-27",
+      "zone": "Europe/London",
+      "source": "New Phytologist Foundation",
+      "institution": "John Innes Centre",
+      "title": "光合生物的生物节律研讨会",
+      "summary": "在英国诺里奇 John Innes Centre 举办，讨论从分子节律到生态系统的生物计时机制。",
+      "url": "https://www.newphytologist.org/news/biological-timing-in-photosynthetic-organisms-registration-and-abstract-submission-open"
+    },
+    {
+      "id": "cal:aspb-poster",
+      "type": "会议摘要投稿截止",
+      "kind": "deadline",
+      "precision": "day",
+      "start": "2027-06-30",
+      "zone": "America/Denver",
+      "source": "ASPB",
+      "title": "Plant Biology 2027 现场海报摘要截止",
+      "url": "https://plantbiology.aspb.org/submit-a-proposal-or-abstract/"
+    },
+    {
+      "id": "cal:ismpmi",
+      "type": "国内外学术会议",
+      "kind": "event",
+      "precision": "day",
+      "start": "2027-07-18",
+      "end": "2027-07-22",
+      "zone": "Asia/Seoul",
+      "source": "IS-MPMI",
+      "title": "第 22 届国际植物–微生物分子互作大会",
+      "summary": "在韩国济州举行，设有植物免疫、植物及微生物互作等主题。",
+      "url": "https://ismpmi.org/events/2027-is-mpmi-congress/"
+    },
+    {
+      "id": "cal:aspb-meeting",
+      "type": "国内外学术会议",
+      "kind": "event",
+      "precision": "day",
+      "start": "2027-07-31",
+      "end": "2027-08-03",
+      "zone": "America/Denver",
+      "source": "ASPB",
+      "title": "Plant Biology 2027 美国植物生物学会年会",
+      "summary": "会议在美国新墨西哥州阿尔伯克基举办。",
+      "url": "https://aspb.org/meetings-events/"
+    }
+  ],
+  "stories": [
+    {
+      "id": "news:hzau-screw",
+      "title": "华中农大徐曙彤团队解析 SCREW 激活免疫受体的机制",
+      "date": "2026-09-30",
+      "source": "华中农业大学",
+      "category": "同行动态",
+      "status": "机构新闻",
+      "directions": [
+        "植物小肽与受体",
+        "植物信号传递"
+      ],
+      "identities": [
+        {
+          "name": "Shutong Xu",
+          "orcid": "0000-0002-9894-1735",
+          "institution": "华中农业大学"
+        }
+      ],
+      "summary": "团队解析了拟南芥 NUT–SCREW1–BAK1 复合物，并用生化和功能实验检验二硫键稳定的小肽构象对复合物组装的影响。",
+      "url": "https://lst.hzau.edu.cn/info/1022/34361.htm"
+    },
+    {
+      "id": "news:nph-timing",
+      "title": "光合生物节律研讨会开放摘要和差旅资助申请",
+      "date": "2026-10-19",
+      "source": "New Phytologist Foundation",
+      "category": "学术机会",
+      "status": "机构新闻",
+      "directions": [
+        "植物分子生物学"
+      ],
+      "identities": [
+        {
+          "institution": "John Innes Centre"
+        }
+      ],
+      "summary": "研讨会定于 2027 年 5 月在诺里奇举行，摘要和差旅申请截至 2027 年 1 月 25 日。",
+      "url": "https://www.newphytologist.org/news/biological-timing-in-photosynthetic-organisms-registration-and-abstract-submission-open"
+    },
+    {
+      "id": "news:nagoya-co2",
+      "title": "名古屋大学发布气孔二氧化碳感知的结构研究",
+      "date": "2026-12-11",
+      "source": "名古屋大学",
+      "category": "同行动态",
+      "status": "机构新闻",
+      "directions": [
+        "植物信号传递",
+        "蛋白质结构生物学"
+      ],
+      "identities": [
+        {
+          "name": "Yohei Takahashi",
+          "institution": "Nagoya University"
+        }
+      ],
+      "summary": "研究团队说明了碳酸氢根如何参与 HT1–MPK4 复合物形成，以及该事件如何与气孔关闭相连。",
+      "url": "https://www.nagoya-u.ac.jp/researchinfo/result/upload_images/20261211_itbm.pdf"
+    }
+  ],
+  "tools": [
+    {
+      "id": "tool:pymol-32",
+      "title": "PyMOL 3.2 提供基于 Python 3.14 的安装包",
+      "date": "2026-12-03",
+      "source": "Schrödinger",
+      "tool": "PyMOL",
+      "mark": "pymol",
+      "version": "3.2.0",
+      "status": "软件更新",
+      "summary": "官方发布 PyMOL 3.2.0，并列出 Python 3.14 安装包。",
+      "impact": "迁移现有作图流水线时，先检查依赖该 Python 环境的插件与批处理脚本。",
+      "url": "https://pymol.org/",
+      "manual": "pymol"
+    },
+    {
+      "id": "tool:uniprot-2026-02",
+      "title": "UniProtKB 调整蛋白组收录范围",
+      "date": "2026-06-10",
+      "source": "UniProt",
+      "tool": "UniProt",
+      "mark": "uniprot",
+      "version": "2026_02",
+      "status": "数据库公告",
+      "summary": "新版本以参考蛋白组为主体，并保留一部分具实验或生物学价值的记录。移除条目可通过 UniParc 查询。",
+      "impact": "复用旧的 UniProtKB 编号时检查当前映射，必要时到 UniParc 检索原始序列。",
+      "url": "https://www.uniprot.org/release-notes/2026-06-10-release",
+      "manual": "uniprot"
+    },
+    {
+      "id": "tool:pdb-ids",
+      "title": "wwPDB 公布扩展 PDB ID 与档案切换日程",
+      "date": "2026-07-21",
+      "source": "PDBe / wwPDB",
+      "tool": "RCSB PDB / wwPDB",
+      "mark": "pdb",
+      "version": "2027-07-21",
+      "status": "数据库公告",
+      "summary": "自 2027 年 7 月 21 日起，OneDep 仅签发 12 字符扩展 ID；新提交条目转向 PDBx/mmCIF 与 PDBML 发布。",
+      "impact": "更新只接受四字符 PDB ID 的解析器和下载路径，优先验证 mmCIF 工作流。",
+      "url": "https://www.ebi.ac.uk/pdbe/news/big-pdb-changes-are-one-year-away-extended-pdb-ids-pdb-beta-archive-and-pdbxmmcif",
+      "manual": "pdb"
+    },
+    {
+      "id": "tool:afdb-complexes",
+      "title": "AlphaFold DB 补充异源二聚体预测",
+      "date": "2026-05-19",
+      "source": "EMBL-EBI",
+      "tool": "AlphaFold DB",
+      "mark": "afdb",
+      "version": "复合物库",
+      "status": "数据库公告",
+      "summary": "在三月首批复合物模型基础上，五月补充近八万种高置信度异源二聚体预测。",
+      "impact": "可用于挑选候选互作，判断界面时应检查预测置信度，再与实验数据对照。",
+      "url": "https://www.ebi.ac.uk/about/news/technology-and-innovation/first-complexes-alphafold-database/",
+      "manual": "afdb"
+    },
+    {
+      "id": "tool:zotero-8",
+      "title": "Zotero 8 合并引文插入窗口",
+      "date": "2026-01-22",
+      "source": "Zotero",
+      "tool": "Zotero",
+      "mark": "zotero",
+      "version": "8.0",
+      "status": "软件更新",
+      "summary": "新版使用统一窗口插入引文或笔记，并可直接搜索 PDF 批注。",
+      "impact": "写作时可以在文献库和批注之间切换，升级后可核对插件兼容性。",
+      "url": "https://www.zotero.org/support/8.0_changelog",
+      "manual": "zotero"
+    },
+    {
+      "id": "tool:chimerax-1101",
+      "title": "ChimeraX 1.10.1 修正 TIFF 堆栈和表面着色",
+      "date": "2025-07-24",
+      "source": "UCSF RBVI",
+      "tool": "ChimeraX",
+      "mark": "structure",
+      "version": "1.10.1",
+      "status": "软件更新",
+      "summary": "维护版本修正二维 TIFF 堆栈的读取错误，以及体数据值超出色图范围时的表面着色。",
+      "impact": "用体数据制作图件时，可以复查超出色图范围的区域颜色，并重试此前读取失败的 TIFF 堆栈。",
+      "url": "https://github.com/RBVI/ChimeraX/releases/tag/v1.10.1",
+      "manual": "structure"
+    }
+  ],
+  "papers": [
+    {
+      "doi": "10.1126/science.aei5238",
+      "source": "MED",
+      "title": "Structural basis of CO2/HCO3- perception by plant protein kinase heterodimer.",
+      "journalTitle": "Science",
+      "firstPublicationDate": "2026-12-10",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Hosaka T, Ohyama T, Kasera M, Takeuchi K, Ishizuka-Katsura Y, Shi X, Ito K, Nakano K, Watanabe C, Kukimoto-Niino M, Schroeder JI, Chang G, Honma T, Shirouzu M, Takahashi Y.",
+      "pmid": "43165623",
+      "isOpenAccess": "N",
+      "pubYear": "2026"
+    },
+    {
+      "doi": "10.1126/sciadv.abq6161",
+      "source": "MED",
+      "title": "Stomatal CO2/bicarbonate sensor consists of two interacting protein kinases, Raf-like HT1 and non-kinase-activity requiring MPK12/MPK4.",
+      "journalTitle": "Science Advances",
+      "firstPublicationDate": "2022-12-07",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Takahashi Y, Bosmans KC, Hsu PK, Paul K, Seitz C, Yeh CY, Wang YS, Yarmolinsky D, Sierla M, Vahisalu T, McCammon JA, Kangasjärvi J, Zhang L, Kollist H, Trac T, Schroeder JI.",
+      "pmcid": "PMC9728965",
+      "pmid": "36475789",
+      "isOpenAccess": "Y",
+      "pubYear": "2022"
+    },
+    {
+      "doi": "10.1111/nph.18913",
+      "source": "MED",
+      "title": "MPK12 in stomatal CO2 signaling: function beyond its kinase activity.",
+      "journalTitle": "New Phytologist",
+      "firstPublicationDate": "2023-04-22",
+      "flags": [
+        "评论"
+      ],
+      "authorString": "Yeh CY, Wang YS, Takahashi Y, Kuusk K, Paul K, Arjus T, Yadlos O, Schroeder JI, Ilves I, Garcia-Sosa AT, Kollist H.",
+      "pmcid": "PMC10247450",
+      "pmid": "36978283",
+      "isOpenAccess": "N",
+      "pubYear": "2023"
+    },
+    {
+      "doi": "10.1016/j.molp.2026.12.002",
+      "source": "MED",
+      "title": "AI-guided discovery of a novel ATP/ADP binding domain in plant HAK transporters.",
+      "journalTitle": "Molecular Plant",
+      "firstPublicationDate": "2026-12-08",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Yang F, Xia R, Li B, Wang Q, Yang J, Lu Y, Xu X, Fu P, Zhou J, Jia Y, Wen H, Zhu S, Yang G.",
+      "pmid": "43155992",
+      "isOpenAccess": "N",
+      "pubYear": "2026"
+    },
+    {
+      "doi": "10.1016/j.molp.2026.08.017",
+      "source": "MED",
+      "title": "Structural insights into the transport and gating mechanisms of the plant high-affinity K+ transporter AtHAK5.",
+      "journalTitle": "Molecular Plant",
+      "firstPublicationDate": "2026-08-20",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Wang C, Wang X, Qu Y, Shen H.",
+      "pmid": "42625367",
+      "isOpenAccess": "N",
+      "pubYear": "2026"
+    },
+    {
+      "doi": "10.1038/s41477-026-02377-7",
+      "source": "MED",
+      "title": "Disulfide-bond-driven neck-ring-like conformation mediates SCREW recognition in plant immunity.",
+      "journalTitle": "Nature Plants",
+      "firstPublicationDate": "2026-09-17",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Wang Z, Wan L, Tang S, Wang X, Yang Y, Wu H, Zhang S, Yu X, Xu S.",
+      "pmid": "42754653",
+      "isOpenAccess": "N",
+      "pubYear": "2026"
+    },
+    {
+      "doi": "10.1038/s41477-026-02376-8",
+      "source": "MED",
+      "title": "Cross-ribbon conformation defines peptide recognition in SCREW/CTNIP-NUT/HSL3 signalling.",
+      "journalTitle": "Nature Plants",
+      "firstPublicationDate": "2026-09-17",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Wei X, Yao M, Zhao P, Zhang X, Zhang K, Hu W, Shi J, Guo S, Li R, Wang W, Xu Y, Guo S, Xu HE, Song CP.",
+      "pmid": "42754654",
+      "isOpenAccess": "N",
+      "pubYear": "2026"
+    },
+    {
+      "doi": "10.1038/s41477-026-02380-y",
+      "source": "MED",
+      "title": "A disulfide bond sculpts the CTNIP4 phytocytokine fold for recognition by the receptor kinase HSL3.",
+      "journalTitle": "Nature Plants",
+      "firstPublicationDate": "2026-09-17",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Jiménez-Sandoval P, Johanndrees O, Snoeck S, Harshith CY, Omary M, Broyart C, Rhodes J, Bender KW, Zipfel C, Santiago J.",
+      "pmcid": "PMC13585564",
+      "pmid": "42754655",
+      "isOpenAccess": "Y",
+      "pubYear": "2026"
+    },
+    {
+      "doi": "10.1093/plcell/koag161",
+      "source": "MED",
+      "title": "Structural basis of NSP1-NSP2 heterodimerization and its regulatory mechanism in legume nodulation.",
+      "journalTitle": "The Plant Cell",
+      "firstPublicationDate": "2026-06-01",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Wan L, He C, Xue C, Chen H, Mao X, Peng Y, Lian X, Wang X, Xu S.",
+      "pmid": "42262896",
+      "isOpenAccess": "N",
+      "pubYear": "2026"
+    },
+    {
+      "doi": "10.1038/s41477-024-01836-3",
+      "source": "MED",
+      "title": "Mechanistic study of SCOOPs recognition by MIK2-BAK1 complex reveals the role of N-glycans in plant ligand-receptor-coreceptor complex formation.",
+      "journalTitle": "Nature Plants",
+      "firstPublicationDate": "2024-11-07",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Wu H, Wan L, Liu Z, Jian Y, Zhang C, Mao X, Wang Z, Wang Q, Hu Y, Xiong L, Xia Z, Xue J, Li S, He P, Shan L, Xu S.",
+      "pmcid": "PMC11649560",
+      "pmid": "39511418",
+      "isOpenAccess": "Y",
+      "pubYear": "2024"
+    },
+    {
+      "doi": "10.1038/s41477-024-01841-6",
+      "source": "MED",
+      "title": "N-glycosylation facilitates the activation of a plant cell-surface receptor.",
+      "journalTitle": "Nature Plants",
+      "firstPublicationDate": "2024-11-07",
+      "flags": [
+        "正式发表"
+      ],
+      "authorString": "Jia F, Xiao Y, Feng Y, Yan J, Fan M, Sun Y, Huang S, Li W, Zhao T, Han Z, Hou S, Chai J.",
+      "pmid": "39511417",
+      "isOpenAccess": "N",
+      "pubYear": "2024"
+    }
+  ],
+  "structures": [
+    {
+      "pdbId": "47TP",
+      "doi": "10.1126/science.aei5238",
+      "title": "拟南芥 HT1–MPK4 复合物（未添加碳酸氢钠）",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 2.3,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2026-12-16"
+    },
+    {
+      "pdbId": "24YN",
+      "doi": "10.1126/science.aei5238",
+      "title": "拟南芥 HT1–MPK4 气孔 CO₂ 感知复合物",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 2.87,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2026-12-16"
+    },
+    {
+      "pdbId": "22WN",
+      "doi": "10.1016/j.molp.2026.12.002",
+      "title": "玉米钠转运体 HAK4（ATP 结合）",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 3.13,
+      "species": "Zea mays",
+      "releaseDate": "2026-12-30"
+    },
+    {
+      "pdbId": "22WW",
+      "doi": "10.1016/j.molp.2026.12.002",
+      "title": "拟南芥高亲和性钾转运体 HAK5",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 3.04,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2026-12-30"
+    },
+    {
+      "pdbId": "25MJ",
+      "doi": "10.1016/j.molp.2026.08.017",
+      "title": "拟南芥 HAK5 三位点突变体",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 3.08,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2026-09-02"
+    },
+    {
+      "pdbId": "9W1S",
+      "doi": "10.1038/s41477-026-02377-7",
+      "title": "拟南芥 NUT–SCREW1–BAK1 复合物",
+      "method": "X-RAY DIFFRACTION",
+      "resolution": 3.4,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2026-07-29"
+    },
+    {
+      "pdbId": "9VH2",
+      "doi": "10.1038/s41477-026-02376-8",
+      "title": "拟南芥 NUT–SCREW2–BAK1 复合物",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 2.65,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2026-09-23"
+    },
+    {
+      "pdbId": "9VH3",
+      "doi": "10.1038/s41477-026-02376-8",
+      "title": "拟南芥 NUT 受体胞外结构域",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 2.72,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2026-09-23"
+    },
+    {
+      "pdbId": "9T26",
+      "doi": "10.1038/s41477-026-02380-y",
+      "title": "拟南芥 HSL3–CTNIP4 复合物",
+      "method": "X-RAY DIFFRACTION",
+      "resolution": 2.122,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2026-09-30"
+    },
+    {
+      "pdbId": "9X2R",
+      "doi": "10.1093/plcell/koag161",
+      "title": "蒺藜苜蓿 NSP1–NSP2 异二聚体",
+      "method": "X-RAY DIFFRACTION",
+      "resolution": 2.41,
+      "species": "Medicago truncatula",
+      "releaseDate": "2026-06-24"
+    },
+    {
+      "pdbId": "8WEC",
+      "doi": "10.1038/s41477-024-01836-3",
+      "title": "拟南芥 MIK2–SCOOP12–BAK1 晶体结构",
+      "method": "X-RAY DIFFRACTION",
+      "resolution": 3.1,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2024-11-06"
+    },
+    {
+      "pdbId": "8YAA",
+      "doi": "10.1038/s41477-024-01841-6",
+      "title": "拟南芥 MIK2–SCOOP12–BAK1 冷冻电镜结构",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 3.34,
+      "species": "Arabidopsis thaliana",
+      "releaseDate": "2024-10-30"
+    },
+    {
+      "code": "AF-Q9M7K4-F1",
+      "evidence": "pred",
+      "title": "拟南芥 HAK5 单体预测模型",
+      "uniprot": "Q9M7K4",
+      "url": "https://alphafold.ebi.ac.uk/entry/Q9M7K4",
+      "species": "Arabidopsis thaliana",
+      "modelDate": "2025-08-01",
+      "date": "2025-10-21",
+      "version": "6",
+      "coordinates": "https://alphafold.ebi.ac.uk/files/AF-Q9M7K4-F1-model_v6.pdb",
+      "doi": "10.1016/j.molp.2026.08.017"
+    }
+  ]
+}

@@ -13,6 +13,9 @@ for(const r of snapshot.rows){
   if(cached(cache,r,cache[key]?.model))digests[key]=cache[key];
 }
 const embed=JSON.stringify({snapshot,digests}).replaceAll('<','\\u003c');
+const newsSnapshot=JSON.parse(read('data/news-snapshot.json'));
+const newsDigests=JSON.parse(read('data/news-digests.json'));
+const newsScript='const newsData='+JSON.stringify({snapshot:newsSnapshot,digests:newsDigests}).replaceAll('<','\\u003c')+';\n';
 const handbook=JSON.parse(read('handbook/chapters.json'));
 handbook.figure='data:image/webp;base64,'+asData('handbook/8wec.webp');
 const bookScript='const handbookData='+JSON.stringify(handbook).replaceAll('<','\\u003c')+';\n';
@@ -31,8 +34,8 @@ const screenScript=inline=>'const handbookScreens='+JSON.stringify({...screens,i
   images:imageBundle(inline?'screens':'previews')}).replaceAll('<','\\u003c')+';\n';
 const previews=screenScript(false),fullScreens=screenScript(true);
 const text = read('page.html')
-  .replace('/* css */', () => bundle(['site','desk','library','lookup','reader','frontier','studio','briefing','handbook/manual','handbook/screens'],'css'))
-  .replace('/* code */', () => 'const discoveryData='+embed+';\n'+bookScript+previews+bundle(['discovery','topics','briefing','marks','catalog','handbook/screens','handbook/manual','notes','app','papers','lookup','personal','studio','frontier','reader','desk'],'js'))
+  .replace('/* css */', () => bundle(['site','desk','library','lookup','reader','frontier','studio','briefing','handbook/manual','handbook/screens','morning'],'css'))
+  .replace('/* code */', () => 'const discoveryData='+embed+';\n'+newsScript+bookScript+previews+bundle(['discovery','topics','briefing','marks','catalog','handbook/screens','handbook/manual','notes','app','papers','lookup','personal','studio','frontier','reader','calendar','subscriptions','news','morning','desk'],'js'))
   .replace('@template', () => asData('blank.xlsx'));
 const guide=read('handbook/standalone.html')
   .replace('@handbookPdf', () => handbook.web+'handbook.pdf')
@@ -41,7 +44,10 @@ const guide=read('handbook/standalone.html')
 const bytes = Buffer.byteLength(text, 'utf8');
 const mb = (bytes / (1024 * 1024)).toFixed(2);
 const kb = (bytes / 1024).toFixed(1);
-const MAX_BYTES = 2.5 * 1024 * 1024;
+const MAX_BYTES = 2.2 * 1024 * 1024;
+if (bytes > MAX_BYTES) {
+  throw new Error(`Single-file bundle exceeded 2.2 MiB limit (${mb} MiB)`);
+}
 mkdirSync('dist',{recursive:true});
 writeFileSync('dist/index.html', text);
 writeFileSync('dist/handbook.html', guide);
@@ -54,6 +60,3 @@ if(process.argv.includes('--tools-first')){
 writeFileSync('../植研集.html', text);
 console.log(`Built dist/index.html (${kb} KB / ${mb} MB) · ${snapshot.rows.length} rows · ${Object.keys(digests).length} valid digests`);
 console.log(`Built dist/handbook.html · ${Object.keys(handbook.entries).length} chapters · ${images.length} images`);
-if (bytes > MAX_BYTES) {
-  throw new Error(`Single-file bundle exceeded 2.5 MB limit (${mb} MB)`);
-}
