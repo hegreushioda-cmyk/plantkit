@@ -178,10 +178,22 @@ def capture():
     assert all(
         abs(a - b) < 0.0001 for a, b in zip(previous_view, window.cmd.get_view())
     )
-    window.process_reply({"script": "quit"})
-    assert window.state == previous
-    assert window.last_error
-    window.process_reply({"style": "cartoon", "bg": "black"})
+    try:
+        s.agent.execute(
+            window, "apply_visual_actions", {"actions": [{"script": "quit"}]}
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Unexpected executable model action")
+    assert window.state == previous and window.cmd.get_view() == previous_view
+    before = window.snapshot()
+    s.agent.execute(
+        window,
+        "apply_visual_actions",
+        {"actions": [{"style": "cartoon", "bg": "black"}]},
+    )
+    window.remember(before)
     assert window.state["bg"] == "black"
     window.undo()
     window.resize(970, 644)

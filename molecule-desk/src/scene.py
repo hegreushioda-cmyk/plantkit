@@ -118,6 +118,7 @@ def initial(chains, polymer):
         show_ions=False,
         show_waters=False,
         highlights=[],
+        interface=None,
         pocket=None,
         color_mode="chain",
         surface_alpha=0.58,
@@ -407,6 +408,8 @@ def transition(state, plan):
             out["colors"].update(step["colors"])
             out["color_mode"] = "chain"
         out["visible"].update(step.get("chain_visibility", {}))
+        if step.get("clear_highlights") or step.get("electrostatic"):
+            out["interface"] = None
         if step.get("clear_highlights"):
             out["highlights"] = []
             if out["pocket"]:
@@ -786,6 +789,7 @@ def session_edits(state):
 
 def store_edits(cmd, state):
     cmd._pymol.session.plantkit_edits = session_edits(state)
+    cmd._pymol.session.plantkit_interface = json.dumps(state.get("interface"))
     cmd._pymol.session.plantkit_density = json.dumps(state.get("density"))
 
 
@@ -795,6 +799,10 @@ def restore_edits(cmd, state):
     if type(raw) is not str or len(raw) > 128000:
         return state
     try:
+        overlay = json.loads(getattr(cmd._pymol.session, "plantkit_interface", "null"))
+        if overlay:
+            validate_interface(overlay, state["colors"])
+            state["interface"] = overlay
         edits = json.loads(raw)
         require(type(edits) is list and len(edits) <= 104)
         updated = state
@@ -882,6 +890,38 @@ def labels(sel):
     return "label", (f"({sel}) and name CA+C1'", "resn+resi")
 
 
+def validate_interface(p, colors):
+    require(
+        type(p) is dict and p.keys() == {"left", "right", "cutoff", "hbonds", "labels"}
+    )
+    require(
+        type(p["left"]) is str
+        and type(p["right"]) is list
+        and 1 <= len(p["right"]) <= 12
+    )
+    for c in [p["left"], *p["right"]]:
+        chain_id(c, colors)
+    require(p["left"] not in p["right"] and type(p["hbonds"]) is bool)
+    number(p["cutoff"], 2.5, 6)
+    require(type(p["labels"]) is list and len(p["labels"]) <= 6)
+    for h in p["labels"]:
+        require(type(h) is dict and h.keys() == {"chain", "resi"})
+        chain_id(h["chain"], colors)
+        residues(h["resi"])
+
+
+def interface_sides(p):
+    a = chain_sel(p["left"])
+    b = "(" + " or ".join(chain_sel(c) for c in p["right"]) + ")"
+    return f"({a} and not hydro)", f"({b} and not hydro)"
+
+
+def interface_selection(p):
+    a, b = interface_sides(p)
+    d = p["cutoff"]
+    return f"(byres (({a} within {d} of {b}) or ({b} within {d} of {a})))"
+
+
 def operations(s):
     subject = scope(s)
     bg = "black" if s["bg"] == "black" else "white"
@@ -921,6 +961,7 @@ def operations(s):
     if s["session"]:
         return
     yield "delete", ("hbonds",)
+    yield "delete", ("interface_hbonds",)
     for obj in ESP_OBJECTS:
         yield "delete", (obj,)
     yield "enable", ("model1",)
@@ -1020,6 +1061,33 @@ def operations(s):
             yield "hide", ("labels", "hbonds")
             yield "set", ("dash_color", "0x1aa587", "hbonds")
             yield "set", ("dash_radius", 0.065, "hbonds")
+    interface = s.get("interface")
+    if interface:
+        validate_interface(interface, s["colors"])
+        nearby = interface_selection(interface)
+        yield "show", ("sticks", nearby)
+        yield "color", ("atomic", nearby + " and not elem C")
+        if interface["hbonds"] and all(
+            s["visible"][c] for c in [interface["left"], *interface["right"]]
+        ):
+            a, b = interface_sides(interface)
+            yield (
+                "distance",
+                (
+                    "interface_hbonds",
+                    a + " and elem N+O+S",
+                    b + " and elem N+O+S",
+                    min(3.6, interface["cutoff"]),
+                    0,
+                ),
+            )
+            yield "hide", ("labels", "interface_hbonds")
+            yield "set", ("dash_color", "0x119e93", "interface_hbonds")
+            yield "set", ("dash_radius", 0.055, "interface_hbonds")
+        if interface["labels"]:
+            yield "set", ("label_size", 16)
+            for h in interface["labels"]:
+                yield "label", (site_sel(h) + " and name CA", 'chain+":"+resn+resi')
     if s["show_disulfides"]:
         yield "show", ("sticks", BRIDGES)
         yield "color", ("0xe6bb2e", BRIDGES)

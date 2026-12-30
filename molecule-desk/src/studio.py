@@ -16,6 +16,11 @@ from pmg_qt.pymol_gl_widget import PyMOLGLWidget
 import scene
 import structures
 import assistant_api
+import agent
+import bio_skills
+import codex_engine
+import mcp_server
+from types import SimpleNamespace
 import tools3d
 import exports
 import pae
@@ -127,26 +132,131 @@ class Prompt(W.QPlainTextEdit):
 
 
 class ModelRequest(C.QThread):
-    result = C.Signal(object)
+    tool_requested = C.Signal(object)
+    step_started = C.Signal(str)
+    step_finished = C.Signal(str)
+    token_delta = C.Signal(str)
 
     def __init__(self, config, message, parent):
         super().__init__(parent)
         self.config, self.message = config, message
+        self.engine = parent.engine
+        self.codex_model = parent.codex_model
+        self.question = parent.prompt.toPlainText().strip()
         self.context = assistant_api.build_scene_context(parent.state)
         self.history = parent.chat[:]
-        self.target = parent.cmd.index("sele") if parent.state.get("selected") else []
+        self.vision = parent.vision
+        self.stop = threading.Event()
+        self.error = self.answer = None
+        self.dirty = False
+
+    def invoke(self, name, args, payload):
+        if self.stop.is_set():
+            raise InterruptedError
+        ticket = dict(name=name, args=args, payload=payload, ready=threading.Event())
+        self.tool_requested.emit(ticket)
+        while not ticket["ready"].wait(0.05):
+            if self.stop.is_set():
+                raise InterruptedError
+        if self.stop.is_set():
+            raise InterruptedError
+        if "error" in ticket:
+            raise ticket["error"]
+        return ticket["result"]
 
     def run(self):
         try:
-            self.result.emit(
-                assistant_api.request_plan(
-                    self.config, self.message, self.context, self.history
-                )
+            if self.engine == "codex":
+                self.answer = codex_engine.run(self)
+                return
+            self.answer = assistant_api.run_agent(
+                self.config,
+                self.message,
+                self.context,
+                self.history,
+                self.vision,
+                self.stop,
+                self.invoke,
+                self.step_started.emit,
+                self.step_finished.emit,
+                self.token_delta.emit,
             )
-        except Exception as exc:
-            self.result.emit(exc)
+        except InterruptedError:
+            pass
+        except (ValueError, RuntimeError) as exc:
+            self.error = str(exc)[:240]
+        except Exception:
+            self.error = "连接中断或响应格式无效，请检查模型服务。"
         finally:
             self.config = None
+
+
+def chat_markup(text):
+    def inline(line):
+        safe = html.escape(line)
+        safe = re.sub(r"\*\*([^*\n]+)\*\*", r"<b>\1</b>", safe)
+        return re.sub(r"\x60([^\x60\n]+)\x60", r"<code>\1</code>", safe)
+
+    result = []
+    table = False
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("|") and line.endswith("|") and len(line) > 1:
+            cells = line[1:-1].split("|")
+            if all(re.fullmatch(r"\s*:?-+:?\s*", c) for c in cells):
+                continue
+            if not table:
+                result.append('<table width="100%" cellspacing="1" cellpadding="4">')
+            bg = "#f1f6f4" if table else "#dceee7"
+            result.append(
+                "<tr>"
+                + "".join(f'<td bgcolor="{bg}">{inline(c.strip())}</td>' for c in cells)
+                + "</tr>"
+            )
+            table = True
+            continue
+        if table:
+            result.append("</table>")
+            table = False
+        if not line:
+            continue
+        if re.match(r"^#{1,6}\s", line):
+            result.append(
+                '<p style="margin:9px 0 4px;color:#10654f;font-size:15px"><b>'
+                + inline(line.lstrip("# "))
+                + "</b></p>"
+            )
+        else:
+            result.append(
+                '<p style="margin:3px 0;line-height:145%">'
+                + inline(re.sub(r"^[-*] +", "• ", line))
+                + "</p>"
+            )
+    return "".join(result) + ("</table>" if table else "")
+
+
+class InspectorDialog(W.QDialog):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.setWindowTitle("外观与组分设置")
+        self.setObjectName("inspectorDialog")
+        self.setMinimumWidth(386)
+        self.resize(420, 386)
+        layout = W.QVBoxLayout(self)
+        layout.setContentsMargins(20, 16, 20, 18)
+        layout.setSpacing(12)
+        header = row()
+        layout.addLayout(header)
+        label(header, "外观与组分设置", "heading", 1)
+        label(header, "实时预览", "tag")
+        self.tabs = W.QTabWidget()
+        self.tabs.setObjectName("inspector")
+        layout.addWidget(self.tabs, 1)
+
+    def present(self):
+        self.show()
+        self.raise_()
+        self.activateWindow()
 
 
 class DownloadBar(W.QFrame):
@@ -767,6 +877,8 @@ class Canvas(PyMOLGLWidget):
 
 
 class Studio(W.QWidget):
+    mcp_requested = C.Signal(object)
+
     def __init__(self, path=None):
         super().__init__()
         self.initial_file = path or SAMPLE
@@ -777,13 +889,23 @@ class Studio(W.QWidget):
         self.bookmarks = []
         self.first_atom = None
         self.menu = None
-        self.setWindowTitle("植研集 · 分子绘图 0.5.2")
+        self.setWindowTitle("植研集 · 分子绘图 0.7.0")
         self.setObjectName("root")
         self.setMinimumSize(970, 580)
         s = W.QApplication.primaryScreen().availableGeometry()
         self.resize(min(1280, s.width() - 48), min(820, s.height() - 58))
+        self.vision = assistant_api.vision_enabled()
+        self.stream_timer = C.QTimer(self)
+        self.stream_timer.setSingleShot(True)
+        self.stream_timer.timeout.connect(self.render_stream)
         saved, enabled = assistant_api.load_state()
-        self.config = saved if (saved and enabled) else None
+        self.engine, self.codex_model = assistant_api.engine_settings()
+        self.config = saved if self.engine == "api" and enabled else None
+        if self.engine == "api" and not self.config:
+            self.engine = "offline"
+        self.attachment = None
+        self.codex_thread_id = None
+        self.bridge = None
         self.request = None
         self.downloads = set()
         self.job = None
@@ -793,6 +915,13 @@ class Studio(W.QWidget):
         self.segments = {}
         self.make_ui()
         self.cmd = self.canvas.cmd
+        self.mcp_requested.connect(
+            self.perform_tool, Qt.ConnectionType.QueuedConnection
+        )
+        try:
+            self.bridge = mcp_server.Bridge(self.mcp_requested.emit)
+        except OSError:
+            self.mode.setToolTip("MCP 启动失败，仍可用在线模型或离线指令。")
         self.setAcceptDrops(True)
         self.canvas.setAcceptDrops(False)
         C.QTimer.singleShot(140, self.started)
@@ -816,7 +945,7 @@ class Studio(W.QWidget):
         label(top, "植研集", "title")
         label(top, " / ", "small")
         label(top, "分子绘图", "heading")
-        label(top, "0.5.2", "tag")
+        label(top, "0.7.0", "tag")
         top.addStretch()
         self.search_button = button(
             top,
@@ -846,25 +975,46 @@ class Studio(W.QWidget):
         menu_action(more, "PAE 预测误差热图…", self.open_pae)
         menu_action(more, "虚拟氨基酸点突变…", self.mutation_dialog)
         more.addSeparator()
+        menu_action(more, "助手模式…", self.settings)
+        menu_action(more, "复制外部 MCP 配置", self.copy_mcp)
         menu_action(more, "清空助手对话", self.clear_chat)
         menu_action(more, "使用说明", lambda: os.startfile(ROOT / "使用说明.txt"))
-        body = row(None, 16)
-        body.setContentsMargins(20, 18, 20, 18)
+        body = row(gap=0)
+        body.setContentsMargins(14, 12, 14, 14)
         layout.addLayout(body, 1)
-        left = box(body, "card", margin=12, gap=6, stretch=1)
+        self.splitter = W.QSplitter(Qt.Orientation.Horizontal)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setHandleWidth(8)
+        body.addWidget(self.splitter)
+
+        def make_pane(width):
+            card = W.QFrame()
+            card.setObjectName("card")
+            card.setMinimumWidth(width)
+            self.splitter.addWidget(card)
+            return W.QVBoxLayout(card)
+
+        left = make_pane(570)
+        left.setSpacing(6)
         self.stage = left
         line = row()
         left.addLayout(line)
         self.name = label(line, "准备画布…", "heading", elide=True)
-        self.name.setMinimumWidth(60)
+        self.name.setMinimumWidth(50)
+        self.name.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
+        line.setStretch(0, 1)
+        line.setSpacing(5)
         self.meta = label(line, "", "small")
-        line.addStretch()
         self.undo_btn = button(
             line, "撤销", self.undo, "quiet", tip="撤销上一次助手或按钮操作  Ctrl+Z"
         )
         self.undo_btn.setDisabled(True)
         self.fit_btn = button(line, "复位", lambda: self.apply({"fit": True}), "quiet")
         self.make_view_menu(line)
+        self.inspector = InspectorDialog(self)
+        self.inspector_btn = button(
+            line, "外观与组分 ⚙", self.inspector.present, "light"
+        )
         button(line, "光追预览", self.ray, "light")
         self.canvas = Canvas(self)
         self.canvas.setMinimumSize(260, 82)
@@ -1054,58 +1204,80 @@ class Studio(W.QWidget):
         button(line, "执行", self.execute_command, "light")
         self.log_btn = button(line, "控制台 / 脚本", self.toggle_log, "mode")
         self.log_btn.setCheckable(True)
-        scroller = W.QScrollArea()
-        scroller.setFrameShape(W.QFrame.Shape.NoFrame)
-        scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroller.setWidgetResizable(True)
-        scroller.setFixedWidth(340)
-        scroller.setStyleSheet("QScrollArea {background:transparent;}")
-        scroller.viewport().setAutoFillBackground(False)
-        body.addWidget(scroller)
-        panel = W.QFrame()
-        panel.setObjectName("card")
-        side = W.QVBoxLayout(panel)
-        side.setContentsMargins(18, 18, 18, 18)
-        side.setSpacing(10)
-        scroller.setWidget(panel)
-        panel.setAutoFillBackground(False)
+        side = make_pane(310)
         self.panel = side
-        head = row()
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 0)
+        self.splitter.setSizes([max(570, self.width() - 426), 390])
+        self.splitter.splitterMoved.connect(self.fit_header)
+        head = row(gap=5)
         side.addLayout(head)
-        label(head, "绘图助手", "heading", 1)
-        self.mode = button(
-            head,
-            "离线指令  ∨",
-            self.settings,
-            "mode",
-            tip="选择离线指令或连接自己的模型",
-        )
+        label(head, "Codex · 生物助手", "heading", 1)
+        button(head, "＋ 新建会话", self.clear_chat, "quiet")
+        modes = row()
+        side.addLayout(modes)
+        self.mode = button(modes, "", self.settings, "mode")
+        modes.addStretch()
         self.sync_mode()
+        rule(side)
         self.feed = W.QTextBrowser()
         self.feed.setOpenLinks(False)
+        self.feed.anchorClicked.connect(self.quick_prompt)
         self.feed.setObjectName("feed")
-        self.feed.document().setMaximumBlockCount(120)
         self.feed.setMinimumHeight(42)
+        self.feed.setWordWrapMode(G.QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         side.addWidget(self.feed, 1)
+        rule(side)
+        skills = row(gap=5)
+        side.addLayout(skills)
+        for i, (cmd, (_, desc, _)) in enumerate(bio_skills.SKILLS.items()):
+            if i == 3:
+                skills.addStretch()
+                skills = row(gap=5)
+                side.addLayout(skills)
+            button(
+                skills, cmd, lambda cmd=cmd: self.insert_skill(cmd), "skill", tip=desc
+            )
+        skills.addStretch()
+        button(
+            skills,
+            "＋ 资料",
+            self.attach,
+            "chip",
+            tip="仅本轮引用文本、结构元数据或 PDF 文件名",
+        )
+        self.attachment_btn = button(side, "", self.remove_attachment, "mode")
+        self.attachment_btn.hide()
+        self.prompt = Prompt()
+        self.prompt.setPlaceholderText("描述绘图要求，或输入 / 选择技能…")
+        self.prompt.setFixedHeight(74)
+        self.prompt.submit.connect(self.submit)
+        side.addWidget(self.prompt)
+        self.skill_menu = W.QMenu(self.prompt)
+        for cmd, (_, desc, _) in bio_skills.SKILLS.items():
+            menu_action(
+                self.skill_menu,
+                cmd + "　" + desc,
+                lambda cmd=cmd: self.insert_skill(cmd),
+            )
+        self.prompt.textChanged.connect(self.complete_skills)
         compose = row()
         side.addLayout(compose)
-        self.prompt = Prompt()
-        self.prompt.setPlaceholderText("搜基因 BAK1，或 B 链换成浅蓝")
-        self.prompt.setFixedHeight(56)
-        self.prompt.submit.connect(self.submit)
-        compose.addWidget(self.prompt, 1)
+        hint = label(
+            compose, "回车发送 · Shift+回车换行 · 输入 / 调用生物技能", "hint", 1
+        )
+        hint.setWordWrap(True)
         self.run_btn = button(
             compose,
             "发送 ↵",
             self.submit,
-            "light",
+            "primary",
             tip="按回车发送，Shift + 回车换行",
         )
         self.last_message = ""
         self.last_error = False
-        self.tabs = W.QTabWidget()
-        self.tabs.setObjectName("inspector")
-        side.addWidget(self.tabs)
+        self.welcome()
+        self.tabs = self.inspector.tabs
         for title in ("外观", "组分", "模板"):
             widget = W.QWidget()
             self.tabs.addTab(widget, title)
@@ -1188,9 +1360,7 @@ class Studio(W.QWidget):
                         "light",
                     )
                 target.addStretch()
-        rule(side)
-        actions = row(gap=10)
-        side.addLayout(actions)
+        actions = tools
         button(
             actions,
             "复制图片",
@@ -1199,14 +1369,14 @@ class Studio(W.QWidget):
             tip="复制高清 PNG  Ctrl+Shift+C",
         )
         split = row(gap=0)
-        actions.addLayout(split, 1)
+        actions.addLayout(split)
         self.export_btn = button(
             split,
-            "导出图片与工程",
+            "导出",
             self.choose_folder,
             "primary",
             1,
-            tip="按画布比例渲染 PNG，附会话、脚本和结构文件",
+            tip="导出图片与工程 · 按画布比例渲染 PNG，附会话、脚本和结构文件",
         )
         self.export_btn.setProperty("split", "main")
         self.more = menu_button(split, "▾", "primary")
@@ -1264,14 +1434,84 @@ class Studio(W.QWidget):
             pad = 7 if small else 12
             self.stage.setContentsMargins(12, pad, 12, pad)
             compact = event.size().height() < 635
-            self.panel.setSpacing(5 if compact else 7 if small else 15)
-            self.appearance.setSpacing(8 if small else 13)
-            self.tabs.setFixedHeight(268 if small else 292)
+            self.panel.setSpacing(5 if compact else 7 if small else 9)
+            self.appearance.setSpacing(12)
             self.logs.setFixedHeight(108 if small else 126)
-            self.meta.setVisible(event.size().width() >= 1100)
-            margin = 12 if small else 18
-            vertical = 8 if compact else margin
-            self.panel.setContentsMargins(margin, vertical, margin, vertical)
+            self.panel.setContentsMargins(13, pad, 13, pad)
+            C.QTimer.singleShot(0, self.fit_header)
+
+    def fit_header(self, *_):
+        self.meta.setVisible(self.splitter.sizes()[0] >= 710)
+
+    def complete_skills(self):
+        if self.prompt.toPlainText() == "/" and self.prompt.hasFocus():
+            point = self.prompt.mapToGlobal(
+                C.QPoint(0, -self.skill_menu.sizeHint().height())
+            )
+            self.skill_menu.popup(point)
+
+    def insert_skill(self, cmd):
+        text = self.prompt.toPlainText().lstrip()
+        if text.startswith("/"):
+            text = text.partition(" ")[2]
+        self.prompt.setPlainText(cmd + " " + text)
+        self.prompt.moveCursor(G.QTextCursor.End)
+        self.prompt.setFocus()
+
+    def attach(self):
+        path, _ = W.QFileDialog.getOpenFileName(
+            self,
+            "引用资料（PDF 仅文件名）",
+            "",
+            "资料 (*.fa *.fasta *.txt *.md *.csv *.pdb *.cif *.mmcif *.pdf)",
+        )
+        if path:
+            try:
+                self.attachment = bio_skills.attachment(path)
+            except (ValueError, OSError):
+                self.message("无法读取资料。", True)
+                return
+            name = self.attachment[0]
+            suffix = "（仅文件名）" if name.lower().endswith(".pdf") else ""
+            self.attachment_btn.setText(
+                "@ "
+                + self.fontMetrics().elidedText(name, Qt.ElideMiddle, 138)
+                + suffix
+                + "   ×"
+            )
+            self.attachment_btn.setToolTip(name + " · 本轮发送资料摘要，点击移除")
+            self.attachment_btn.show()
+
+    def remove_attachment(self):
+        self.attachment = None
+        self.attachment_btn.hide()
+
+    def quick_prompt(self, url):
+        if url.scheme() == "ask" and url.path() in ("0", "1", "2"):
+            self.prompt.setPlainText(self.examples[int(url.path())])
+            self.prompt.moveCursor(G.QTextCursor.End)
+            self.prompt.setFocus()
+
+    def welcome(self):
+        self.examples = [
+            "/结合面 分析当前结合界面与氢键",
+            "/顶刊插画 生成 Nature 黑边插画配图并视觉审图",
+            "/搜基因比对 搜拟南芥 BAK1 并叠合预测结构",
+        ]
+        self.fresh = True
+        self.feed.setHtml(
+            '<p style="font-size:17px;color:#164c3c;margin-top:16px"><b>从当前结构开始</b></p>'
+            '<p style="color:#637870;line-height:150%">选中残基后可以直接提问。点击示例填入要求，发送前可继续编辑。</p>'
+            + "".join(
+                f'<p style="margin:13px 0"><a style="color:#11735a;text-decoration:none" href="ask:{i}">↗　{example.split(" ", 1)[1]}</a></p>'
+                for i, example in enumerate(self.examples)
+            )
+            + (
+                '<p style="color:#697e75">当前为离线指令。使用技能和资料时请在上方切换模型。</p>'
+                if self.engine == "offline"
+                else ""
+            )
+        )
 
     def started(self):
         if not self.canvas.isValid():
@@ -1307,6 +1547,18 @@ class Studio(W.QWidget):
         )
 
     def append_chat(self, who, text, color="#365f9e"):
+        if who == "你":
+            if self.fresh:
+                self.feed.clear()
+                self.fresh = False
+            safe = html.escape(text).replace("\n", "<br>")
+            safe = re.sub(r"^(/\S+)", r"<b>\1</b>", safe)
+            self.feed.append(
+                '<table width="100%" cellspacing="0" cellpadding="9"><tr><td bgcolor="#e8f3ed">'
+                f'<b style="color:#17664d">你</b>　{safe}</td></tr></table>'
+            )
+            self.scroll_feed()
+            return
         self.feed.append(
             f'<p style="line-height:145%;margin:4px 0 8px">'
             f'<span style="color:{color}"><b>{who}</b></span>　{html.escape(text)}</p>'
@@ -1374,6 +1626,7 @@ class Studio(W.QWidget):
             if observed["sequence"] == self.state["sequence"]:
                 for key in (
                     "highlights",
+                    "interface",
                     "pocket",
                     "surface_alpha",
                     "color_mode",
@@ -2235,6 +2488,7 @@ class Studio(W.QWidget):
             action.setCheckable(True)
             action.setChecked(width == 1800)
         menu.addSeparator()
+        menu_action(menu, "快速保存会话 (.pse)\tCtrl+S", lambda: self.save_as(".pse"))
         for title, ext in [
             ("导出氨基酸序列 (.fasta)", ".fasta"),
             ("导出当前结构或选区 (.pdb / .cif)", ".pdb .cif"),
@@ -2632,14 +2886,24 @@ class Studio(W.QWidget):
             self.message("无法载入。" + str(err), True)
 
     def install(
-        self, data, ext, title, kind, compare, path=None, *, gene="", prediction=None
+        self,
+        data,
+        ext,
+        title,
+        kind,
+        compare,
+        path=None,
+        *,
+        gene="",
+        prediction=None,
+        agent_turn=False,
     ):
         W.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         old = None
         try:
             self.finish_drag()
             self.canvas.native_popup = False
-            old = self.cmd.get_session() if self.state else None
+            old = self.cmd.get_session() if self.state and not agent_turn else None
             with tempfile.TemporaryDirectory() as d:
                 local = Path(d) / ("source" + ext)
                 local.write_bytes(data)
@@ -2692,9 +2956,9 @@ class Studio(W.QWidget):
                 self.pae_panel.close()
                 self.pae_panel = None
             self.state = new
-            self.history.clear()
-            self.chat.clear()
-            self.feed.clear()
+            if not agent_turn:
+                self.history.clear()
+                self.clear_chat()
             self.measure.setChecked(False)
             self.first_atom = None
             if not compare:
@@ -2713,6 +2977,8 @@ class Studio(W.QWidget):
                 self.bookmarks.clear()
             self.populate_sequence()
             self.refresh()
+            if agent_turn:
+                return True
             self.message(
                 ("已叠合 · " + title)
                 if compare
@@ -2739,6 +3005,12 @@ class Studio(W.QWidget):
                 self.remember_file(str(path.resolve()) if path else title.split()[0])
             return True
         except Exception as err:
+            if agent_turn:
+                # Failed loads may have already cleared model1. Restore the only
+                # transaction snapshot instead of leaving a half-loaded session.
+                self.restore(self.request.before)
+                self.request.dirty = False
+                raise RuntimeError("载入或叠合失败，本轮已还原。") from err
             if old:
                 self.cmd.set_session(old)
             self.message("无法载入。" + str(err), True)
@@ -2922,19 +3194,44 @@ class Studio(W.QWidget):
     def restore(self, before):
         self.finish_drag()
         self.canvas.native_popup = False
-        self.state, view, snapshot = before
+        self.state, view, snapshot, *extras = before
         if snapshot:
             self.cmd.set_session(snapshot)
             self.configure()
             self.sync_structure()
-            self.state = dict(self.state, selected=None)
+            if extras:
+                (
+                    self.data,
+                    self.ext,
+                    self.data2,
+                    title,
+                    tip,
+                    self.local_pae,
+                    self.pae_tokens,
+                    self.bookmarks,
+                    picked,
+                ) = extras[0]
+                self.name.setText(title)
+                self.name.setToolTip(tip)
+                self.views.clear()
+                for index in range(len(self.bookmarks)):
+                    menu_action(
+                        self.views,
+                        f"机位 {index + 1}",
+                        lambda i=index: self.recall_view(i),
+                    )
+                self.views.setEnabled(bool(self.bookmarks))
+                self.state = dict(self.state, selected=None)
+                self.sync_selection(picked)
+            else:
+                self.state = dict(self.state, selected=None)
         elif not self.state.get("native"):
             scene.paint(self.cmd, self.state)
         self.cmd.set_view(view, animate=0)
         self.refresh()
 
     def undo(self):
-        if self.history:
+        if self.history and not isinstance(self.request, ModelRequest):
             self.restore(self.history.pop())
             self.message("已撤销上一次绘图操作。")
 
@@ -2942,109 +3239,173 @@ class Studio(W.QWidget):
         if self.request:
             return
         self.chat.clear()
-        self.feed.clear()
+        self.codex_thread_id = None
         self.prompt.clear()
-        self.message("对话已清空。")
+        self.remove_attachment()
+        self.welcome()
+
+    def copy_mcp(self):
+        if not self.bridge:
+            self.message("MCP 服务不可用，请检查本机端口与用户目录权限。", True)
+            return
+        W.QApplication.clipboard().setText(
+            json.dumps(mcp_server.config(), ensure_ascii=False, indent=2)
+        )
+        self.message(
+            "已复制外部 MCP 配置。连接后可读取和修改当前结构，请仅交给可信客户端。"
+        )
 
     def sync_mode(self):
-        self.mode.setText("模型已启用  ∨" if self.config else "离线指令  ∨")
-        self.mode.setProperty("connected", bool(self.config))
-        self.mode.setToolTip(
-            f"已连接在线模型：{self.config[1]}（点击修改或切回离线）"
+        title = (
+            "本机 Codex · MCP"
+            if self.engine == "codex"
+            else "在线 Agent · " + self.config[1]
             if self.config
-            else "选择离线指令或连接自己的模型"
+            else "离线指令"
         )
+        self.mode.setText(
+            self.mode.fontMetrics().elidedText(title, Qt.ElideRight, 222) + "  ∨"
+        )
+        self.mode.setProperty("connected", self.engine != "offline")
+        self.mode.setToolTip(title + " · 点击选择助手模式")
         repaint_role(self.mode, "mode")
 
     def settings(self):
+        if self.request:
+            return
         dialog = W.QDialog(self)
         dialog.setWindowTitle("助手模式")
-        dialog.setMinimumWidth(440)
+        dialog.setMinimumWidth(510)
         v = W.QVBoxLayout(dialog)
         v.setContentsMargins(22, 20, 22, 20)
         v.setSpacing(10)
-        label(v, "离线指令或自选模型", "heading")
-        label(
-            v,
-            "启用后发送指令、最近六轮对话与场景摘要（链、配体、点选及样式）。\n不发送原子坐标、图片和本地路径。",
-            "small",
-        )
+        label(v, "助手模式", "heading")
+        engines = W.QComboBox()
+        engines.addItem("在线模型 Agent（兼容 OpenAI / DeepSeek 接口）", "api")
+        engines.addItem("本机 Codex 生物引擎（复用本机登录 + PyMOL MCP）", "codex")
+        engines.addItem("离线中文指令（不联网）", "offline")
+        v.addWidget(engines)
+        api_panel = W.QWidget()
+        fields = W.QVBoxLayout(api_panel)
+        fields.setContentsMargins(0, 0, 0, 0)
+        fields.setSpacing(8)
+        v.addWidget(api_panel)
         saved = assistant_api.load_settings()
         base, model, key = self.config or saved or ("", "", "")
         inputs = []
         for title, value, hint in [
             ("服务地址", base, "https://…/v1 或 http://127.0.0.1:端口/v1"),
             ("模型名称", model, "填写服务支持的模型 ID"),
-            ("API Key", key, "仅本次使用，允许留空"),
+            ("API Key", key, "允许留空"),
         ]:
-            label(v, title, "caption")
+            label(fields, title, "caption")
             item = W.QLineEdit(value)
             item.setPlaceholderText(hint)
-            v.addWidget(item)
+            fields.addWidget(item)
             inputs.append(item)
         inputs[2].setEchoMode(W.QLineEdit.EchoMode.Password)
         inputs[0].textEdited.connect(lambda _: inputs[2].clear())
-        remember = W.QCheckBox("记住配置（下次启动默认自动连接）")
-        remember.setChecked(True if saved is None else True)
+        remember = W.QCheckBox("记住配置（下次启动自动启用）")
+        remember.setChecked(True)
         remember_key = W.QCheckBox("在此电脑记住 API Key（Windows 加密）")
-        remember_key.setChecked(True if saved is None else bool(saved[2]))
-        remember_key.setEnabled(remember.isChecked())
+        remember_key.setChecked(saved is None or bool(saved[2]))
         remember.toggled.connect(remember_key.setEnabled)
-        v.addWidget(remember)
-        v.addWidget(remember_key)
-        note = label(v, "兼容 Chat Completions。服务商可能收取费用。", "small")
+        fields.addWidget(remember)
+        fields.addWidget(remember_key)
+        codex_panel = W.QWidget()
+        local = W.QVBoxLayout(codex_panel)
+        local.setContentsMargins(0, 0, 0, 0)
+        v.addWidget(codex_panel)
+        detected = codex_engine.detect()
+        label(
+            local,
+            "已检测到 Codex CLI · 需要本机已登录"
+            if detected
+            else "未找到 Codex CLI，请安装并登录，或选择在线模型。",
+            "small",
+        )
+        override = W.QComboBox()
+        override.setEditable(True)
+        override.addItems(["", "gpt-6.3-astra", "gpt-6.2-sol"])
+        override.lineEdit().setPlaceholderText("默认模型（可选填）")
+        override.setCurrentText(self.codex_model)
+        local.addWidget(override)
+        vision = W.QCheckBox("允许发送画布预览截图供模型视觉审图与自动调视角")
+        vision.setChecked(self.vision)
+        v.addWidget(vision)
+        note = label(v, "", "small")
+        note.setWordWrap(True)
         actions = row()
         v.addLayout(actions)
 
-        def finish(enable):
-            if enable:
-                proposed = tuple(i.text().strip() for i in inputs)
-                try:
+        def show_mode():
+            mode = engines.currentData()
+            api_panel.setVisible(mode == "api")
+            codex_panel.setVisible(mode == "codex")
+            vision.setVisible(mode != "offline")
+            note.setText(
+                "离线绘图不发送模型请求。手动查询数据库仍需要联网。"
+                if mode == "offline"
+                else "将向模型发送指令、最近六轮对话、资料摘录、场景与工具结果。工具可查询数据库及编辑结构，服务商可能收费。"
+            )
+            repaint_role(note, "small")
+            C.QTimer.singleShot(0, dialog.adjustSize)
+
+        def finish():
+            mode = engines.currentData()
+            proposed = None
+            codex_model = override.currentText().strip()
+            try:
+                if mode == "api":
+                    proposed = tuple(i.text().strip() for i in inputs)
                     assistant_api.endpoint(proposed[0])
                     if not proposed[1]:
                         raise ValueError("请填写模型名称。")
                     assistant_api.save_settings(
                         proposed if remember.isChecked() else None,
                         remember_key.isChecked(),
-                        enabled=True,
+                        vision=vision.isChecked(),
+                        codex_model=codex_model,
                     )
-                except (ValueError, OSError) as err:
-                    note.setText(str(err))
-                    repaint_role(note, "error")
-                    return
-                self.config = proposed
-            else:
-                if saved:
-                    try:
-                        assistant_api.save_settings(
-                            saved if remember.isChecked() else None,
-                            remember_key.isChecked(),
-                            enabled=False,
-                        )
-                    except (ValueError, OSError) as err:
-                        note.setText(str(err))
-                        return
-                self.config = None
-            self.chat.clear()
-            self.feed.clear()
+                else:
+                    if mode == "codex":
+                        if not self.bridge:
+                            raise ValueError("MCP 服务启动失败。")
+                        codex_engine.command(codex_engine.workspace(), codex_model)
+                    assistant_api.select_engine(mode, codex_model, vision.isChecked())
+            except (ValueError, OSError) as err:
+                note.setText(str(err))
+                repaint_role(note, "error")
+                return
+            self.config = proposed
+            self.engine, self.codex_model = mode, codex_model
+            self.vision = vision.isChecked()
             dialog.accept()
 
-        button(actions, "使用离线指令", lambda: finish(False))
+        button(actions, "复制外部 MCP 配置", self.copy_mcp, "chip")
         actions.addStretch()
         button(actions, "取消", dialog.reject, "quiet")
-        button(actions, "启用模型", lambda: finish(True), "primary")
+        button(actions, "应用", finish, "primary")
+        engines.setCurrentIndex(engines.findData(self.engine))
+        engines.currentIndexChanged.connect(show_mode)
+        show_mode()
         if dialog.exec():
             self.sync_mode()
-            self.message(
-                f"模型模式已开启（{self.config[1]}），发送的文字将交给所选服务。"
-                if self.config
-                else "已切回离线模式，不发送请求。"
-            )
+            draft, attached = self.prompt.toPlainText(), self.attachment
+            self.clear_chat()
+            self.prompt.setPlainText(draft)
+            if attached:
+                self.attachment = attached
+                self.attachment_btn.show()
         for item in inputs:
             item.clear()
         dialog.deleteLater()
 
     def submit(self):
+        if isinstance(self.request, ModelRequest):
+            self.request.stop.set()
+            self.finish_turn(self.request)
+            return
         text = self.prompt.toPlainText().strip()
         if not self.state or self.request:
             return
@@ -3053,9 +3414,19 @@ class Studio(W.QWidget):
             self.prompt.setFocus()
             return
         self.sync_selection()
-        self.append_chat("你", text)
+        if self.engine == "offline" and (self.attachment or text.startswith("/")):
+            self.message(
+                "技能与资料需要在线模型或本机 Codex，请点击上方模式切换。", True
+            )
+            return
+        if self.engine == "codex" and not self.bridge:
+            self.message("MCP 启动失败，暂时无法使用本机 Codex。", True)
+            return
+        self.append_chat(
+            "你", text + ("\n@ " + self.attachment[0] if self.attachment else "")
+        )
         search = structures.search_command(text)
-        if search:
+        if search and not self.attachment and not text.startswith("/"):
             self.prompt.clear()
             target = structures.parse_direct_target(search[0])
             if target and target[0] != "uniprot":
@@ -3063,7 +3434,7 @@ class Studio(W.QWidget):
             else:
                 self.open_search(*search)
             return
-        if not self.config:
+        if self.engine == "offline":
             try:
                 plan = scene.parse(text, self.state)
             except ValueError as err:
@@ -3072,46 +3443,281 @@ class Studio(W.QWidget):
             if self.apply(plan):
                 self.prompt.clear()
         else:
-            self.message("正在发送绘图要求、对话与场景摘要…")
-            self.request = ModelRequest(self.config, text, self)
-            self.request.result.connect(self.process_reply)
-            self.request.finished.connect(self.end_request)
-            for w in [
+            self.finish_drag()
+            request = ModelRequest(
+                self.config, bio_skills.expand(text, self.attachment), self
+            )
+            request.before = self.turn_snapshot()
+            if self.engine == "codex":
+                request.connection = self.bridge.begin(request.stop)
+            self.remove_attachment()
+            self.request = request
+            self.downloads.add(request)
+            request.tool_requested.connect(
+                self.perform_tool, Qt.ConnectionType.QueuedConnection
+            )
+            request.step_started.connect(self.step_started)
+            request.step_finished.connect(self.step_finished)
+            request.token_delta.connect(self.token_delta)
+            request.finished.connect(self.end_request)
+            for widget in (
                 self.mode,
-                self.browse,
-                self.search_button,
-                self.run_btn,
                 self.prompt,
-            ]:
-                w.setDisabled(True)
-            self.request.start()
+                self.tabs,
+                self.search_button,
+                self.browse,
+            ):
+                widget.setDisabled(True)
+            W.QApplication.instance().installEventFilter(self)
+            self.run_btn.setText("停止")
+            self.run_btn.setToolTip("停止本轮请求，保留已完成的操作")
+            self.pending_step = False
+            self.stream_start = None
+            self.start_badge("正在请求模型…")
+            request.start()
 
-    def process_reply(self, value):
-        if isinstance(value, Exception):
-            self.message(str(value), True)
-        elif isinstance(self.request, ModelRequest) and self.request.target != (
-            self.cmd.index("sele") if self.state.get("selected") else []
+    def turn_snapshot(self):
+        selected = self.state.get("selected")
+        picked = (selected["model"], selected["index"]) if selected else None
+        return (
+            *self.snapshot(),
+            (
+                self.data,
+                self.ext,
+                self.data2,
+                self.name.text(),
+                self.name.toolTip(),
+                self.local_pae,
+                self.pae_tokens,
+                self.bookmarks[:],
+                picked,
+            ),
+        )
+
+    def eventFilter(self, obj, event):
+        # Serialize scene edits while leaving the feed and Stop button usable.
+        if isinstance(
+            getattr(self, "request", None), ModelRequest
+        ) and event.type() in (
+            C.QEvent.MouseButtonPress,
+            C.QEvent.MouseButtonDblClick,
+            C.QEvent.Wheel,
+            C.QEvent.KeyPress,
+            C.QEvent.Shortcut,
+            C.QEvent.Drop,
+            C.QEvent.ContextMenu,
         ):
-            self.message("点选位置已变化，请重新发送指令。", True)
-        elif self.apply(value):
-            if isinstance(self.request, ModelRequest):
-                self.chat = (
-                    self.chat
-                    + [(self.request.message, json.dumps(value, ensure_ascii=False))]
-                )[-6:]
+            if event.type() == C.QEvent.Shortcut and obj.parent() is self:
+                return True
+            if isinstance(obj, W.QWidget) and self.isAncestorOf(obj):
+                return obj not in (
+                    self.run_btn,
+                    self.feed,
+                ) and not self.feed.isAncestorOf(obj)
+        return super().eventFilter(obj, event)
+
+    @C.Slot(object)
+    def perform_tool(self, ticket):
+        request = self.sender()
+        external = False
+        try:
+            name, args = ticket["name"], ticket["args"]
+            if "turn" in ticket:
+                if (
+                    not self.state
+                    or not self.bridge
+                    or self.bridge.closed.is_set()
+                    or self.job
+                ):
+                    raise ValueError("画布尚未就绪或正在导出。")
+                if ticket["turn"] is not None:
+                    request = self.request
+                    if (
+                        not self.bridge.turn
+                        or ticket["turn"] != self.bridge.turn[0]
+                        or not isinstance(request, ModelRequest)
+                    ):
+                        raise ValueError("本轮已结束。")
+                else:
+                    if self.request or W.QApplication.activeModalWidget():
+                        raise ValueError("工作台忙，请稍后再试。")
+                    external = True
+                    request = SimpleNamespace(
+                        stop=threading.Event(), dirty=False, before=None
+                    )
+                    self.request = request
+            if request is not self.request or request.stop.is_set():
+                raise InterruptedError
+            if name == "online_gene_or_structure" and args["action"] == "search_gene":
+                ticket["result"] = ticket["payload"]
+                return
+            changes = name not in (
+                "inspect_structure_summary",
+                "search_sequence",
+                "analyze_interface",
+            )
+            if name == "measure_distance":
+                changes = args.get("draw_dash", False)
+            if name == "inspect_and_adjust_view":
+                changes = (
+                    any(
+                        args.get(k)
+                        for k in (
+                            "turn_x",
+                            "turn_y",
+                            "turn_z",
+                            "orient_target",
+                            "focus_target",
+                            "slab_delta",
+                        )
+                    )
+                    or args.get("zoom_buffer") is not None
+                )
+            if external and changes:
+                request.before = self.turn_snapshot()
+            request.dirty |= changes
+            ticket["result"] = agent.execute(self, name, args, ticket["payload"])
+        except ValueError as exc:
+            ticket["error"] = ValueError(str(exc)[:200])
+        except Exception:
+            ticket["error"] = RuntimeError(
+                "载入或叠合失败，本轮已还原。"
+                if ticket["name"] == "online_gene_or_structure"
+                and not getattr(request, "dirty", False)
+                else "执行绘图工具失败。"
+            )
+        finally:
+            if external:
+                self.request = None
+                if request.dirty and request.before:
+                    self.remember(request.before)
+                if "result" in ticket:
+                    self.append_chat(
+                        "MCP",
+                        agent.describe(
+                            ticket["name"], ticket["args"], ticket["result"]
+                        ),
+                    )
+            ticket["ready"].set()
+
+    def scroll_feed(self):
+        bar = self.feed.verticalScrollBar()
+        bar.setValue(bar.maximum())
+
+    def start_badge(self, text, done=False, failed=False):
+        if self.stream_timer.isActive():
+            self.render_stream()
+        self.stream_start = None
+        if not self.pending_step:
+            self.feed.append("")
+        cursor = G.QTextCursor(self.feed.document())
+        cursor.movePosition(G.QTextCursor.End)
+        cursor.movePosition(G.QTextCursor.StartOfBlock, G.QTextCursor.KeepAnchor)
+        fmt = G.QTextBlockFormat()
+        failed = failed or text.endswith("未完成")
+        fmt.setBackground(
+            G.QColor("#fff2ed" if failed else "#edf6f2" if done else "#eff3fa")
+        )
+        fmt.setLeftMargin(6)
+        fmt.setLineHeight(150, 1)
+        fmt.setBottomMargin(4)
+        fmt.setTopMargin(2)
+        cursor.setBlockFormat(fmt)
+        color = "#a34f35" if failed else "#247567" if done else "#637691"
+        marker = "!" if failed else "✓" if done else "…"
+        cursor.insertHtml(
+            f'<span style="color:{color};font-size:12px">{marker}　{html.escape(text)}</span>'
+        )
+        self.pending_step = not done
+        self.scroll_feed()
+
+    @C.Slot(str)
+    def step_started(self, text):
+        if self.sender() is self.request:
+            self.start_badge(text + "…")
+
+    @C.Slot(str)
+    def step_finished(self, text):
+        if self.sender() is self.request:
+            self.start_badge(text, done=True)
+
+    @C.Slot(str)
+    def token_delta(self, text):
+        if self.sender() is not self.request:
+            return
+        if self.stream_start is None:
+            if self.pending_step:
+                cursor = G.QTextCursor(self.feed.document())
+                cursor.movePosition(G.QTextCursor.End)
+                cursor.movePosition(
+                    G.QTextCursor.StartOfBlock, G.QTextCursor.KeepAnchor
+                )
+                cursor.removeSelectedText()
+                self.pending_step = False
+            else:
+                self.feed.append("")
+            self.stream_start = self.feed.document().characterCount() - 1
+            self.stream_text = ""
+        self.stream_text += text
+        if not self.stream_timer.isActive():
+            self.stream_timer.start(35)
+
+    def render_stream(self):
+        self.stream_timer.stop()
+        cursor = G.QTextCursor(self.feed.document())
+        cursor.setPosition(self.stream_start)
+        cursor.movePosition(G.QTextCursor.End, G.QTextCursor.KeepAnchor)
+        cursor.setBlockFormat(G.QTextBlockFormat())
+        cursor.insertHtml(
+            '<span style="color:#16725b"><b>助手</b></span>　<span style="color:#233853">'
+            + chat_markup(self.stream_text)
+            + "</span>"
+        )
+        self.scroll_feed()
+
+    def finish_turn(self, request):
+        if self.stream_timer.isActive():
+            self.render_stream()
+        W.QApplication.instance().removeEventFilter(self)
+        self.request = None
+        if request.engine == "codex":
+            self.bridge.turn = None
+            self.codex_thread_id = getattr(request, "thread_id", None)
+        if request.dirty:
+            self.remember(request.before)
+        request.before = None
+        self.run_btn.setText("发送 ↵")
+        self.run_btn.setToolTip("按回车发送，Shift + 回车换行")
+        for widget in (
+            self.mode,
+            self.prompt,
+            self.tabs,
+            self.search_button,
+            self.browse,
+        ):
+            widget.setEnabled(True)
+        if request.stop.is_set() or request.error or not request.answer:
+            reason = (
+                "已停止。" if request.stop.is_set() else request.error or "请求未完成。"
+            )
+            if request.dirty:
+                reason += "已保留修改，按 Ctrl+Z 可整轮撤销。"
+            if self.pending_step:
+                self.start_badge(reason, done=True, failed=True)
+            else:
+                self.message(reason, bool(request.error))
+        else:
+            self.chat = (self.chat + [(request.question, request.answer)])[-6:]
+            self.last_message, self.last_error = request.answer, False
             self.prompt.clear()
 
+    @C.Slot()
     def end_request(self):
-        self.request.deleteLater()
-        self.request = None
-        for w in [
-            self.mode,
-            self.browse,
-            self.search_button,
-            self.run_btn,
-            self.prompt,
-        ]:
-            w.setEnabled(True)
+        request = self.sender()
+        self.downloads.discard(request)
+        if request is self.request:
+            self.finish_turn(request)
+        request.deleteLater()
 
     def choose_folder(self):
         if self.job or not self.state:
@@ -3204,7 +3810,7 @@ class Studio(W.QWidget):
         self.reset_worker()
 
     def reset_worker(self):
-        self.export_btn.setText("导出图片与工程")
+        self.export_btn.setText("导出")
         self.export_btn.setEnabled(True)
         if self.job:
             self.job.deleteLater()
@@ -3243,6 +3849,9 @@ class Studio(W.QWidget):
             self.message("正在处理请求，请等本次任务结束后再关闭。", True)
             event.ignore()
             return
+        if self.bridge:
+            self.bridge.close()
+        self.inspector.close()
         event.accept()
 
 

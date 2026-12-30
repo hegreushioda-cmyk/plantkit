@@ -32,6 +32,10 @@ def environment():
 
 
 def run():
+    if sys.argv[1:] == ["--mcp"]:
+        import mcp_server
+
+        return mcp_server.serve()
     environment()
     import pymol
 

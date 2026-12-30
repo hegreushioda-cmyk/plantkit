@@ -1,4 +1,4 @@
-"""Local protein editing and bounded density overlays. No model text enters these tools."""
+"""Local protein editing and bounded density overlays with validated parameters."""
 
 from pathlib import Path
 import json
@@ -106,7 +106,7 @@ AMINO = {
 }
 
 
-def mutate(cmd, state, chain, resi, target):
+def mutate(cmd, state, chain, resi, target, *, report_count=False):
     scene.chain_id(chain, state["colors"])
     scene.require(
         target in AMINO and re.fullmatch(r"-?[0-9]{1,6}[A-Za-z]?", resi),
@@ -165,6 +165,8 @@ def mutate(cmd, state, chain, resi, target):
         f"(model1 and not hydro and not solvent and not ({sel})) within 2.5 of "
         f"({sel} and not hydro and not name N+CA+C+O+OXT)"
     )
+    if report_count:
+        return updated, contacts
     return (
         updated,
         f"已完成点突变 {chain}:{source}{resi} → {target}（检测到 {contacts} 处近距接触 <2.5 Å，可按 Ctrl+Z 还原）",

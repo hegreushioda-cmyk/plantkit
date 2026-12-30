@@ -24,7 +24,7 @@ TMP = args.stage.resolve()
 STAGE = TMP / "MoleculeDesk"
 RT = STAGE / "runtime"
 CACHE = TMP / "wheels"
-ARCHIVE = "PlantKit-MoleculeDesk-0.5.2-win-x64.zip"
+ARCHIVE = "PlantKit-MoleculeDesk-0.7.0-win-x64.zip"
 PINS = [
     (
         "python",

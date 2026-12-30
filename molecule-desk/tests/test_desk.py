@@ -16,6 +16,7 @@ import desk
 desk.environment()
 import assistant_api as api
 import scene
+import agent
 from unittest import mock
 import gzip
 import io
@@ -347,7 +348,7 @@ class TestModel(unittest.TestCase):
                             "model": "mock",
                             "stream": False,
                             "messages": [
-                                {"role": "system", "content": api.SYSTEM},
+                                {"role": "system", "content": api.LEGACY_SYSTEM},
                                 {"role": "user", "content": msg},
                             ],
                         },
@@ -941,6 +942,261 @@ NO_CHARGES
                 self.assertAlmostEqual(a, b, places=3)
 
 
+class AgentServer:
+    """Loopback Chat Completions fixture. Split function arguments across SSE events."""
+
+    def __init__(self, *steps):
+        self.requests = []
+        self.steps = steps
+        self.gate = threading.Event()
+
+    def __enter__(self):
+        fixture = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                obj = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                fixture.requests.append(obj)
+                step = fixture.steps[len(fixture.requests) - 1]
+                if step == 400:
+                    self.send_error(400)
+                    return
+                if isinstance(step, dict):
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(
+                        json.dumps(
+                            dict(choices=[dict(message=dict(content=json.dumps(step)))])
+                        ).encode()
+                    )
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+
+                def emit(**delta):
+                    data = json.dumps(
+                        dict(choices=[dict(delta=delta)]), ensure_ascii=False
+                    )
+                    self.wfile.write(f"data: {data}\n\n".encode())
+                    self.wfile.flush()
+
+                if isinstance(step, str):
+                    if step == "wait":
+                        fixture.gate.wait(10)
+                    for i in range(0, len(step), 6):
+                        emit(content=step[i : i + 6])
+                else:
+                    calls = []
+                    for i, (name, args) in enumerate(step):
+                        raw = json.dumps(args)
+                        calls.append(
+                            dict(
+                                index=i,
+                                id=f"call_{len(fixture.requests)}_{i}",
+                                type="function",
+                                function=dict(name=name, arguments=raw[:2]),
+                            )
+                        )
+                    emit(tool_calls=calls)
+                    for i, (_, args) in enumerate(step):
+                        emit(
+                            tool_calls=[
+                                dict(
+                                    index=i,
+                                    function=dict(arguments=json.dumps(args)[2:]),
+                                )
+                            ]
+                        )
+                self.wfile.write(b"data: [DONE]\n\n")
+
+        self.server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.config = (f"http://127.0.0.1:{self.server.server_port}", "mock", "")
+        self.worker = threading.Thread(
+            target=self.server.serve_forever, args=(0.05,), daemon=True
+        )
+        self.worker.start()
+        return self
+
+    def __exit__(self, *_):
+        self.gate.set()
+        self.server.shutdown()
+        self.worker.join()
+        self.server.server_close()
+
+
+class TestBioCodex(unittest.TestCase):
+    def setUp(self):
+        profile = tempfile.TemporaryDirectory()
+        self.addCleanup(profile.cleanup)
+        patch = mock.patch.dict(os.environ, LOCALAPPDATA=profile.name)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_legacy_engine_and_switch(self):
+        import base64
+
+        config = ("https://example.org", "gpt-6.2-sol", "fixture")
+        obj = dict(
+            endpoint=config[0],
+            model=config[1],
+            enabled=True,
+            protected=base64.b64encode(api.crypt(config[2].encode())).decode(),
+        )
+        api.write_settings(obj)
+        self.assertEqual(api.engine_settings(), ("api", ""))
+        self.assertEqual(api.load_state(), (config, True))
+        for mode in ("codex", "offline", "api"):
+            api.select_engine(mode, "example", False)
+            self.assertEqual(api.preferences()["protected"], obj["protected"])
+            self.assertEqual(api.engine_settings(), (mode, "example"))
+            self.assertEqual(api.load_state(), (config, mode == "api"))
+            self.assertFalse(api.vision_enabled())
+
+    def test_skill_bundle(self):
+        import bio_skills as bio, codex_engine as ce
+
+        root = ce.workspace()
+        self.assertTrue((root / "AGENTS.md").is_file())
+        self.assertEqual(
+            list(bio.SKILLS),
+            ["/顶刊插画", "/结合面", "/搜基因比对", "/点突变", "/结构解读"],
+        )
+        for cmd, (name, _, workflow) in bio.SKILLS.items():
+            path = root / ".agents" / "skills" / name / "SKILL.md"
+            self.assertIn(workflow, path.read_text(encoding="utf8"))
+            self.assertIn(workflow, bio.expand(cmd + " 示例"))
+        self.assertEqual(bio.expand("普通提问"), "普通提问")
+
+    def test_attachments(self):
+        import bio_skills as bio
+
+        path = Path(os.environ["LOCALAPPDATA"]) / "示例.pdb"
+        path.write_text("HEADER example\nATOM   456\n", encoding="utf8")
+        question = bio.expand("/结合面", bio.attachment(path))
+        self.assertIn("example", question)
+        self.assertNotIn("ATOM", question)
+        self.assertNotIn(str(path.parent), question)
+        path = path.with_suffix(".fasta")
+        path.write_text(">x\n" + "Q" * 10000, encoding="utf8")
+        self.assertIn("截断", bio.attachment(path)[1])
+        self.assertIn("仅引用", bio.attachment(path.with_suffix(".pdf"))[1])
+        self.assertRaises(ValueError, bio.attachment, path.with_suffix(".exe"))
+
+    def test_cli_flags_and_events(self):
+        import codex_engine as ce
+
+        with mock.patch.object(ce, "detect", return_value="codex.cmd"):
+            args = ce.command(ce.workspace(), "gpt-6.3-astra")
+            for flag in (
+                "--ignore-user-config",
+                "--ignore-rules",
+                "--no-read-memories",
+                "--skip-git-repo-check",
+                "--no-subagents",
+                "--json",
+                "read-only",
+                "-m",
+            ):
+                self.assertIn(flag, args)
+            self.assertEqual(args[-1], "-")
+            self.assertRaises(ValueError, ce.command, ce.workspace(), "invalid&model")
+        self.assertEqual(
+            ce.parse_event(dict(type="session.started", session_id="123")),
+            ("thread", "123"),
+        )
+        event = dict(
+            type="item.completed",
+            item=dict(
+                type="mcp_tool_call",
+                tool="analyze_interface",
+                result=dict(
+                    content=[
+                        dict(
+                            text=json.dumps(
+                                dict(
+                                    target_a="C",
+                                    target_b="A,B",
+                                    residue_counts=[1, 2],
+                                    polar_count=3,
+                                )
+                            )
+                        )
+                    ]
+                ),
+            ),
+        )
+        self.assertIn("C ↔ A,B", ce.parse_event(event)[1])
+        self.assertEqual(
+            ce.parse_event(
+                dict(type="item.completed", item=dict(type="reasoning", text="摘要"))
+            ),
+            ("progress", "摘要"),
+        )
+
+    def test_cli_process_and_cancellation(self):
+        import codex_engine as ce, sys
+        from types import SimpleNamespace
+
+        root = ce.workspace()
+        script = root / "mock.py"
+        script.write_text(
+            """import sys,json,time,os
+text=sys.stdin.buffer.read().decode()
+assert '资料标记' in text and '资料标记' not in str(sys.argv)
+assert 'PLANTKIT_MCP_SESSION' in os.environ
+print(json.dumps(dict(type="thread.started",thread_id="test")),flush=True)
+if '阻塞测试' in text: time.sleep(20)
+print(json.dumps(dict(type="item.completed",item=dict(type="agent_message",text="已回答"))))
+""",
+            encoding="utf8",
+        )
+        req = SimpleNamespace(
+            context={},
+            history=[],
+            message="资料标记",
+            vision=False,
+            connection={},
+            stop=threading.Event(),
+            codex_model="",
+            token_delta=mock.Mock(),
+        )
+        with mock.patch.object(
+            ce,
+            "command",
+            return_value=[sys.executable, "-I", "-B", "-X", "utf8", str(script)],
+        ):
+            self.assertEqual(ce.run(req), "已回答")
+            self.assertEqual(req.thread_id, "test")
+            req.token_delta.emit.assert_called_once_with("已回答")
+            req.message += "阻塞测试"
+            timer = threading.Timer(0.6, req.stop.set)
+            timer.start()
+            self.addCleanup(timer.cancel)
+            self.assertRaises(InterruptedError, ce.run, req)
+
+    def test_bridge_lifetime_and_authentication(self):
+        import mcp_server as m
+        import http.client
+
+        with m.Bridge(lambda _: self.fail("unauthorized tool")) as b:
+            try:
+                info = json.loads(b.path.read_bytes())
+                self.assertEqual(info["pid"], os.getpid())
+                self.assertEqual(len(info["token"]), 64)
+                self.assertNotIn(info["token"], json.dumps(m.config()))
+                c = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=2)
+                c.request("POST", "/call", b"{}", {"Authorization": "Bearer bad"})
+                self.assertEqual(c.getresponse().status, 403)
+                c.close()
+            finally:
+                b.close()
+        self.assertFalse(b.path.exists())
+
+
 class TestWorkbench(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -965,6 +1221,525 @@ class TestWorkbench(unittest.TestCase):
     def setUp(self):
         self.window.open_file(SAMPLE)
         self.assertTrue(self.window.state)
+
+    def wait_agent(self, condition):
+        from PySide6.QtTest import QTest
+
+        for _ in range(600):
+            QTest.qWait(20)
+            if condition():
+                return
+        self.fail(self.window.feed.toPlainText())
+
+    def ask_agent(self, server, prompt="绘制 C 链小肽与 A、B 链的结合界面"):
+        w = self.window
+        w.config = server.config
+        self.addCleanup(setattr, w, "config", self.config)
+        w.prompt.setPlainText(prompt)
+        w.submit()
+        self.assertEqual(w.run_btn.text(), "停止")
+
+    def test_mcp_stdio_live(self):
+        import mcp_server as m, subprocess
+        from concurrent.futures import ThreadPoolExecutor
+
+        w = self.window
+        calls = [
+            ("initialize", {}),
+            ("notifications/initialized", {}),
+            ("ping", {}),
+            ("tools/list", {}),
+            ("tools/call", dict(name="inspect_structure_summary")),
+            (
+                "tools/call",
+                dict(
+                    name="analyze_interface",
+                    arguments=dict(target_a="C", target_b="A,B"),
+                ),
+            ),
+            (
+                "tools/call",
+                dict(
+                    name="inspect_and_adjust_view",
+                    arguments=dict(turn_y=5, capture_image=True),
+                ),
+            ),
+            ("tools/call", dict(name="not_a_tool")),
+        ]
+        requests = []
+        for i, (method, params) in enumerate(calls):
+            req = dict(jsonrpc="2.0", method=method, params=params)
+            if not method.startswith("notifications/"):
+                req["id"] = i
+            requests.append(json.dumps(req) + "\n")
+        cfg = m.config()["mcpServers"]["pymol"]
+        env = os.environ.copy()
+        env.pop(m.ENV_KEY, None)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            result = pool.submit(
+                subprocess.run,
+                [cfg["command"], *cfg["args"]],
+                input="".join(requests).encode(),
+                capture_output=True,
+                env=env,
+                timeout=15,
+                check=True,
+            )
+            self.wait_agent(result.done)
+            replies = [json.loads(line) for line in result.result().stdout.splitlines()]
+        self.assertEqual([r["id"] for r in replies], [0, 2, 3, 4, 5, 6, 7])
+        items = {r["id"]: r["result"] for r in replies}
+        self.assertEqual(items[0]["protocolVersion"], "2024-11-05")
+        self.assertEqual(items[0]["serverInfo"]["version"], "0.7.0")
+        self.assertEqual(items[2], {})
+        self.assertEqual(
+            {t["name"]: t["inputSchema"] for t in items[3]["tools"]}, agent.SCHEMAS
+        )
+        self.assertEqual(len(items[3]["tools"]), 9)
+        data = lambda i: json.loads(items[i]["content"][0]["text"])
+        self.assertEqual([c["id"] for c in data(4)["chains"]], list("ABC"))
+        self.assertGreater(data(5)["polar_count"], 0)
+        self.assertTrue(data(6)["captured"])
+        image = items[6]["content"][1]
+        self.assertEqual(image["mimeType"], "image/png")
+        self.assertTrue(image["data"].startswith("iVBOR"))
+        self.assertTrue(items[7]["isError"])
+        self.assertEqual(len(w.history), 1)
+        w.undo()
+
+    def test_engine_selector(self):
+        import codex_engine
+        from studio import W
+
+        w = self.window
+        w.prompt.setPlainText("/结构解读")
+
+        def select(dialog):
+            selector = next(
+                combo
+                for combo in dialog.findChildren(W.QComboBox)
+                if combo.findData(target) >= 0
+            )
+            selector.setCurrentIndex(selector.findData(target))
+            next(
+                b for b in dialog.findChildren(W.QPushButton) if b.text() == "应用"
+            ).click()
+            return dialog.result()
+
+        with (
+            mock.patch.object(W.QDialog, "exec", select),
+            mock.patch.object(codex_engine, "detect", return_value="codex.cmd"),
+        ):
+            for target in ("codex", "offline", "api"):
+                w.settings()
+                self.assertEqual(w.engine, target)
+                self.assertEqual(api.engine_settings()[0], target)
+                self.assertEqual(api.load_settings(), self.config)
+                self.assertEqual(w.prompt.toPlainText(), "/结构解读")
+        self.assertEqual(w.config, self.config)
+        w.clear_chat()
+
+    def test_bio_layout(self):
+        from studio import Qt, C
+
+        w = self.window
+        self.assertEqual(w.splitter.count(), 2)
+        self.assertEqual(w.splitter.handleWidth(), 8)
+        self.assertTrue(w.splitter.widget(1).isAncestorOf(w.feed))
+        self.assertTrue(w.inspector.isAncestorOf(w.tabs))
+        self.assertFalse(w.inspector.isModal())
+        w.inspector.setWindowOpacity(0)
+        w.inspector.setAttribute(Qt.WA_ShowWithoutActivating)
+        w.inspector.show()
+        self.assertTrue(w.tabs.isVisible())
+        w.inspector.reject()
+        self.assertFalse(w.tabs.isVisible())
+        w.clear_chat()
+        w.quick_prompt(C.QUrl("ask:1"))
+        self.assertTrue(w.prompt.toPlainText().startswith("/顶刊插画"))
+        w.insert_skill("/结构解读")
+        self.assertTrue(w.prompt.toPlainText().startswith("/结构解读"))
+        w.clear_chat()
+
+    def test_bio_context_single_turn(self):
+        w = self.window
+        w.attachment = ("test.txt", "上下文标记")
+        with AgentServer(
+            "## 结构解读\n|链|数目|\n|---|---|\n|A|1|", "下一轮"
+        ) as server:
+            self.ask_agent(server, "/结构解读")
+            self.wait_agent(lambda: not w.request)
+            msg = server.requests[0]["messages"][-1]["content"]
+            self.assertIn("上下文标记", msg)
+            self.assertIn("inspect_structure_summary", msg)
+            self.assertNotIn("##", w.feed.toPlainText())
+            self.assertIsNone(w.attachment)
+            self.ask_agent(server, "下一轮")
+            self.wait_agent(lambda: not w.request)
+            self.assertNotIn("上下文标记", str(server.requests[-1]))
+
+    def test_agent_online_compare(self):
+        w, c = self.window, self.cmd
+        original = w.data, w.name.text(), w.ext
+        w.save_view()
+        c.select("sele", "model1 and chain B and resi 63")
+        w.sync_selection()
+        sample = SAMPLE.read_bytes()
+        record = gene_record()
+        record["uniProtKBCrossReferences"].append(
+            dict(database="AlphaFoldDB", id="Q94F62")
+        )
+        threads = []
+
+        def fetch(code, **kwargs):
+            threads.append(threading.current_thread())
+            return sample, code, "AlphaFold" if code == "Q94F62" else "RCSB"
+
+        name = "online_gene_or_structure"
+        with (
+            AgentServer(
+                [(name, dict(action="search_gene", query="BAK1", species="3702"))],
+                [
+                    (name, dict(action="load_structure", query="8WEC")),
+                    (
+                        name,
+                        dict(
+                            action="load_structure",
+                            query="Q94F62",
+                            load_as_compare=True,
+                        ),
+                    ),
+                ],
+                "叠合完成",
+            ) as server,
+            mock.patch.object(
+                structures,
+                "get",
+                return_value=json.dumps(dict(results=[record])).encode(),
+            ),
+            mock.patch.object(structures, "fetch", side_effect=fetch),
+        ):
+            self.ask_agent(server, "查找拟南芥 BAK1 并叠合预测模型")
+            self.wait_agent(lambda: not w.request)
+            results = [
+                json.loads(m["content"])
+                for m in server.requests[-1]["messages"]
+                if m["role"] == "tool"
+            ]
+            self.assertTrue(results[0]["candidates"][0]["alphafold"])
+            self.assertEqual(results[0]["candidates"][0]["pdbs"][0]["id"], "3UIM")
+            self.assertGreater(results[2]["aligned_atoms"], 100)
+            self.assertLess(results[2]["rmsd"], 0.01)
+            self.assertEqual(len(threads), 2)
+            self.assertNotIn(threading.current_thread(), threads)
+            self.assertTrue(w.state["model2"])
+            self.assertEqual(len(w.history), 1)
+            self.assertEqual(w.data2, sample)
+            self.assertIn("叠合完成", w.feed.toPlainText())
+            w.undo()
+            self.assertEqual(original, (w.data, w.name.text(), w.ext))
+            self.assertFalse(w.state["model2"])
+            self.assertIsNone(w.data2)
+            self.assertEqual(len(w.bookmarks), 1)
+            self.assertEqual(c.count_atoms("?sele"), 7)
+            self.assertEqual(w.state["selected"]["resi"], "63")
+
+    def test_agent_structure_and_error(self):
+        w, c = self.window, self.cmd
+        before = c.get_atom_coords("model1 and chain C and resi 7 and name CA")
+        name = "structure_operation"
+        with AgentServer(
+            [
+                (
+                    name,
+                    dict(op="mutate_residue", chain="B", resi="63", target_aa="TRP"),
+                ),
+                (name, dict(op="remove_solvent")),
+                (name, dict(op="explode_chain", chain="C", distance_A=12)),
+                (name, dict(op="add_3d_label", target="C:7", text="SCOOP12")),
+            ],
+            400,
+        ) as server:
+            self.ask_agent(server, "修改结构")
+            self.wait_agent(lambda: not w.request)
+            results = [
+                json.loads(m["content"])
+                for m in server.requests[-1]["messages"]
+                if m["role"] == "tool"
+            ]
+            self.assertEqual(len(results), 4, w.feed.toPlainText())
+            self.assertIsInstance(results[0]["clashes_below_2_5_A"], int)
+            self.assertIn("note_1", c.get_names())
+            self.assertIn("HTTP 400", w.feed.toPlainText())
+            self.assertEqual(w.state["sequence"]["B"]["63"], "W")
+            self.assertNotEqual(
+                before, c.get_atom_coords("model1 and chain C and resi 7 and name CA")
+            )
+            self.assertEqual(len(w.history), 1)
+            w.undo()
+            self.assertEqual(
+                before, c.get_atom_coords("model1 and chain C and resi 7 and name CA")
+            )
+            self.assertNotIn("note_1", c.get_names())
+            self.assertEqual(w.state["sequence"]["B"]["63"], "T")
+
+    def test_agent_round_limit(self):
+        step = [("inspect_structure_summary", {})]
+        with AgentServer(*([step] * 6), "已达到上限") as server:
+            self.ask_agent(server)
+            self.wait_agent(lambda: not self.window.request)
+            self.assertEqual(len(server.requests), 7)
+            self.assertNotIn("tools", server.requests[-1])
+            self.assertFalse(self.window.history)
+
+    def test_agent_ray_preview(self):
+        data = agent.execute(
+            self.window, "inspect_and_adjust_view", dict(ray_preview=True)
+        )
+        self.assertTrue(data["captured"])
+        self.assertTrue(data["_png"].startswith("iVBOR"))
+
+    def test_agent_measurements(self):
+        w, c = self.window, self.cmd
+        summary = agent.inspect_structure_summary(c, w.state)
+        self.assertIn(["B:57", "B:64"], summary["disulfide_pairs"])
+        self.assertEqual(summary["chains"][2]["last"], "13")
+        self.assertEqual(summary["ligands"][0]["atoms"], 14)
+        for chain, counts, pair in (
+            ("A", [11, 31], ("C:SER5:OG", "A:ASP246:OD1", 2.682)),
+            ("B", [2, 3], ("C:GLY12:O", "B:VAL54:N", 2.781)),
+        ):
+            result = agent.analyze_interface(c, w.state, "C", chain)
+            self.assertEqual(result["residue_counts"], counts)
+            self.assertIn(
+                pair,
+                [
+                    (p["atom1"], p["atom2"], p["distance_A"])
+                    for p in result["polar_contacts"]
+                ],
+            )
+        result = agent.analyze_interface(c, w.state, "C", "A,B")
+        self.assertEqual(result["polar_count"], 22)
+        self.assertEqual(result["contact_atoms"], [49, 87])
+        self.assertTrue(
+            any(p["salt_bridge_candidate"] for p in result["polar_contacts"])
+        )
+        self.assertTrue(
+            agent.analyze_interface(c, w.state, "NAG:G:1", "A", 10)["atom_pairs"]
+        )
+        data = agent.search_sequence(c, w.state, "C", "S[^P][ST]", 4, 8)
+        self.assertEqual(data["sequence"], "SSQSS")
+        self.assertEqual(data["matches"][0][0], dict(resn="SER", resi="5"))
+        self.assertEqual(
+            agent.measure_distance(c, w.state, "C:5:OG", "A:246:OD1")["distance_A"],
+            2.682,
+        )
+        data = agent.measure_distance(c, w.state, "C:12", "B:54", True)
+        self.assertEqual(data["distance_A"], 2.781)
+        self.assertIn(data["object"], c.get_names())
+        self.assertGreater(
+            agent.measure_distance(c, w.state, "C:12:CA", "B:54:CA")["distance_A"],
+            2.781,
+        )
+
+    def test_agent_validation(self):
+        w = self.window
+        for name, args in (
+            ("do", {}),
+            ("inspect_structure_summary", {"raw": "quit"}),
+            ("apply_visual_actions", dict(actions=[dict(script="quit")])),
+            ("search_sequence", dict(chain="C", query="(A+)+$")),
+            (
+                "measure_distance",
+                dict(atom_or_residue_1="C:7", atom_or_residue_2="A:292; quit"),
+            ),
+            ("analyze_interface", dict(target_a="C", target_b="A,C")),
+            ("structure_operation", dict(op="remove_solvent", target="all")),
+            ("highlight_chain_interface", dict(chain_a="C", chain_b="A", zoom=1)),
+            ("inspect_and_adjust_view", dict(orient_target="all; quit")),
+            ("inspect_and_adjust_view", dict(turn_x=float("nan"))),
+        ):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                agent.execute(w, name, args)
+        with self.assertRaises(ValueError):
+            agent.online(
+                dict(action="load_structure", query="https://example.com"),
+                threading.Event(),
+            )
+
+    def test_agent_vision_loop(self):
+        import base64
+        from PySide6 import QtGui as G, QtCore as C
+        from PySide6.QtTest import QTest
+
+        w, c = self.window, self.cmd
+        path = os.getenv("DESK_AGENT_PREVIEW")
+        if path:
+            w.setFixedSize(1390, 983)
+            self.addCleanup(w.setMaximumSize, 16777215, 16777215)
+            self.addCleanup(w.setMinimumSize, 970, 580)
+            QTest.qWait(200)
+        before = c.get_view()
+        answer = "**4 Å 内有 45 个接触残基**\nC 链有 11 个残基参与接触，A 链有 31 个，B 链有 3 个。\n**代表性极性接触**\n- C 链 Ser5 ↔ A 链 Asp246　2.68 Å\n- C 链 Gly12 ↔ B 链 Val54　2.78 Å\n青色虚线标出候选接触。仅凭这些距离无法判断结合亲和力。"
+        with (
+            AgentServer(
+                [("analyze_interface", dict(target_a="C", target_b="A,B"))],
+                [
+                    (
+                        "apply_visual_actions",
+                        dict(
+                            actions=[
+                                dict(ray_trace_mode=1),
+                                dict(
+                                    colors={
+                                        "A": "#8EB6D6",
+                                        "B": "#68BCAF",
+                                        "C": "#E89036",
+                                    }
+                                ),
+                            ]
+                        ),
+                    ),
+                    ("highlight_chain_interface", dict(chain_a="C", chain_b="A,B")),
+                ],
+                [("inspect_and_adjust_view", dict(capture_image=True))],
+                [
+                    (
+                        "inspect_and_adjust_view",
+                        dict(
+                            turn_y=10,
+                            turn_x=24,
+                            focus_target="interface",
+                            zoom_buffer=-2,
+                            capture_image=True,
+                        ),
+                    )
+                ],
+                answer,
+            ) as server,
+            mock.patch.object(w, "snapshot", wraps=w.snapshot) as snapshot,
+        ):
+            self.ask_agent(server)
+            tokens = []
+            w.request.token_delta.connect(tokens.append)
+            self.wait_agent(lambda: not w.request)
+            self.assertEqual(len(server.requests), 5, w.feed.toPlainText())
+            self.assertEqual(snapshot.call_count, 1)
+            self.assertEqual(len(server.requests[0]["tools"]), 9)
+            self.assertTrue(server.requests[0]["stream"])
+            messages = server.requests[-1]["messages"]
+            observations = [m for m in messages if m["role"] == "tool"]
+            self.assertEqual(
+                [m["tool_call_id"] for m in observations],
+                ["call_1_0", "call_2_0", "call_2_1", "call_3_0", "call_4_0"],
+            )
+            self.assertEqual(json.loads(observations[0]["content"])["polar_count"], 22)
+            pngs = [
+                base64.b64decode(m["content"][1]["image_url"]["url"].split(",")[1])
+                for m in messages
+                if isinstance(m.get("content"), list)
+            ]
+            self.assertEqual(len(pngs), 2)
+            self.assertNotEqual(*pngs)
+            for png in pngs:
+                self.assertTrue(png.startswith(b"\x89PNG"))
+                self.assertTrue(0 < G.QImage.fromData(png).width() <= 640)
+            self.assertEqual("".join(tokens), answer)
+            self.assertIn("分析结合界面", w.feed.toPlainText())
+            self.assertIn("绘制 C 链小肽", w.feed.toPlainText())
+            self.assertIn("视觉审图", w.feed.toPlainText())
+            self.assertNotIn("**", w.feed.toPlainText())
+            self.assertEqual(w.chat[-1][1], answer)
+            self.assertIn("interface_hbonds", c.get_names())
+            self.assertTrue(c.count_atoms("model1 and rep sticks"))
+            self.assertTrue(c.count_atoms("model1 and rep labels"))
+            self.assertNotEqual(c.get_view(), before)
+            self.assertEqual(len(w.history), 1)
+            if path:
+                QTest.qWait(300)
+                self.assertTrue(w.grab().save(path))
+            with tempfile.TemporaryDirectory() as d:
+                scene.store_edits(c, w.state)
+                file = Path(d) / "figure.pse"
+                c.save(str(file))
+                with pymol2.PyMOL() as engine:
+                    scene.save_project(
+                        engine.cmd, Path(d), w.state, c.get_view(), 900, 600, w.ext
+                    )
+                    self.assertTrue(
+                        (Path(d) / "figure.png").read_bytes().startswith(b"\x89PNG")
+                    )
+                    engine.cmd.reinitialize()
+                    restored = scene.load_structure(engine.cmd, file, trusted=True)
+                    self.assertEqual(restored["interface"], w.state["interface"])
+                    self.assertIn("interface_hbonds", engine.cmd.get_names())
+            # Trigger the same Qt shortcut event without stealing desktop focus.
+            C.QCoreApplication.sendEvent(
+                w.shortcut, G.QShortcutEvent(G.QKeySequence("Ctrl+Z"), w.shortcut.id())
+            )
+            self.assertFalse(w.history)
+            self.assertNotIn("interface_hbonds", c.get_names())
+            self.assertEqual(w.state["ray_trace_mode"], 0)
+            self.assertFalse(c.count_atoms("model1 and rep sticks"))
+            for a, b in zip(before, c.get_view()):
+                self.assertAlmostEqual(a, b, places=3)
+
+    def test_agent_cancel(self):
+        w = self.window
+        with AgentServer(
+            [("apply_visual_actions", dict(actions=[dict(bg="black")]))], "wait"
+        ) as server:
+            self.ask_agent(server)
+            self.wait_agent(lambda: len(server.requests) == 2)
+            self.assertEqual(w.state["bg"], "black")
+            w.run_btn.click()
+            self.assertIsNone(w.request)
+            self.assertEqual(w.run_btn.text(), "发送 ↵")
+            self.assertIn("已停止", w.feed.toPlainText())
+            self.assertEqual(len(w.history), 1)
+            w.undo()
+            self.assertEqual(w.state["bg"], "white")
+            server.gate.set()
+            self.wait_agent(lambda: not w.downloads)
+            self.assertFalse(w.chat)
+
+    def test_agent_no_vision(self):
+        w = self.window
+        api.save_settings(self.config, vision=False)
+        self.addCleanup(api.save_settings, self.config)
+        self.assertFalse(api.vision_enabled())
+        w.vision = False
+        self.addCleanup(setattr, w, "vision", True)
+        with (
+            AgentServer(
+                [
+                    (
+                        "inspect_and_adjust_view",
+                        dict(capture_image=True, ray_preview=True),
+                    )
+                ],
+                "未发送截图",
+            ) as server,
+            mock.patch.object(agent, "preview") as preview,
+        ):
+            self.ask_agent(server)
+            self.wait_agent(lambda: not w.request)
+            preview.assert_not_called()
+            self.assertNotIn("image_url", json.dumps(server.requests))
+            self.assertFalse(w.history)
+
+    def test_agent_fallback(self):
+        w = self.window
+        with AgentServer(
+            400, dict(actions=[dict(bg="black")], reply="已切换黑底")
+        ) as server:
+            self.ask_agent(server)
+            self.wait_agent(lambda: not w.request)
+            self.assertNotIn("tools", server.requests[-1])
+            self.assertFalse(server.requests[-1]["stream"])
+            self.assertEqual(w.state["bg"], "black", w.feed.toPlainText())
+            w.undo()
+            self.assertEqual(w.state["bg"], "white")
 
     def test_esp_undo(self):
         c, w = self.cmd, self.window

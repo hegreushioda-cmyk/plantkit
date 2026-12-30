@@ -160,6 +160,10 @@ def _gene_hit(row):
         organism=row.get("organism", {}).get("scientificName", ""),
         function_summary=function,
         pdbs=pdbs,
+        alphafold=any(
+            ref.get("database") == "AlphaFoldDB"
+            for ref in row.get("uniProtKBCrossReferences", [])
+        ),
     )
 
 
@@ -184,7 +188,7 @@ def search_genes(query, taxon="33090", size=12, progress=None, stop=None):
             query=expression,
             format="json",
             size=max(1, min(int(size), 50)),
-            fields="accession,id,reviewed,length,protein_name,gene_names,organism_name,cc_function,xref_pdb",
+            fields="accession,id,reviewed,length,protein_name,gene_names,organism_name,cc_function,xref_pdb,xref_alphafolddb",
         )
     )
     rows = json.loads(

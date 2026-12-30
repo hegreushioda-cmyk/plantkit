@@ -86,3 +86,14 @@ QListWidget#sequence QScrollBar::add-line:horizontal, QListWidget#sequence QScro
 
 QProgressBar { background:#e5efe9; border:none; border-radius:3px; }
 QProgressBar::chunk { background:#289477; border-radius:3px; }
+
+QDialog#inspectorDialog { background:white; }
+QSplitter::handle:horizontal { background:transparent; margin:12px 2px; border-radius:2px; }
+QSplitter::handle:horizontal:hover { background:#9bcab6; }
+QTextBrowser#feed { background:white; padding:0; font-size:14px; selection-background-color:#207e67; }
+QPushButton#skill { color:#276553; background:#f1f7f4; border:1px solid #e3eee8; border-radius:10px; font-size:12px; padding:4px 8px; }
+QPushButton#skill:hover { background:#e0f3e8; border-color:#9fcdb8; }
+QLabel#hint { color:#6d8178; font-size:11px; }
+QTextBrowser#feed QScrollBar:vertical { background:transparent; width:6px; }
+QTextBrowser#feed QScrollBar::handle:vertical { background:#c7d8d0; min-height:28px; border-radius:3px; }
+QTextBrowser#feed QScrollBar::add-line:vertical, QTextBrowser#feed QScrollBar::sub-line:vertical { height:0; }
