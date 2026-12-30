@@ -304,7 +304,12 @@ test('homepage admissions exclude placeholder topics and incomplete readings',t=
   assert(included.length>0&&included.length<=6);
   assert.match(leads,/data-mp-cluster="[^"]+"\s+aria-pressed="true"/);
   const selected=leads.match(/data-mp-cluster="([^"]+)"\s+aria-pressed="true"/)[1];
-  assert(catalog.items.get(selected).curated);
+  const freshDate=cluster=>[cluster.date,...[...cluster.papers,...cluster.structures,...cluster.stories]
+    .map(item=>item.date||item.modelDate)].filter(date=>date&&date<=snapshot.checked).sort().at(-1);
+  assert.equal(selected,included[0].id);
+  assert.equal(freshDate(included[0]),included.map(freshDate).sort().at(-1));
+  assert(!included.some(cluster=>cluster.id==='topic:screw'));
+  assert(catalog.clusters.some(cluster=>cluster.id==='topic:screw'));
   for(const cluster of included){
     assert(cluster.papers.length>=2&&cluster.structures.length>=1);
     assert.doesNotMatch(cluster.title,/^关联研究/);
@@ -315,7 +320,7 @@ test('homepage admissions exclude placeholder topics and incomplete readings',t=
   assert(includedPapers.length>0&&includedPapers.length<=5);
   for(const item of includedPapers){
     assert.match(item.title,/[\u3400-\u9fff]/);
-    assert(item.record.authorString&&item.affiliation);
+    assert(item.record.authorString&&(item.affiliation||item.analysis?.mode==='b'));
     assert(item.summary&&item.why);
     assert(!item.title.includes(item.en));
     assert(![wrong.doi,partial.doi].includes(item.record.doi));
@@ -331,16 +336,114 @@ test('homepage admissions exclude placeholder topics and incomplete readings',t=
   const stream=select('.mp-stream').innerHTML;
   assert.equal(stream.replace(/<[^>]*>/g,'').split(repeated).length-1,1);
   assert.doesNotMatch(stream,/class="mp-read-en"/);
+
+  t.mock.method(Date,'now',()=>Date.parse('2027-02-15T08:00:00Z'));
+  M.mountPortal(root,{});
+  assert.doesNotMatch(select('.mp-lead').innerHTML,/data-mp-cluster=/);
+  assert.match(select('.mp-lead').innerHTML,/暂无证据完整的头条专题/);
 });
 
-test('all verified discovery lab records reach the default peer tracker',()=>{
+test('research and peer wires stay recent while the AI tab retains its tool archive',t=>{
+  const stories=['2026-09-30','2026-12-11','2026-12-29','2026-12-30'].map(date=>({
+    id:'news:wire-'+date,date,category:'同行动态',status:'机构新闻',title:'课题组动态',
+    source:'Plant Institute',url:'https://example.org/wire/'+date
+  }));
+  const {root,select}=portalHarness(t,{news:{...snapshot,stories:[...snapshot.stories,...stories]}});
+  for(const wire of ['科研进展','同行动态','AI 科研']){
+    M.mountPortal(root,{wire});
+    const list=select('.mp-wire-content').innerHTML;
+    if(wire==='AI 科研'){
+      assert.match(list,/Zotero/);
+      assert([...list.matchAll(/class="mp-wire-item"/g)].length>=5);
+      continue;
+    }
+    const dates=[...list.matchAll(/class="mp-wire-date">([^<]+)</g)].map(([,date])=>date);
+    assert(dates.length>0);
+    assert.deepEqual(dates,[...dates].sort().reverse());
+    for(const date of dates){
+      const age=(Date.parse(snapshot.checked)-Date.parse(date))/86400000;
+      assert(age>=0&&age<=(dates.length===8&&wire==='科研进展'?14:21),date);
+    }
+  }
+});
+
+test('recent recommendations respond to the three direction presets and recency weight',t=>{
+  const preferences=S.preferences();
+  const followed=[{kind:'direction',name:'生物固氮'},{kind:'keyword',name:'SCREW'}];
+  for(const entity of followed)assert(S.addFollow(entity));
+  t.after(()=>{
+    S.setPreferences(preferences);
+    for(const entity of followed)S.removeFollow(S.entityKey(entity));
+  });
+  const {root,select}=portalHarness(t);
+  const ids=()=>[...select('#mpReads').innerHTML.matchAll(/class="mp-read-title-btn" data-mp-detail="([^"]+)"/g)]
+    .map(([,id])=>id);
+  const presets=[];
+  const editions=[];
+  for(const directions of [S.directions.slice(1,3),S.directions.slice(3,5),S.directions.slice(7)]){
+    S.setPreferences({directions});
+    M.mountPortal(root,{});
+    const papers=ids();
+    assert.equal(papers.length,5);
+    for(const earlier of presets)assert(earlier.filter(id=>!papers.includes(id)).length>=2,
+      JSON.stringify({directions,earlier,papers}));
+    presets.push(papers);
+    M.mountEdition(root,{editionOrder:'profile',editionMode:'detail'});
+    const editionBlock=root.innerHTML.match(/class="mp-edition-block"[\s\S]*?<\/section>/)?.[0]||'';
+    const paperIds=[...editionBlock.matchAll(/data-mp-detail="([^"]+)"/g)].map(([,id])=>id);
+    assert(paperIds.length>=3);
+    for(const earlier of editions)assert(earlier.filter(id=>!paperIds.includes(id)).length>=2);
+    editions.push(paperIds);
+  }
+  for(const entity of followed){
+    M.mountPortal(root,{peer:S.entityKey(entity)});
+    assert(select('#mpPeers').innerHTML.includes(`class="mp-peer-entity">${entity.name}</b>`));
+  }
+  S.setPreferences({weights:[0,0,0,100,0]});
+  M.mountPortal(root,{});
+  assert.notEqual(ids()[0],presets.at(-1)[0]);
+});
+
+test('rolling Mode B papers keep source evidence and can appear without affiliation',t=>{
+  const paper={id:'paper:10.1234/rolling',kind:'paper',category:'科研进展',status:'正式发表',
+    doi:'10.1234/rolling',title:'Peptide signaling in plant roots',source:'Plant Physiology',
+    url:'https://doi.org/10.1234/rolling',date:snapshot.checked};
+  const analysis={mode:'b',title:'植物根系小肽信号的传递机制',summary:'小肽改变了根系发育。',why:'可比较根系突变体的表型。',
+    authorString:'Lee AB',abstractText:'Peptide responses alter plant root development.'};
+  const editorial={items:[{...paper,...analysis,originalTitle:paper.title}]};
+  const {root,select}=portalHarness(t,{rows:[],news:{items:[paper]},editorial});
+  const item=N.catalog().items.get(paper.id);
+  assert.equal(item.analysis.mode,'b');
+  assert.equal(item.record.abstractText,analysis.abstractText);
+  assert.equal(item.record.authorString,analysis.authorString);
+  assert.equal(item.affiliation,undefined);
+  M.mountPortal(root,{});
+  assert.match(select('#mpReads').innerHTML,/class="mp-read-authors">Lee AB<\/p>/);
+});
+
+test('home isolates older lab papers and the dedicated tracker displays all seven representative papers',t=>{
   const lab=S.following().find(entity=>entity.orcid==='0000-0002-9894-1735');
   const records=discovery.rows.filter(D.isLab);
-  assert(records.length>0);
+  assert.equal(records.length,7);
+  const {root,select}=portalHarness(t);
+  M.mountPortal(root,{});
+  assert.match(select('#mpPeers').innerHTML,/data-mp-peer="ownLab"/);
+  const reads=[...select('#mpReads').innerHTML.matchAll(/class="mp-read-title-btn" data-mp-detail="([^"]+)"/g)]
+    .map(([,id])=>N.catalog().items.get(id));
+  assert.equal(reads.length,5);
+  for(const paper of reads){
+    const age=(Date.parse(snapshot.checked)-Date.parse(paper.date))/86400000;
+    assert(age>=0&&age<=30,paper.date);
+    assert(!S.matchOwnLab(paper)||age<=7,paper.title);
+  }
+  M.mountPortal(root,{peer:'ownLab'});
+  const peers=select('#mpPeers').innerHTML;
+  assert.match(peers,/data-mp-peer="ownLab"\s+aria-pressed="true"/);
   for(const row of records){
     const paper=model.items.get('paper:'+D.identity(row));
     assert(paper,row.title);
     assert(N.peerMatches(paper).some(match=>match.entity.name===lab.name&&match.reason.includes('ORCID')),row.title);
+    assert(peers.includes(`data-mp-detail="${paper.id}"`),row.title);
   }
   const [ambiguous]=N.build([{doi:'10.1234/unverified',source:'MED',title:'A study of plant biology',
     firstPublicationDate:'2026-12-20',authorString:'Shutong Xu',identities:[{name:'Shutong Xu'}]}],{},{}).papers;

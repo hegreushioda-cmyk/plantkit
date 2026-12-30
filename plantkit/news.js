@@ -11,6 +11,7 @@
     [6,/cataly|enzyme|transferase|synthase|phosphatase|酶/i],
     [7,/alphafold|machine learning|deep learning|artificial intelligence|protein language model|AI.guided|人工智能/i]
   ];
+  const computationalMethods=/\b(?:molecular dynamics simulations?|computation[- ]driven|3D (?:imaging|reconstruction)|computational modeling)\b/i;
   const textOf=item=>[item.title,item.en,item.summary,item.source,item.code,item.url,item.record?.authorString,
     item.record?.abstractText,...(item.directions||[]),...(item.identities||[]).flatMap(p=>[p.name,p.institution,p.orcid])].filter(Boolean).join(' ');
   function inferDirections(text){
@@ -85,6 +86,7 @@
   }
   function build(rows,snapshot,editorial,getDigest=()=>null,today=C.dayAt(Date.now())){
     const papers=new Map(), structures=new Map(), papersByPmid=new Map(), aliases=new Map();
+    const rollingAnalyses=new Map();
     const sourceNames=new Map((snapshot.sources||[]).filter(source=>source.id).map(source=>[source.id,source.name]));
     const collectedRow=item=>{
       if(item.kind!=='paper')return isCorrection(item)?{...item,status:'期刊更正'}:item;
@@ -148,9 +150,12 @@
         const existing=papers.get(item.doi)||papersByPmid.get(item.pmid);
         if(existing){
           attachSources(existing,item);
+          if(item.mode==='b'||item.analysis?.mode==='b')rollingAnalyses.set(existing.id,item);
           existing.identities=paperIdentities(existing.record,existing.identities,item.identities||[]);
           existing.affiliation||=item.affiliation?.trim()||firstInstitution(existing.identities);
-          if(!existing.record.authorString&&record.authorString)existing.record.authorString=record.authorString;
+          for(const field of ['authorString','abstractText','affiliation']){
+            if(!existing.record[field]?.trim()&&record[field]?.trim())existing.record[field]=record[field];
+          }
           if(!existing.record.notice&&record.notice)existing.record.notice=record.notice;
           if(D().typesOf(record).includes('原文有更正'))existing.record.flags=[...new Set([...(existing.record.flags||[]),'原文有更正'])];
           if(item.status==='期刊更正')existing.status=item.status;
@@ -160,7 +165,8 @@
           continue;
         }
         const identities=paperIdentities(record,item.identities||[]);
-        papers.set(D().identity(record),{...item,record,en:record.title,summary:undefined,sourceSummary:item.summary,
+        const summary=item.mode==='b'||item.analysis?.mode==='b'?item.summary:undefined;
+        papers.set(D().identity(record),{...item,record,en:record.title,summary,sourceSummary:item.summary,
           identities,affiliation:item.affiliation?.trim()||firstInstitution(identities)||(D().isLab(record)?labIdentity.institution:undefined),
           directions:item.directions?.length?item.directions:inferDirections(item.title+' '+(item.summary||''))});
         if(item.pmid)papersByPmid.set(item.pmid,papers.get(D().identity(record)));
@@ -239,14 +245,23 @@
       return item?[[item.id,digest]]:[];
     }));
     for(const item of catalogItems){
-      if(item.analysis||item.kind==='calendar')continue;
       const digest=dailyDigests.get(item.id);
-      const analysis=digest||Core.buildModeADigest(item);
+      const modeB=digest?.mode==='b'?digest:rollingAnalyses.get(item.id)||
+        (item.analysis?.mode==='b'||item.mode==='b'?item:null);
+      if(item.kind==='paper'&&digest){
+        for(const field of ['abstractText','authorString','affiliation']){
+          if(!item.record[field]?.trim()&&digest[field]?.trim())item.record[field]=digest[field];
+        }
+        item.affiliation||=item.record.affiliation?.trim();
+      }
+      if(item.kind==='calendar'||(item.analysis&&!modeB))continue;
+      const analysis=modeB?.analysis||(modeB===item?{mode:'b',analysisScope:item.analysisScope}:modeB)||
+        digest||Core.buildModeADigest(item);
       item.analysis=analysis;
       item.sourceSummary??=item.summary;
-      item.summary=analysis.summary;
-      item.why=analysis.why;
-      if(digest&&item.kind==='paper')item.title=digest.title;
+      item.summary=analysis.summary||modeB?.summary||item.summary;
+      item.why=analysis.why||modeB?.why||item.why;
+      if((digest||modeB)&&item.kind==='paper')item.title=modeB?.analysis?.title||modeB?.title||digest?.title||item.title;
     }
     const clusters=(editorial.clusters||[]).flatMap(spec=>{
       const paperLinks=distinct((spec.papers||[]).map(ref=>papers.get(ref)||
@@ -259,7 +274,7 @@
       const lead=members.find(item=>item===reference(spec.lead)||item.doi===spec.lead||item.code===spec.lead)||members[0];
       if(!lead)return [];
       const plate=structureLinks.find(item=>!item.external&&editorial.projections?.[item.code]?.length);
-      return [{...spec,kind:'cluster',category:'专题',status:lead.status,date:lead.date||lead.modelDate,
+      return [{...spec,kind:'cluster',category:'专题',status:lead.status,date:spec.date||lead.date||lead.modelDate,
         source:lead.source,url:lead.url,lead,papers:paperLinks,structures:structureLinks,stories:storyLinks,
         plate,related:spec.related||[],identityText:paperLinks.map(textOf).join(' '),analysis:spec}];
     });
@@ -365,6 +380,8 @@
     const scored=items.filter(item=>!direction||item.directions?.includes(direction)).map(item=>{
       const itemDirections=item.directions||[], value=item.search||textOf(item);
       const hit=itemDirections.filter(d=>prefs.directions.includes(d));
+      const relatedMethod=!hit.length&&prefs.directions.includes(directions[7])&&
+        computationalMethods.test([item.en,item.record?.abstractText].join(' '));
       const followed=peerMatches(item);
       const affiliation=prefs.school&&S.matchEntity({kind:'institution',name:prefs.school},item.identities||[]);
       const keywords=prefs.keywords.filter(word=>S.matches(value,word));
@@ -376,11 +393,13 @@
       const quality=({'正式发表':1,'数据库公告':1,'软件更新':1,'机构新闻':1,'编辑评论':.85,'预印本':.5,
         '发表状态待核对':.25,'预测模型':.55})[item.status]??.8;
       const followsScore=followed.length?1:affiliation?0.5:0;
-      const signals=[hit.length?1:Math.min(.25,localDirection/12),
+      const directionScore=hit.length?(prefs.directions.includes(itemDirections[0])?0.9:0.1)+
+        0.1*hit.length/itemDirections.length:relatedMethod?0.8:Math.min(.25,localDirection/12);
+      const signals=[directionScore,
         Math.min(1,(keywords.length+Number(journal))/2+Math.min(.25,localInterest/12)),followsScore,
         Number.isFinite(age)?Math.exp(-age/120):0,prefs.categories.includes(item.category)?quality:quality*.35];
       const score=signals.reduce((sum,value,i)=>sum+value*factors[i],0);
-      return {item,score,reason:[...keywords,...hit.slice(0,2),...followed.map(x=>x.entity.name),
+      return {item,score,reason:[...keywords,...hit.slice(0,2),relatedMethod&&'相关计算方法',...followed.map(x=>x.entity.name),
         journal&&'关注期刊 '+sourceLabel(item),localWord&&'本机阅读线索 '+localWord.label].filter(Boolean).join(' · ')};
     }).sort((a,b)=>b.score-a.score||(b.item.date||'').localeCompare(a.item.date||'')||a.item.id.localeCompare(b.item.id));
     const chosen=scored.slice(0,limit);

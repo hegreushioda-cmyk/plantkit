@@ -169,6 +169,7 @@ export function normalizeItem(raw, adapter, today) {
     item.event = {start, end, precision, zone, kind: eventKind};
   }
   if (kind === 'paper') {
+    item.abstractText = plain(raw.abstractText, 950) || undefined;
     const flags = [...new Set(list(raw.flags).map(value => plain(value, 40)).filter(Boolean))];
     const notice = doiOf(raw.notice) || pmidOf(raw.notice);
     if (flags.length) item.flags = flags;
@@ -245,6 +246,7 @@ export function dedupe(items) {
       ordered.find(x => x.authorString)?.authorString,
       ordered.find(x => x.lab && x.affiliation)?.affiliation || ordered.find(x => x.affiliation)?.affiliation);
     if (combined.kind === 'paper') {
+      combined.abstractText = plain(ordered.find(x => x.abstractText)?.abstractText, 950) || undefined;
       const flags = [...new Set(ordered.flatMap(x => list(x.flags)))];
       const related = [...new Set(ordered.flatMap(x => list(x.related)))];
       combined.status = paperStatus({...combined, flags: [...flags, ...ordered.map(x => x.status)]});

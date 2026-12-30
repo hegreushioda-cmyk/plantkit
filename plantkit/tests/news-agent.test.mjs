@@ -11,7 +11,7 @@ const date = '2026-12-29';
 const preprint = {
   id: 'biorxiv:before', doi: '10.1101/2026.12.01.123456',
   title: 'MIK2 receptor binds the SCOOP peptide with BAK1 in Arabidopsis',
-  source: 'PPR', journalTitle: 'bioRxiv', flags: ['预印本'], firstPublicationDate: '2026-12-01',
+  source: 'PPR', journalTitle: 'bioRxiv', flags: ['预印本'], firstPublicationDate: '2026-12-22',
   authorString: 'Lee J, Kim A', abstractText: 'We show that MIK2 binds the SCOOP peptide.',
   url: 'https://www.biorxiv.org/content/10.1101/2026.12.01.123456v1'
 };
@@ -77,9 +77,8 @@ test('Mode A is deterministic, makes no model call and preserves evidence catego
   assert.equal(byId.get('structure:AF-Q9TEST-F1').resolution, undefined);
   assert.equal(byId.get(paper.id).analysisScope, '基于摘要');
   assert.equal(byId.get(story.id).analysisScope, '基于公开公告');
-  assert.equal(byId.get(fragment.id).analysisScope, '规则与题录');
-  assert.match(byId.get(fragment.id).summary, /待核实/);
-  assert.deepEqual(byId.get(fragment.id).verification, ['来源链接待核实', '日期待核实', '证据细节待核实']);
+  assert.equal(byId.has(fragment.id), false);
+  assert.ok(result.records.some(row => row.id === fragment.id));
   assert.match(byId.get(correction.id).why, /先核对记录/);
   for (const item of result.items) {
     assert.match(item.title, /\p{Script=Han}/u);
@@ -585,7 +584,7 @@ test('ranking uses configurable evidence weights and reserves a cross-direction 
     id: 'paper:' + index, kind: 'paper', status: index === 1 ? '预印本' : '正式发表',
     title: index % 2 ? 'Small peptide signaling in Arabidopsis ' + index : 'Rhizobial nodulation and nitrogen fixation ' + index,
     summary: '研究资料描述了原始实验。', directions: [index % 2 ? '植物小肽与受体' : '生物固氮'],
-    doi: '10.1234/ranking.' + index, date: index === 1 ? '2026-12-20' : date,
+    doi: '10.1234/ranking.' + index, date: index === 1 ? '2026-12-23' : date,
     source: index === 0 ? 'High Impact Factor Journal' : 'Field Journal',
     impactFactor: index === 0 ? 1000 : 2, authorString: index === 1 ? 'Cyril Zipfel' : 'Lee J'
   }));
@@ -605,4 +604,55 @@ test('ranking uses configurable evidence weights and reserves a cross-direction 
   assert.equal(followed.items[0].id, 'paper:1');
   assert.equal(followed.items[0].factors.followedPeers, 1);
   assert.equal(followed.exploreRatio, 0.15);
+});
+
+test('daily briefing fills with recent papers first and isolates historical own-lab seeds', async () => {
+  const entry = (id, date, lab = false) => ({id, date, lab, kind: 'paper', status: '正式发表',
+    title: 'Arabidopsis receptor ' + id, doi: '10.1234/' + id, source: 'Plant Journal',
+    authorString: lab ? 'Followed Author' : 'Other Author'});
+  const fresh = [entry('day-1', '2026-12-29'), entry('day-3', '2026-12-27'), entry('day-7', '2026-12-23', true)];
+  const labSeed = entry('lab-seed', '2026-12-22', true);
+  const day14 = entry('day-14', '2026-12-16');
+  const old = entry('old-paper', '2026-12-15');
+  const oldStructure = {...exp, doi: undefined, releaseDate: '2026-12-15'};
+  const args = {mode: 'a', persona: {followedAuthors: ['Followed Author']},
+    newsSnapshot: {items: [...fresh, labSeed, day14, old], structures: [oldStructure]}};
+  const result = await run({...args, limit: 3});
+  assert.deepEqual(new Set(result.briefing.itemIds), new Set(fresh.map(row => row.id)));
+  assert.deepEqual(Object.fromEntries(result.items.map(row => [row.id, row.factors.recency])),
+    {'day-1': 1, 'day-3': 0.9, 'day-7': 0.65});
+  const backfilled = await run({...args, limit: 12});
+  assert.deepEqual(backfilled.briefing.itemIds, [...result.briefing.itemIds, day14.id]);
+  assert.equal(backfilled.items.at(-1).factors.recency, 0.28);
+  const combined = await run({...args, persona: {...args.persona, separateOwnLab: false}});
+  assert.ok(combined.briefing.itemIds.includes(labSeed.id));
+  const historical = await run({mode: 'a', newsSnapshot: {items: [old, {...labSeed, date: old.date},
+    entry('june-paper', '2026-06-01')]}});
+  assert.deepEqual(historical.briefing.itemIds, []);
+
+  const genericLocalization = await run({
+    discovery: {rows: [{...paper, abstractText: 'Subcellular localization was examined in leaf epidermal cells.'}]},
+    provider: {model: 'test-model', generate: () => ({...valid, summary: '实验表明，该蛋白定位于细胞核。\n仍需核对原始资料。'})}
+  });
+  assert.equal(genericLocalization.items[0].mode, 'a');
+  assert.equal(genericLocalization.modelStats.failed, 1);
+
+  const droughtOnly = await run({
+    discovery: {rows: [{...paper, abstractText: 'Mutant plants showed altered susceptibility to drought in soil.'}]},
+    provider: {model: 'test-model', generate: () => ({...valid, summary: '研究揭示了植物抗病机制。\n仍需核对原始资料。'})}
+  });
+  assert.equal(droughtOnly.items[0].mode, 'a');
+  assert.equal(droughtOnly.modelStats.failed, 1);
+
+  const blastToolOnly = await run({
+    discovery: {rows: [{...paper, abstractText: 'Homologs were identified using BLAST searches against the protein database.'}]},
+    provider: {model: 'test-model', generate: () => ({...valid, summary: '研究揭示了植物抗病机制。\n仍需核对原始资料。'})}
+  });
+  assert.equal(blastToolOnly.items[0].mode, 'a');
+  assert.equal(blastToolOnly.modelStats.failed, 1);
+
+  const expiredEvent = {id: 'cal:past', kind: 'calendar', type: '国内外学术会议', title: 'Past Congress',
+    precision: 'day', start: '2027-01-10', zone: 'Asia/Shanghai', url: 'https://example.org/congress'};
+  const futureRun = await run({now: '2027-09-01T03:00:00Z', mode: 'a', newsSnapshot: {events: [expiredEvent]}});
+  assert.deepEqual(futureRun.briefing.itemIds, []);
 });

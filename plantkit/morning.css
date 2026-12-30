@@ -1937,6 +1937,32 @@
   margin-bottom: 6px;
 }
 
+.mp-own-lab {
+  margin-block: 1rem;
+  border-inline-start: 3px solid currentColor;
+}
+
+.mp-own-lab-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem;
+}
+
+.mp-own-lab-fields label {
+  display: grid;
+  gap: .35rem;
+}
+
+.mp-form-grid > .mp-own-lab-check {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+}
+
+.mp-tabs [data-mp-peer="ownLab"] {
+  font-weight: 700;
+}
+
 /* Saved Portal Items Strip inside #papersPage (saved mode) */
 .mp-saved-extra {
   margin-bottom: 20px;

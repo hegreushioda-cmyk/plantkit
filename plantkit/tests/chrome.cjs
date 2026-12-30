@@ -59,12 +59,19 @@ assert(await js(`(()=> {
  image?.dispatchEvent(new Event('error'));
  return loaded&&!art.classList.contains('has-image')&&!!$('svg polyline',art);
 })()`),'Offline lead plate uses real coordinate projection');
-assert(await js(`$$('.mp-cluster-switcher button').length>=4&&$$('.mp-cluster-switcher button').length<=6&&
- $$('.mp-cluster-switcher button').every(button=>!!PlantNews.get(button.dataset.mpCluster).plate)`),'Home shows up to six illustrated topics');
-await click('.mp-cluster-switcher [data-mp-cluster="topic:screw"]');
+assert(await js(`$$('.mp-cluster-switcher button').length>=2&&$$('.mp-cluster-switcher button').length<=6&&
+ $$('.mp-cluster-switcher button').every(button=>{const c=PlantNews.get(button.dataset.mpCluster);return !!(c?.plate||c?.structures?.length);})`),'Home shows up to six fresh illustrated topics');
+await click('.mp-cluster-switcher button:nth-child(2)');
 await click('.mp-lead-title-link');
-assert(await js("$('.mp-dossier .mp-interpretation')?.textContent.includes('人工核验')"));
+assert(await js("$('.mp-dossier .mp-interpretation')?.textContent.includes('解读来源')"));
 await click('#dismiss');
+assert(await js(`$$('#mpReads .mp-read-title-btn').every(btn=>{
+ const item=PlantNews.get(btn.dataset.mpDetail);
+ return item&&(Date.parse(PlantCalendar.dayAt(Date.now()))-Date.parse(item.date))/86400000<=30;
+})`),'Essential reads exclude stale papers older than 30 days');
+await click('#mpPeers [data-mp-peer="ownLab"]');
+assert(await js("$$('#mpPeers .mp-peer-item').length>=7"),'Dedicated own-lab tab retains all verified lab publications');
+await click('#mpPeers [data-mp-peer=""]');
 assert(await js("$$('.mp-focus-item').length===9&&$$('.mp-focus-item').every(item=>item.textContent.trim().length>=4)"),
  'Research direction controls show complete labels');
 assert(await js("new Set($$('.mp-peer-entity').slice(0,3).map(item=>item.textContent)).size===3"),

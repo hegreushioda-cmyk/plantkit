@@ -3,6 +3,7 @@ import {readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
+import '../../calendar.js';
 import '../../subscriptions.js';
 import {buildTopicClusters, inputRecords, linkRecords} from './cluster.mjs';
 import {
@@ -10,12 +11,14 @@ import {
   modelId, PROMPT_VERSION, publicUrl, redact, validateDigest, withTimeout
 } from './provider.mjs';
 
+const calendar = globalThis.PlantCalendar;
 const subscriptions = globalThis.PlantSubscriptions;
 const list = value => Array.isArray(value) ? value : [];
 const unique = values => [...new Set(values.filter(Boolean))];
 const days = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'});
 const dayOf = value => days.format(new Date(value));
 const dayMs = 86_400_000;
+const ageOn = (row, date) => row.date ? (Date.parse(date) - Date.parse(row.date.slice(0, 10))) / dayMs : Infinity;
 export const DEFAULT_WEIGHTS = Object.freeze({
   directionRelevance: 0.35, recency: 0.20, followedPeers: 0.20,
   sourceReliability: 0.15, novelty: 0.10
@@ -86,6 +89,7 @@ function personaOf(persona) {
   const directions = persona.directions ?? (persona.direction ? [persona.direction] : defaultDirections);
   return {
     directions: list(directions).map(directionKey).filter(Boolean),
+    separateOwnLab: persona.separateOwnLab !== false,
     keywords: list(persona.keywords).filter(value => typeof value === 'string' && value.trim()),
     peers: [...list(persona.followedPeers ?? persona.followed ?? persona.following),
       ...list(persona.followedAuthors), ...list(persona.followedLabs)]
@@ -110,9 +114,9 @@ function scoreRecord(row, persona, weights, editionDate, frequencies) {
     }
     return Boolean(peer.name && subscriptions.matches(peers, peer.name));
   }) ? 1 : 0;
-  const offset = row.date ? (Date.parse(editionDate) - Date.parse(row.date.slice(0, 10))) / dayMs : Infinity;
-  const age = offset < 0 ? row.kind === 'calendar' ? Math.abs(offset) : Infinity : offset;
-  const recency = Number.isFinite(age) ? 1 / (1 + age / 7) : 0;
+  const age = ageOn(row, editionDate);
+  const recency = row.kind === 'calendar' ? 1 / (1 + Math.abs(age) / 7) :
+    age <= 1 ? 1 : age <= 3 ? 0.9 : age <= 7 ? 0.65 : age <= 14 ? 0.28 : 0;
   const special = row.evidence === 'exp' || (['tool', 'news'].includes(row.kind) && Boolean(row.version));
   const common = row.directions.length ? Math.min(...row.directions.map(direction => frequencies.get(direction))) : 1;
   const distinct = common <= 1 ? 1 : 1 / Math.sqrt(common);
@@ -209,8 +213,8 @@ async function enrich(jobs, provider, cache, key) {
       if (provider) requests.push(job);
     }
   }
-  for (let start = 0; start < requests.length; start += 4) {
-    await Promise.all(requests.slice(start, start + 4).map(async job => {
+  for (let start = 0; start < requests.length; start += 3) {
+    await Promise.all(requests.slice(start, start + 3).map(async job => {
       try {
         const output = await withTimeout(signal => provider.generate({kind: job.kind, evidence: job.evidence, signal}),
           provider.timeoutMs ?? 45_000);
@@ -279,13 +283,37 @@ export async function runNewsAgent({
   const date = dayOf(now);
   const preferences = personaOf(persona || {});
   const rankingWeights = weightsOf(weights);
-  const eligible = inputRecords(publicData(discovery, key), publicData(newsSnapshot, key)).map(row => editorialFor(row, existing, papers));
+  const publicDiscovery = publicData(discovery, key);
+  const publicSnapshot = publicData(newsSnapshot, key);
+  // inputRecords merges discovery and snapshot aliases before ranking.
+  const labOnly = rows => list(rows).filter(row => row?.lab === true);
+  const labRows = inputRecords(labOnly(Array.isArray(publicDiscovery) ? publicDiscovery : publicDiscovery?.rows), {
+    papers: labOnly(publicSnapshot?.papers),
+    items: labOnly(Array.isArray(publicSnapshot) ? publicSnapshot : publicSnapshot?.items || publicSnapshot?.records)
+  }).filter(row => row.kind === 'paper');
+  const paperKeys = row => unique([row.doi && 'doi:' + row.doi, row.pmid && 'pmid:' + row.pmid,
+    ...row.origins.map(origin => 'id:' + origin.id)]);
+  const labKeys = new Set(labRows.flatMap(paperKeys));
+  const eligible = inputRecords(publicDiscovery, publicSnapshot).map(row => editorialFor(row, existing, papers));
   const linked = linkRecords(eligible);
   const frequencies = new Map();
   for (const row of linked) for (const direction of row.directions) frequencies.set(direction, (frequencies.get(direction) || 0) + 1);
-  const ranked = linked.filter(row => !row.date || row.date.slice(0, 10) <= date || row.kind === 'calendar')
+  const nowMs = new Date(now).getTime();
+  const isExpiredCalendar = row => row.kind === 'calendar' &&
+    (row.event ? calendar.expired(row.event, nowMs) : Boolean(row.date && row.date.slice(0, 10) < date));
+  const ranked = linked.filter(row => !isExpiredCalendar(row) && (!row.date || row.date.slice(0, 10) <= date || row.kind === 'calendar'))
     .map(row => scoreRecord(row, preferences, rankingWeights, date, frequencies)).sort(compareRank);
-  const selected = selectItems(ranked, Math.min(limit, ranked.length), exploreRatio, preferences);
+  const fresh = [], recent = [];
+  for (const row of ranked) {
+    const age = ageOn(row, date);
+    if (row.kind === 'calendar' || age <= 7) fresh.push(row);
+    else if (age <= 14 && !(preferences.separateOwnLab && row.kind === 'paper' && paperKeys(row).some(key => labKeys.has(key)))) {
+      recent.push(row);
+    }
+  }
+  const selected = selectItems(fresh, Math.min(limit, fresh.length), exploreRatio, preferences);
+  const remaining = Math.min(limit - selected.length, recent.length);
+  selected.push(...selectItems(recent, remaining, exploreRatio, preferences));
   const clusters = buildTopicClusters(linked, {linked: true, existingDigests: existing});
   const byId = new Map(linked.map(row => [row.id, row]));
   const clusterJobs = clusters.map(cluster => ({
@@ -302,7 +330,7 @@ export async function runNewsAgent({
     !JSON.stringify(entry).includes('[已脱敏]')));
   let modelStats = {failed: providerFailed, reused: 0, generated: 0};
   if (modeB) {
-    const main = jobs.filter(job => job.evidence.analysisScope !== '规则与题录' && !job.evidence.needsReview).slice(0, 8);
+    const main = jobs.filter(job => job.evidence.analysisScope !== '规则与题录' && !job.evidence.needsReview).slice(0, 12);
     const topics = clusterJobs.filter(job => !job.curated && !job.evidence.needsReview && job.evidence.analysisScope !== '规则与题录')
       .sort((a, b) => Number(b.cluster.recordIds.some(id => selected.some(row => row.id === id))) -
         Number(a.cluster.recordIds.some(id => selected.some(row => row.id === id))));
@@ -327,7 +355,10 @@ export async function runNewsAgent({
     const digest = result || bindDigest(wording, evidence);
     return {...cluster, ...digest, ...(cluster.curated && {...wording, mode: 'curated'})};
   });
-  const selectedTopics = topics.filter(topic => topic.recordIds.some(id => selected.some(row => row.id === id)));
+  const selectedIds = new Set(selected.map(row => row.id));
+  const selectedTopics = topics.filter(topic => topic.recordIds.some(id => selectedIds.has(id)))
+    .map(topic => ({topic, latest: topic.recordIds.map(id => byId.get(id)?.date || '').sort().at(-1) || ''}))
+    .sort((a, b) => b.latest.localeCompare(a.latest)).map(({topic}) => topic);
   const result = {
     clusters: topics, papers: existing.papers || {}, structures: existing.structures || {}, projections: existing.projections || {},
     items, records: linked.map(sourceRecord), briefing: briefingSections(items, selectedTopics, date),

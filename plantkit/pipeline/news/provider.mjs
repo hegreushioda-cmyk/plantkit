@@ -4,7 +4,7 @@ import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-export const PROMPT_VERSION = 'pk-news-7';
+export const PROMPT_VERSION = 'pk-news-9';
 export const hasChinese = value => /\p{Script=Han}/u.test(value);
 const secretPattern = /\b(?:sk-[\w-]*|bearer\s+[\w.~+/=-]+)/gi;
 export const hasSecret = value => new RegExp(secretPattern.source, 'i').test(value);
@@ -121,10 +121,11 @@ const mechanismClaims = [
   /自噬|\bautophag\w*/i,
   /凋亡|细胞死亡|\b(?:apoptos\w*|apoptotic|cell\s+death|necros\w*)\b/i,
   /相分离|凝聚体|\b(?:phase\s+separation|condensat\w*)\b/i,
-  /离子通道|\bion\s+channels?\b/i, /转运体|\btransporters?\b/i,
-  /入核|出核|核定位|细胞核|\b(?:nuclear|nucleus|nuclei)\b/i,
+  /离子通道|\bion\s+channels?\b/i,
+  /转运体|转运蛋白|\b(?:transporters?|transport\s+proteins?|symporters?|antiporters?|permeases?)\b/i,
+  /入核|出核|核定位|细胞核|\b(?:nuclear|nucleus|nuclei|nucleocytoplasmic)\b/i,
   /质膜|\bplasma\s+membrane\b/i, /内质网|\bendoplasmic\s+reticulum\b/i,
-  /高尔基体|\bgolgi\b/i, /液泡|\bvacuol\w*/i, /叶绿体|\bchloroplast\w*/i,
+  /高尔基体|\bgolgi\b/i, /液泡|\bvacuol\w*/i, /叶绿体|质体|\b(?:chloroplast|plastid)\w*/i,
   /线粒体|\bmitochondri\w*/i, /过氧化物酶体|\bperoxisom\w*/i,
   /磷酸化|\bphosphorylat\w*/i, /泛素化|\bubiquitin\w*/i, /蛋白酶体|\bproteasom\w*/i,
   /糖基化|\bglycosylat\w*/i, /甲基化|\bmethylat\w*/i, /乙酰化|\bacetylat\w*/i,
@@ -142,7 +143,8 @@ const mechanismClaims = [
   /开花|抽穗|\b(?:flowering|heading)\b/i, /萌发|\bgerminat\w*/i, /休眠|\bdorman\w*/i,
   /衰老|\bsenescen\w*/i, /抗旱|干旱|\bdrought\b/i, /耐盐|盐胁迫|\b(?:salt\s+(?:stress|tolerance)|salinity)\b/i,
   /耐寒|冷胁迫|\bcold\s+(?:stress|tolerance)\b/i, /耐热|热胁迫|\bheat\s+(?:stress|tolerance)\b/i,
-  /抗病|\bdisease\s+resistan\w*/i, /病原菌|\bpathogen\w*/i, /真菌|\bfung(?:us|i|al)\b/i,
+  /抗病|\b(?:disease\s+(?:resistan\w*|susceptib\w*)|pathogen\s+resistan\w*|plant\s+immunit\w*|immune\s+respons\w*|powdery\s+mildew|downy\s+mildew|(?:rice|leaf|panicle|wheat)\s+blast|blast\s+(?:fung\w*|disease|resistan\w*|susceptib\w*)|bacterial\s+blight|late\s+blight|(?:leaf|stem|stripe)\s+rust|rust\s+(?:fung\w*|disease|resistan\w*))\b/i,
+  /病原菌|致病菌|\b(?:pathogen\w*|powdery\s+mildew|downy\s+mildew|rust\s+fung\w*|rice\s+blast|bacterial\s+blight|fusarium\s+wilt)\b/i, /真菌|\bfung(?:us|i|al)\b/i,
   /抗虫|\b(?:insect|pest)\s+resistan\w*/i,
   /基因编辑|\b(?:CRISPR|gene[- ]edit\w*|genome[- ]edit\w*)\b/i,
   /敲除|\bknock[- ]?out\w*/i, /过表达|\boverexpress\w*/i, /转基因|\btransgenic\w*/i,
@@ -566,7 +568,7 @@ function openAIEndpoint(value) {
   } catch { throw endpointError(); }
 }
 
-export function createOpenAIProvider({env = process.env, transport = globalThis.fetch, timeoutMs = 45_000} = {}) {
+export function createOpenAIProvider({env = process.env, transport = globalThis.fetch, timeoutMs = 90_000} = {}) {
   const key = env.OPENAI_API_KEY, model = modelId(env.OPENAI_MODEL);
   if (!key || !model || model.includes(key)) throw new Error('缺少有效的 OpenAI 模型配置。');
   const endpoint = openAIEndpoint(env.OPENAI_BASE_URL || 'https://api.openai.com/v1');

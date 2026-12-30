@@ -19,6 +19,9 @@
   const categories = ['科研进展', '同行动态', 'AI 科研', '学术机会', '蛋白结构', '专题'];
   const weightLabels = ['研究方向', '关键词与期刊', '关注对象', '时间新近度', '来源与证据'];
   const defaultWeights = [35, 20, 20, 15, 10];
+  const defaultOwnLab = {enabled: true, name: '徐曙彤课题组', pi: '徐曙彤', aliases: 'Shutong Xu',
+    school: '华中农业大学', orcid: '0000-0002-9894-1735', separateFromDaily: true, maxDailyAgeDays: 14};
+  const dailyWindows = [7, 14, 21, 30];
   const roles = {person: '科研人员', lab: '课题组', institution: '科研机构', direction: '研究方向', keyword: '关键词'};
   const directionPresets = [
     ['固氮与根瘤共生方向', [directions[1], directions[2]]],
@@ -259,9 +262,22 @@
     const total = clean.reduce((sum, value) => sum + value, 0);
     return (total ? clean : defaultWeights).map(value => value / (total || 100));
   }
+  function cleanOwnLab(value) {
+    const lab = {...defaultOwnLab};
+    for (const field of ['name', 'pi', 'aliases', 'school']) {
+      if (typeof value?.[field] === 'string') lab[field] = cleanText(value[field]).slice(0, maxTermLength);
+    }
+    for (const field of ['enabled', 'separateFromDaily']) {
+      if (typeof value?.[field] === 'boolean') lab[field] = value[field];
+    }
+    if (typeof value?.orcid === 'string') lab.orcid = validOrcid(value.orcid) ? orcid(value.orcid) : '';
+    if (dailyWindows.includes(Number(value?.maxDailyAgeDays))) lab.maxDailyAgeDays = Number(value.maxDailyAgeDays);
+    return lab;
+  }
   function cleanPreferences(value) {
     return {
       school: typeof value?.school === 'string' ? value.school.trim().slice(0, maxTermLength) : '华中农业大学',
+      ownLab: cleanOwnLab(value?.ownLab),
       directions: uniqueStrings(value?.directions ?? directions.slice(0, 7)).filter(direction => directions.includes(direction)),
       keywords: uniqueStrings(value?.keywords),
       journals: uniqueStrings(value?.journals, journalKey),
@@ -329,6 +345,23 @@
     applyPreferences(next);
     save(prefsKey, prefs);
   }
+  const ownLab = () => ({...prefs.ownLab});
+  function setOwnLab(patch) {
+    if (!isObject(patch) || (orcid(patch.orcid) && !validOrcid(patch.orcid))) return false;
+    const next = cleanOwnLab({...prefs.ownLab, ...patch});
+    const syncSchool = Object.hasOwn(patch, 'school') && next.school !== prefs.ownLab.school && prefs.school === prefs.ownLab.school;
+    setPreferences({ownLab: next, ...(syncSchool && {school: next.school})});
+    return true;
+  }
+  function matchOwnLab(itemOrIdentities, text) {
+    const lab = prefs.ownLab;
+    if (!lab.enabled) return '';
+    const item = itemOrIdentities;
+    const identities = Array.isArray(item) ? item : item?.identities || item?.record?.identities;
+    const reason = matchEntity({kind: 'lab', name: lab.pi, aliases: split(lab.aliases),
+      institution: lab.school, orcid: lab.orcid}, identities, text ?? item?.search);
+    return reason || (lab.orcid === defaultOwnLab.orcid && item?.record?.lab === true ? '课题组成果记录' : '');
+  }
   function addFollow(value) {
     const entity = cleanEntity(value);
     if (!entity || (orcid(value.orcid) && !entity.orcid) || following.length >= maxFollows) return false;
@@ -358,6 +391,11 @@
       throw new Error('请选择植研集导出的关注与个性化设置 JSON');
     }
     const value = data.prefs;
+    if (Object.hasOwn(value, 'ownLab') && (!isObject(value.ownLab) ||
+      (value.ownLab.orcid != null && (!backupString(value.ownLab.orcid) ||
+        (orcid(value.ownLab.orcid) && !validOrcid(value.ownLab.orcid)))))) {
+      throw new Error('备份中的本课题组设置或 ORCID 有误');
+    }
     if (!backupString(value.school) || !backupStrings(value.directions) || !value.directions.every(term => directions.includes(term)) ||
       !backupStrings(value.categories) || !value.categories.every(term => categories.includes(term)) ||
       !backupStrings(value.keywords) || !backupStrings(value.journals) ||
@@ -526,6 +564,23 @@
         <div class="mp-mast-left"><h1 class="mp-mast-title">关注与个性化</h1></div>
         <a class="mp-action-outline" href="#portal" data-page="portal">${icon('arrow')}返回首页</a>
       </header>
+      <section class="mp-panel-sheet mp-own-lab" aria-labelledby="mpOwnLabTitle">
+        <h2 id="mpOwnLabTitle">本课题组单独设置</h2>
+        <form id="mpOwnLab" class="mp-form-grid">
+          <div class="mp-own-lab-fields">
+            ${[['name', '课题组名称'], ['pi', 'PI 姓名'], ['aliases', 'PI 英文名或别名'],
+              ['orcid', 'PI ORCID'], ['school', '所属学校或机构']].map(([name, label]) =>
+              `<label>${label} <input class="field" name="${name}" maxlength="120"></label>`).join('')}
+            <label>首页荐读与快讯新鲜度上限 <select class="field" name="maxDailyAgeDays">
+              ${dailyWindows.map(days => `<option value="${days}">${days} 天${days === 14 ? '（默认）' : ''}</option>`).join('')}
+            </select></label>
+          </div>
+          <label class="mp-own-lab-check"><input type="checkbox" name="enabled">启用本课题组追踪</label>
+          <label class="mp-own-lab-check"><input type="checkbox" name="separateFromDaily">课题组既有成果在「本课题组与同行动态」独立展示，不混入每日荐读（仅近 7 天新发成果进入早报提醒）</label>
+          <div><button type="submit" class="mp-action-solid">保存课题组设置</button></div>
+          <p class="mp-stream-count" role="status" data-own-lab-status></p>
+        </form>
+      </section>
       <div class="mp-subs-grid">
         <section class="mp-panel-sheet" aria-labelledby="mpPrefsTitle">
           <h2 id="mpPrefsTitle">推荐设置</h2>
@@ -602,6 +657,7 @@
     const one = selector => root.querySelector(selector);
     const many = selector => [...root.querySelectorAll(selector)];
     const form = one('#mpPrefs');
+    const labForm = one('#mpOwnLab');
     const add = one('#mpAddFollow');
     const aliasForm = one('#mpAddAliases');
     const suggested = one('[data-recommended]');
@@ -635,6 +691,11 @@
       }
     }
     function syncForm() {
+      for (const [name, value] of Object.entries(prefs.ownLab)) {
+        const input = labForm.elements.namedItem(name);
+        if (input.type === 'checkbox') input.checked = value;
+        else input.value = value;
+      }
       form.elements.school.value = prefs.school;
       form.elements.keywords.value = prefs.keywords.join('，');
       form.elements.journals.value = prefs.journals.join('，');
@@ -704,6 +765,20 @@
       ).join('');
     }
 
+    const labOrcid = labForm.elements.namedItem('orcid');
+    labOrcid.oninput = () => labOrcid.setCustomValidity('');
+    labForm.onsubmit = event => {
+      event.preventDefault();
+      const data = new FormData(labForm);
+      if (!setOwnLab({...Object.fromEntries(data), enabled: data.has('enabled'),
+        separateFromDaily: data.has('separateFromDaily')})) {
+        labOrcid.setCustomValidity('请输入校验有效的 ORCID');
+        labOrcid.reportValidity();
+        return;
+      }
+      syncForm();
+      one('[data-own-lab-status]').textContent = '已保存课题组设置';
+    };
     form.oninput = updateForm;
     form.onsubmit = event => { event.preventDefault(); updateForm(); };
     form.onclick = event => {
@@ -829,6 +904,6 @@
     get aliases() { return aliases; },
     matches, validOrcid, matchEntity, inspectIdentityMatch, entityKey, journalKey, normalizedWeights,
     preferences: () => prefs, following: () => following, mount,
-    setPreferences, addFollow, removeFollow, deriveLocalSignals, exportConfiguration, importConfiguration
+    setPreferences, ownLab, setOwnLab, matchOwnLab, addFollow, removeFollow, deriveLocalSignals, exportConfiguration, importConfiguration
   };
 })();

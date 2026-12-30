@@ -69,14 +69,31 @@ export function validSource(source) {
 }
 
 export const encodedSize = value => Buffer.byteLength(JSON.stringify(value).replaceAll('<', '\\u003c'));
-export const snapshotBudget = 256 * 1024;
+export const snapshotBudget = 512 * 1024;
 
 export function fitSnapshot(snapshot, budget = snapshotBudget, sizeOf = encodedSize) {
   const {items = [], ...base} = snapshot;
   if (!Object.hasOwn(snapshot, 'items') && sizeOf(base) <= budget) return snapshot;
+  const baseOrder = (a, b) =>
+    Number(b.kind === 'calendar') - Number(a.kind === 'calendar') ||
+    Number((b.priority || 0) >= 6) - Number((a.priority || 0) >= 6) ||
+    b.date.localeCompare(a.date) ||
+    (b.priority || 0) - (a.priority || 0) || a.id.localeCompare(b.id);
+  const perSource = new Map();
+  const quota = new Set();
+  for (const item of [...items].sort(baseOrder)) {
+    const key = item.sourceIds?.[0] || item.source || '';
+    const count = perSource.get(key) || 0;
+    if (count < 8) {
+      quota.add(item);
+      perSource.set(key, count + 1);
+    }
+  }
   const ranked = [...items].sort((a, b) =>
     Number(b.kind === 'calendar') - Number(a.kind === 'calendar') ||
-    (b.priority || 0) - (a.priority || 0) || b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+    Number((b.priority || 0) >= 6) - Number((a.priority || 0) >= 6) ||
+    Number(quota.has(b)) - Number(quota.has(a)) ||
+    baseOrder(a, b));
   const result = {...base, items: []};
   let size = sizeOf(result);
   if (size > budget) throw new Error('News baseline and source metadata exceed byte budget');

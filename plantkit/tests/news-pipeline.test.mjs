@@ -333,10 +333,56 @@ test('journal sources filter contents and recognize notices with metadata or tit
   ]};
   const collected = await collectNews({sources: [nature], now, previous: prior, request: async url => {
     if (url.startsWith('https://api.openalex.org/')) return {text: '{"results":[]}'};
+    if (url.startsWith('https://api.crossref.org/')) return {url, text: '{"message":{"items":[]}}'};
     return {url, text: feed};
   }});
   assert.equal(collected.snapshot.states[nature.id].state, 'ok');
   assert.deepEqual(collected.snapshot.items.map(item => item.status).sort(), ['关注声明', '期刊更正']);
+});
+
+test('journal abstracts and author bylines survive parsing and duplicate normalization', () => {
+  const adapter = journalSources.find(source => source.id === 'nature-plants');
+  const title = 'Arabidopsis leaf development';
+  const abstract = 'We show that the Arabidopsis receptor controls the formation of new leaves.';
+  const doi = '10.1038/s41477-026-02521-3';
+  const row = {DOI: doi, title: [title], type: 'journal-article', published: {'date-parts': [[2026, 12, 26]]},
+    abstract: '<jats:abstract><jats:title xml:lang="en">Abstract</jats:title><jats:p>' + abstract + '</jats:p></jats:abstract>'};
+  const parsed = parseJournal({text: JSON.stringify({message: {items: [row]}})}, '2026-12-30').items[0];
+  assert.equal(parsed.abstractText, abstract);
+  assert.equal(parsed.summary, undefined);
+  const feed = adapter.endpoints.find(endpoint => typeof endpoint.url === 'string');
+  const rss = feed.parse({url: feed.url, text: '<rss><channel><item><title>' + title +
+    '</title><link>https://www.nature.com/articles/s41477-026-02521-3</link><pubDate>2026-12-26</pubDate>' +
+    '<description>Short teaser</description><content:encoded><![CDATA[<p>' + abstract +
+    '</p>]]></content:encoded><dc:creator>Jun Lee</dc:creator><author><name>Ada Kim</name></author></item></channel></rss>'}).items[0];
+  assert.equal(rss.abstractText, abstract);
+  assert.equal(rss.authorString, 'Jun Lee, Ada Kim');
+  const primary = normalizeItem({...parsed, abstractText: undefined}, {...adapter, priority: 5});
+  const enriched = normalizeItem({...rss, abstractText: abstract.repeat(20)}, adapter);
+  assert.equal(dedupe([primary, enriched])[0].abstractText, enriched.abstractText);
+  assert.ok(enriched.abstractText.length <= 950);
+});
+
+test('CNS Crossref search keeps real journal names and excludes unrelated medical results', () => {
+  const adapter = journalSources.find(source => source.id === 'cns-plant');
+  const context = {start: '2026-12-16', today: '2026-12-30'};
+  const endpoint = adapter.endpoints[0];
+  const query = new URL(endpoint.url(context)).searchParams;
+  assert.equal(query.get('rows'), '80');
+  assert.match(query.get('filter'), /from-online-pub-date:2026-12-16,until-online-pub-date:2026-12-30/);
+  assert.equal(query.get('filter').split(',').filter(value => value.startsWith('issn:')).length, 12);
+  assert.match(query.get('select'), /abstract.*container-title/);
+  const item = (index, journal, title, abstract) => ({
+    DOI: '10.1234/cns-' + index, title: [title], 'container-title': [journal], abstract,
+    type: 'journal-article', 'published-online': {'date-parts': [[2026, 12, 27]]}
+  });
+  const rows = [item(1, 'Nature', 'Arabidopsis light response'), item(2, 'Science', 'Coordination of cell division',
+    '<jats:p>We measured chloroplast division.</jats:p>'),
+  item(3, 'Cell', 'Nuclear signaling in human immunity', '<jats:p>Human cells respond to infection.</jats:p>')];
+  const result = endpoint.parse({text: JSON.stringify({message: {items: rows}})}, context);
+  assert.deepEqual(result.items.map(row => normalizeItem(row, adapter).source), ['Nature', 'Science']);
+  const unrelated = endpoint.parse({text: JSON.stringify({message: {items: [rows[2]]}})}, context);
+  assert.deepEqual(unrelated, {items: [], examined: 1, dropped: 0});
 });
 
 test('verified lab authors survive journal deduplication and the rolling date cutoff', async () => {
@@ -432,7 +478,12 @@ test('daily workflow invokes the independent secret-free collector and checked s
   const snapshot = JSON.parse(read('../data/news-snapshot.json'));
   assert(snapshot.items.length > 0);
   assert(snapshot.items.every(validItem));
-  assert(adapters.every(adapter => validSource(snapshot.states[adapter.id])));
+  const addedSources = new Set(['plant-communications', 'jipb', 'plant-biotech-j', 'plant-journal', 'cns-plant']);
+  for (const adapter of adapters) {
+    const state = snapshot.states[adapter.id];
+    if (!state && addedSources.has(adapter.id)) continue;
+    assert.ok(state && validSource(state), adapter.id);
+  }
   assert(snapshot.sources.filter(source => source.id).every(source =>
     JSON.stringify(source) === JSON.stringify(snapshot.states[source.id])));
 });

@@ -17,6 +17,34 @@ const affiliation = 'College of Life Science and Technology, Huazhong Agricultur
 const scholar = {name: 'Shutong Xu', institution: affiliation, orcid};
 const plain = value => JSON.parse(JSON.stringify(value));
 
+test('own lab normalizes identity, persists settings and reads version-one backups', () => {
+  const {S, stored} = load();
+  assert.deepEqual(plain(S.ownLab()), {enabled: true, name: '徐曙彤课题组', pi: '徐曙彤',
+    aliases: 'Shutong Xu', school: '华中农业大学', orcid, separateFromDaily: true, maxDailyAgeDays: 14});
+  assert(S.matchOwnLab([scholar]));
+  assert(S.matchOwnLab({record: {lab: true}}));
+  assert(!S.matchOwnLab([{name: 'Shutong Xu'}], affiliation));
+  assert.equal(S.setOwnLab({orcid: '0000-0002-9894-1736'}), false);
+  assert.equal(stored.size, 0);
+  assert(S.setOwnLab({name: '新课题组', pi: '李明', aliases: 'Ming Li', school: '南京农业大学',
+    orcid: 'https://orcid.org/0000-0002-1825-0097', separateFromDaily: false, maxDailyAgeDays: 21}));
+  assert.equal(S.preferences().school, '南京农业大学');
+  assert.equal(S.ownLab().orcid, '0000-0002-1825-0097');
+  assert(S.matchOwnLab([{name: 'Ming Li', institution: '南京农业大学'}]));
+  assert(!S.matchOwnLab({record: {lab: true}}));
+  assert.deepEqual(plain(load(Object.fromEntries(stored)).S.ownLab()), plain(S.ownLab()));
+  const restored = load().S;
+  restored.importConfiguration(S.exportConfiguration());
+  assert.deepEqual(plain(restored.ownLab()), plain(S.ownLab()));
+  const old = JSON.parse(S.exportConfiguration());
+  delete old.prefs.ownLab;
+  restored.importConfiguration(JSON.stringify(old));
+  assert.deepEqual(plain(restored.ownLab()), plain(load().S.ownLab()));
+  assert.equal(restored.preferences().school, '南京农业大学');
+  assert(S.setOwnLab({enabled: false}));
+  assert(!S.matchOwnLab([{name: 'Ming Li', institution: '南京农业大学'}]));
+});
+
 function load(initial = {}, {blockedKey} = {}) {
   const stored = new Map(Object.entries(initial));
   const events = [];
@@ -297,6 +325,9 @@ test('an incomplete import restores the prior stored preferences and keeps in-me
   assert.equal(stored.get(prefsKey), initial);
   assert.equal(stored.get(subsKey), '[]');
   assert.equal(S.preferences().school, '自定义学校');
+  S.setOwnLab({school: '华中农业大学', maxDailyAgeDays: 21});
+  assert.equal(S.preferences().school, '自定义学校');
+  assert.equal(S.ownLab().maxDailyAgeDays, 21);
   assert.deepEqual(plain(S.following()), []);
-  assert.deepEqual(events, []);
+  assert.deepEqual(events, [preferenceEvent]);
 });

@@ -30,7 +30,7 @@
         "structure:24YN",
         "structure:47TP"
       ],
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "recordIds": [
         "10.1126/science.aei5238",
@@ -74,7 +74,7 @@
         "structure:25MJ",
         "structure:AF-Q9M7K4-F1"
       ],
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "recordIds": [
         "paper:10.1016/j.molp.2026.08.017",
@@ -122,7 +122,7 @@
         "structure:9VH3",
         "structure:9W1S"
       ],
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "recordIds": [
         "42754653",
@@ -171,7 +171,7 @@
         "structure:8YAA",
         "structure:9X2R"
       ],
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "recordIds": [
         "39511418",
@@ -196,7 +196,7 @@
         "structure:7Y4I",
         "structure:8DTF"
       ],
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "title": "SPINDLY 的结构与底物识别专题",
       "lead": "10.1038/s41467-026-79801-1",
@@ -235,7 +235,7 @@
         "paper:10.1093/plcell/koag161",
         "structure:9X2R"
       ],
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "title": "NSP1–NSP2 结瘤调控专题",
       "lead": "10.1093/plcell/koag161",
@@ -263,21 +263,21 @@
       "mode": "a"
     },
     {
-      "id": "topic:gene-etr1",
-      "short": "ETR1",
+      "id": "topic:gene-pub33",
+      "short": "PUB33",
       "curated": false,
-      "contentHash": "fef155a56f4ee2eac2190c3c890e6088a220a98d086e69aa3f558ec314dd5b4a",
+      "contentHash": "d1bcae3e663740495f410b10cb0c4e87e901c595fa4b490df2762683c24aedec",
       "sourceIds": [
-        "10.64898/2026.12.21.775881",
-        "43228828"
+        "10.1016/j.jbc.2026.113821",
+        "paper:10.1016/j.xplc.2026.102266"
       ],
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
-      "title": "ETR1专题",
-      "lead": "10.1038/s42003-026-11530-z",
+      "title": "PUB33专题",
+      "lead": "10.1016/j.xplc.2026.102266",
       "papers": [
-        "10.1038/s42003-026-11530-z",
-        "10.64898/2026.12.21.775881"
+        "10.1016/j.jbc.2026.113821",
+        "10.1016/j.xplc.2026.102266"
       ],
       "structures": [],
       "stories": [],
@@ -285,13 +285,13 @@
       "why": "适合对照论文、来源记录与结构证据的对应关系。",
       "directions": [
         "植物信号传递",
-        "植物小肽与受体",
-        "蛋白质结构生物学",
-        "胞外信号感知与传递"
+        "酶学与作用机制",
+        "酶的结构与作用机制",
+        "植物分子生物学"
       ],
       "recordIds": [
-        "10.64898/2026.12.21.775881",
-        "43228828"
+        "10.1016/j.jbc.2026.113821",
+        "paper:10.1016/j.xplc.2026.102266"
       ],
       "mode": "a"
     },
@@ -309,7 +309,7 @@
         "structure:8WEC",
         "structure:8YAA"
       ],
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "title": "MIK2–BAK1 与 SCOOP 信号专题",
       "lead": "10.1038/s41477-024-01836-3",
@@ -336,6 +336,76 @@
         "paper:10.1038/s41477-024-01841-6",
         "structure:8WEC",
         "structure:8YAA"
+      ],
+      "mode": "a"
+    },
+    {
+      "id": "topic:gene-ein2",
+      "short": "EIN2",
+      "curated": false,
+      "contentHash": "f0fe8ccdc85be1d02e5750385cd40dbfde61594de1abcbc3390e87e8929d399a",
+      "sourceIds": [
+        "43228828",
+        "paper:10.1038/s42003-026-11530-z",
+        "paper:10.64898/2026.12.22.774767"
+      ],
+      "promptVersion": "pk-news-9",
+      "analysisScope": "基于摘要",
+      "title": "EIN2专题",
+      "lead": "10.1038/s42003-026-11530-z",
+      "papers": [
+        "10.64898/2026.12.22.774767",
+        "10.1038/s42003-026-11530-z"
+      ],
+      "structures": [],
+      "stories": [],
+      "summary": "已收录 2 条来源记录。\n可按发表状态与证据类型对照原始记录，共同结论待核实。",
+      "why": "适合对照论文、来源记录与结构证据的对应关系。",
+      "directions": [
+        "植物分子生物学",
+        "植物信号传递",
+        "植物小肽与受体",
+        "蛋白质结构生物学",
+        "胞外信号感知与传递"
+      ],
+      "recordIds": [
+        "43228828",
+        "paper:10.64898/2026.12.22.774767"
+      ],
+      "mode": "a"
+    },
+    {
+      "id": "topic:gene-etr1",
+      "short": "ETR1",
+      "curated": false,
+      "contentHash": "2f4892f88fd82de75cdf53192761e739f2142b250501b7d1cb89e604eee31c9b",
+      "sourceIds": [
+        "10.64898/2026.12.21.775881",
+        "paper:10.64898/2026.12.21.775881",
+        "43228828",
+        "paper:10.1038/s42003-026-11530-z"
+      ],
+      "promptVersion": "pk-news-9",
+      "analysisScope": "基于摘要",
+      "title": "ETR1专题",
+      "lead": "10.1038/s42003-026-11530-z",
+      "papers": [
+        "10.64898/2026.12.21.775881",
+        "10.1038/s42003-026-11530-z"
+      ],
+      "structures": [],
+      "stories": [],
+      "summary": "已收录 2 条来源记录。\n可按发表状态与证据类型对照原始记录，共同结论待核实。",
+      "why": "适合对照论文、来源记录与结构证据的对应关系。",
+      "directions": [
+        "植物信号传递",
+        "蛋白质结构生物学",
+        "胞外信号感知与传递",
+        "植物小肽与受体"
+      ],
+      "recordIds": [
+        "10.64898/2026.12.21.775881",
+        "43228828"
       ],
       "mode": "a"
     }
@@ -984,43 +1054,46 @@
   },
   "items": [
     {
-      "id": "paper:10.1093/plphys/kiag961",
+      "id": "paper:10.1111/nph.71846",
       "kind": "paper",
-      "title": "正式发表 · 植物分子生物学｜CsTOR regulates cucumber powdery mildew susceptibility via phosphorylation-dependent nuclear localization of CsbZIP61 to activate CsERF1B",
+      "title": "正式发表 · 植物分子生物学｜Before the gall: cynipid wasp oviposition triggers dynamic remodeling of the oak transcriptome",
       "status": "正式发表",
-      "source": "Plant Physiology",
+      "source": "New Phytologist",
       "sourceIds": [
-        "paper:10.1093/plphys/kiag961"
+        "paper:10.1111/nph.71846"
       ],
-      "date": "2026-12-30",
-      "url": "https://doi.org/10.1093/plphys/kiag961",
-      "doi": "10.1093/plphys/kiag961",
+      "date": "2026-12-29",
+      "url": "https://doi.org/10.1111/nph.71846",
+      "doi": "10.1111/nph.71846",
       "directions": [
         "植物分子生物学",
-        "植物信号传递"
+        "植物信号传递",
+        "蛋白质结构生物学",
+        "酶学与作用机制"
       ],
       "category": "科研进展",
-      "score": 0.6926380343755449,
+      "score": 0.7125354627641854,
       "factors": {
-        "directionRelevance": 0.8899999999999999,
+        "directionRelevance": 0.95,
         "recency": 1,
         "followedPeers": 0,
         "sourceReliability": 0.95,
-        "novelty": 0.38638034375544994
+        "novelty": 0.37535462764185545
       },
       "explore": false,
       "matchedDirections": [
-        "植物信号传递"
+        "植物信号传递",
+        "酶学与作用机制"
       ],
-      "originalTitle": "CsTOR regulates cucumber powdery mildew susceptibility via phosphorylation-dependent nuclear localization of CsbZIP61 to activate CsERF1B",
-      "summary": "原始资料要点（原文）｜Here, we identified the basic leucine zipper transcription factor CsbZIP61 as a downstream component\n可对照原论文确认方法、对照与结论适用范围。",
-      "why": "与植物信号传递方向相关。",
-      "contentHash": "263bdf052dbd8d08ad762cd8a6ac25dabdd34eb99e17c92c0a0374ad3ca40a5c",
-      "promptVersion": "pk-news-7",
+      "originalTitle": "Before the gall: cynipid wasp oviposition triggers dynamic remodeling of the oak transcriptome",
+      "summary": "原始资料要点（原文）｜Insect galls are novel plant structures engineered by insects, representing one of the most elaborate forms of host manipulation in nature.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递、酶学与作用机制方向相关。",
+      "contentHash": "eca0c2d6c2309ce7e4cb0528aa9fd233d964e0c17cf59279dfbc64f3aaffdfeb",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "mode": "a",
       "collectorIds": [
-        "plant-physiology"
+        "new-phytologist"
       ],
       "verification": []
     },
@@ -1040,27 +1113,278 @@
         "酶学与作用机制"
       ],
       "category": "科研进展",
-      "score": 0.691631174057921,
+      "score": 0.6915354627641854,
       "factors": {
         "directionRelevance": 0.8899999999999999,
         "recency": 1,
         "followedPeers": 0,
         "sourceReliability": 0.95,
-        "novelty": 0.3763117405792109
+        "novelty": 0.37535462764185545
       },
       "explore": false,
       "matchedDirections": [
         "酶学与作用机制"
       ],
       "originalTitle": "Paralogous carotenoid acyltransferases LbaZAT1/LbaZAT2 of Lycium barbarum divergently orchestrate lipid homeostasis and plastid morphogenesis",
-      "summary": "原始资料要点（原文）｜Abstract Carotenoid esterification governs fruit pigmentation and nutritional quality in horticultural crops such as Lycium barbarum, yet the zeaxanthin-esterifying enzymes remain poorly characterized, constraining metabolic engineering of bioactive carotenoids.\n可对照原论文确认方法、对照与结论适用范围。",
+      "summary": "原始资料要点（原文）｜Carotenoid esterification governs fruit pigmentation and nutritional quality in horticultural crops such as Lycium barbarum, yet the zeaxanthin-esterifying enzymes remain poorly characterized, constraining metabolic engineering of bioactive carotenoids.\n可对照原论文确认方法、对照与结论适用范围。",
       "why": "与酶学与作用机制方向相关。",
-      "contentHash": "4324c18927dd4cafb292405287210bed14e27ce16e602c04be30179c574fa139",
-      "promptVersion": "pk-news-7",
+      "contentHash": "46de8b5059062b3cbfd9ee8cf8dd80ade25727700885a577f16546018c944741",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "mode": "a",
       "collectorIds": [
         "plant-physiology"
+      ],
+      "verification": []
+    },
+    {
+      "id": "paper:10.1111/nph.71860",
+      "kind": "paper",
+      "title": "正式发表 · 植物分子生物学｜LOX4 links EXECUTER1 to JA biosynthesis to promote singlet oxygen‐mediated Alternaria alternata pathogenicity in Arabidopsis",
+      "status": "正式发表",
+      "source": "New Phytologist",
+      "sourceIds": [
+        "paper:10.1111/nph.71860"
+      ],
+      "date": "2026-12-27",
+      "url": "https://doi.org/10.1111/nph.71860",
+      "doi": "10.1111/nph.71860",
+      "directions": [
+        "植物分子生物学",
+        "植物信号传递",
+        "酶学与作用机制"
+      ],
+      "category": "科研进展",
+      "score": 0.6915354627641854,
+      "factors": {
+        "directionRelevance": 0.95,
+        "recency": 0.9,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3653546276418555
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递",
+        "酶学与作用机制"
+      ],
+      "originalTitle": "LOX4 links EXECUTER1 to JA biosynthesis to promote singlet oxygen‐mediated Alternaria alternata pathogenicity in Arabidopsis",
+      "summary": "原始资料要点（原文）｜Our results reveal that, in Arabidopsis , EX1, localized at the thylakoid grana margins, interacts with LOX4 on the chloroplast inner envelope via its DUF3506 domain.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递、酶学与作用机制方向相关。",
+      "contentHash": "71a375ae08b1f6e0dfea7350dffe3623a98b8b405a722f4fd9ee1998206493ea",
+      "promptVersion": "pk-news-9",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "new-phytologist"
+      ],
+      "verification": []
+    },
+    {
+      "id": "paper:10.1111/nph.71886",
+      "kind": "paper",
+      "title": "正式发表 · 植物分子生物学｜Redox post‐translational modifications governing fungal pathogenicity",
+      "status": "正式发表",
+      "source": "New Phytologist",
+      "sourceIds": [
+        "paper:10.1111/nph.71886"
+      ],
+      "date": "2026-12-27",
+      "url": "https://doi.org/10.1111/nph.71886",
+      "doi": "10.1111/nph.71886",
+      "directions": [
+        "植物分子生物学",
+        "植物信号传递",
+        "蛋白质结构生物学",
+        "酶学与作用机制"
+      ],
+      "category": "科研进展",
+      "score": 0.6915354627641854,
+      "factors": {
+        "directionRelevance": 0.95,
+        "recency": 0.9,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3653546276418555
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递",
+        "酶学与作用机制"
+      ],
+      "originalTitle": "Redox post‐translational modifications governing fungal pathogenicity",
+      "summary": "原始资料要点（原文）｜Plant pathogenic fungi encounter host‐derived reactive oxygen and nitrogen species, while hydrogen sulfide, from plant and fungus alike, adds a gasotransmitter channel.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递、酶学与作用机制方向相关。",
+      "contentHash": "1aa49dd93bbc78d1051ad4e78d226dd304d418a3f79a02d6d0135f7af35c9b17",
+      "promptVersion": "pk-news-9",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "new-phytologist"
+      ],
+      "verification": []
+    },
+    {
+      "id": "paper:10.1111/tpj.71308",
+      "kind": "paper",
+      "title": "正式发表 · 植物信号传递｜Ca 2+ ‐mediated isoprenoid signal transduction lowers intracellular reactive oxygen species under oxidative stress",
+      "status": "正式发表",
+      "source": "The Plant Journal",
+      "sourceIds": [
+        "paper:10.1111/tpj.71308"
+      ],
+      "date": "2026-12-27",
+      "url": "https://doi.org/10.1111/tpj.71308",
+      "doi": "10.1111/tpj.71308",
+      "directions": [
+        "植物信号传递",
+        "酶学与作用机制"
+      ],
+      "category": "科研进展",
+      "score": 0.6915354627641854,
+      "factors": {
+        "directionRelevance": 0.95,
+        "recency": 0.9,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3653546276418555
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递",
+        "酶学与作用机制"
+      ],
+      "originalTitle": "Ca 2+ ‐mediated isoprenoid signal transduction lowers intracellular reactive oxygen species under oxidative stress",
+      "summary": "原始资料要点（原文）｜Isoprene (C5), monoterpenoids (C10), and sesquiterpenoids (C15) are primary isoprenoids comprising plant volatile organic compounds and exhibit crucial effects in lowering reactive oxygen species (ROS) levels under stress.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递、酶学与作用机制方向相关。",
+      "contentHash": "e48375fa1a622d668021bedad1304cd0e5d64322ee70ef3e680a4a4ec2919614",
+      "promptVersion": "pk-news-9",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "plant-journal"
+      ],
+      "verification": []
+    },
+    {
+      "id": "paper:10.1093/plphys/kiag961",
+      "kind": "paper",
+      "title": "正式发表 · 植物分子生物学｜CsTOR regulates cucumber powdery mildew susceptibility via phosphorylation-dependent nuclear localization of CsbZIP61 to activate CsERF1B",
+      "status": "正式发表",
+      "source": "Plant Physiology",
+      "sourceIds": [
+        "paper:10.1093/plphys/kiag961"
+      ],
+      "date": "2026-12-30",
+      "url": "https://doi.org/10.1093/plphys/kiag961",
+      "doi": "10.1093/plphys/kiag961",
+      "directions": [
+        "植物分子生物学",
+        "植物信号传递"
+      ],
+      "category": "科研进展",
+      "score": 0.691357022603955,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 1,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3735702260395516
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递"
+      ],
+      "originalTitle": "CsTOR regulates cucumber powdery mildew susceptibility via phosphorylation-dependent nuclear localization of CsbZIP61 to activate CsERF1B",
+      "summary": "原始资料要点（原文）｜Here, we identified the basic leucine zipper transcription factor CsbZIP61 as a downstream component of CsTOR signaling during cucumber (Cucumis sativus L.) infection by the powdery mildew pathogen Podosphaera xanthii.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递方向相关。",
+      "contentHash": "fc1daf71ea8344cbfe7272c11d370882ef8edcd947b080a92fcf6139f29e0c7c",
+      "promptVersion": "pk-news-9",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "plant-physiology"
+      ],
+      "verification": []
+    },
+    {
+      "id": "paper:10.1016/j.xplc.2026.102270",
+      "kind": "paper",
+      "title": "正式发表 · 植物分子生物学｜CPSF30- and JMJ30-mediated alternative polyadenylation links mitochondrial perturbation to nuclear-encoded gene expression and plant growth regulation",
+      "status": "正式发表",
+      "source": "Plant Communications",
+      "sourceIds": [
+        "paper:10.1016/j.xplc.2026.102270"
+      ],
+      "date": "2026-12-29",
+      "url": "https://www.cell.com/plant-communications/fulltext/S2590-3462(26)00578-X?rss=yes",
+      "doi": "10.1016/j.xplc.2026.102270",
+      "directions": [
+        "植物分子生物学",
+        "植物信号传递"
+      ],
+      "category": "科研进展",
+      "score": 0.691357022603955,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 1,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3735702260395516
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递"
+      ],
+      "originalTitle": "CPSF30- and JMJ30-mediated alternative polyadenylation links mitochondrial perturbation to nuclear-encoded gene expression and plant growth regulation",
+      "summary": "原始资料要点（原文）｜Short Summary: Mitochondrial stress activates a mitochondrion-to-nucleus pathway controlling nuclear mRNA alternative polyadenylation (APA).\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递方向相关。",
+      "contentHash": "40759e50cde1a3445940c0f5ce62ec02d8aab8f9e2a9037c8c4f12c0541ee7a4",
+      "promptVersion": "pk-news-9",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "plant-communications"
+      ],
+      "verification": []
+    },
+    {
+      "id": "paper:10.1016/j.xplc.2026.102269",
+      "kind": "paper",
+      "title": "正式发表 · 植物信号传递｜ARR1/ARR12-mediated cytokinin signaling and HY5-mediated light signaling coordinately promote photoprotection in Arabidopsis",
+      "status": "正式发表",
+      "source": "Plant Communications",
+      "sourceIds": [
+        "paper:10.1016/j.xplc.2026.102269"
+      ],
+      "date": "2026-12-29",
+      "url": "https://www.cell.com/plant-communications/fulltext/S2590-3462(26)00577-8?rss=yes",
+      "doi": "10.1016/j.xplc.2026.102269",
+      "directions": [
+        "植物信号传递"
+      ],
+      "category": "科研进展",
+      "score": 0.691287478554989,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 1,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.37287478554989073
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递"
+      ],
+      "originalTitle": "ARR1/ARR12-mediated cytokinin signaling and HY5-mediated light signaling coordinately promote photoprotection in Arabidopsis",
+      "summary": "原始资料要点（原文）｜Short summary: ARR1/ARR12-mediated cytokinin signaling and HY5-mediated light signaling coordinately promote photoprotection and maintain photosynthetic efficiency in Arabidopsis under high-light stress.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递方向相关。",
+      "contentHash": "791b2db21fcb800fd1748974eaf89aaeec1de76c47eea9d1c5790bcf9e7f8e26",
+      "promptVersion": "pk-news-9",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "plant-communications"
       ],
       "verification": []
     },
@@ -1080,23 +1404,23 @@
         "植物信号传递"
       ],
       "category": "科研进展",
-      "score": 0.6652413643956121,
+      "score": 0.691287478554989,
       "factors": {
         "directionRelevance": 0.8899999999999999,
-        "recency": 0.875,
+        "recency": 1,
         "followedPeers": 0,
         "sourceReliability": 0.95,
-        "novelty": 0.362413643956122
+        "novelty": 0.37287478554989073
       },
       "explore": false,
       "matchedDirections": [
         "植物信号传递"
       ],
       "originalTitle": "Stepwise and lineage-specific divergence of a major immune co-chaperone complex in leptosporangiate ferns",
-      "summary": "原始资料要点（原文）｜Abstract Protein-protein interactions are essential for proper cellular function and are often under strong evolutionary pressures to maintain their stability and specificity.\n可对照原论文确认方法、对照与结论适用范围。",
+      "summary": "原始资料要点（原文）｜We identified a lineage-specific divergence of the RAR1-SGT1 binding interface in vascular non-seed ferns, which renders orthologs unable to interact outside of their lineage.\n可对照原论文确认方法、对照与结论适用范围。",
       "why": "与植物信号传递方向相关。",
-      "contentHash": "a612e63132f51b081a752e33111454bdefe4df58bdb2f270d6fa2a59bad1056f",
-      "promptVersion": "pk-news-7",
+      "contentHash": "f9b25371adc30570137ed5cc830d5867ae5146515b11b5318e38f3039dc09f39",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "mode": "a",
       "collectorIds": [
@@ -1111,7 +1435,8 @@
       "status": "正式发表",
       "source": "Journal of agricultural and food chemistry",
       "sourceIds": [
-        "43244373"
+        "43244373",
+        "paper:10.1021/acs.jafc.6c12310"
       ],
       "date": "2026-12-28",
       "url": "https://doi.org/10.1021/acs.jafc.6c12310",
@@ -1125,13 +1450,13 @@
         "酶学与作用机制"
       ],
       "category": "科研进展",
-      "score": 0.6449645073912544,
+      "score": 0.6705354627641854,
       "factors": {
         "directionRelevance": 0.8899999999999999,
-        "recency": 0.7777777777777779,
+        "recency": 0.9,
         "followedPeers": 0,
         "sourceReliability": 0.95,
-        "novelty": 0.35408951835698865
+        "novelty": 0.3653546276418555
       },
       "explore": false,
       "matchedDirections": [
@@ -1140,271 +1465,13 @@
       "originalTitle": "Functional Characterization and Sequence-Guided Optimization of β-Caryophyllene Synthase AlTPS34 from Atractylodes lancea.",
       "summary": "原始资料要点（原文）｜Atractylodes lancea is a traditional medicinal plant whose rhizomes contain diverse sesquiterpenoids, including β-caryophyllene, a bioactive sesquiterpene.\n可对照原论文确认方法、对照与结论适用范围。",
       "why": "与酶学与作用机制方向相关。",
-      "contentHash": "eb946702b5a982681d252d8beddb8aa88d6e584af46819e37fbf48d4c92df18c",
-      "promptVersion": "pk-news-7",
-      "analysisScope": "基于摘要",
-      "mode": "a",
-      "collectorIds": [
-        "epmc"
-      ],
-      "verification": []
-    },
-    {
-      "id": "paper:10.1111/nph.71700",
-      "kind": "paper",
-      "title": "正式发表 · 植物信号传递｜Linear regression approaches to improve the understanding of oxygen and hydrogen isotope signals in tree rings",
-      "status": "正式发表",
-      "source": "New Phytologist",
-      "sourceIds": [
-        "paper:10.1111/nph.71700"
-      ],
-      "date": "2026-12-28",
-      "url": "https://doi.org/10.1111/nph.71700",
-      "doi": "10.1111/nph.71700",
-      "directions": [
-        "植物信号传递"
-      ],
-      "category": "科研进展",
-      "score": 0.6448246977289455,
-      "factors": {
-        "directionRelevance": 0.8899999999999999,
-        "recency": 0.7777777777777779,
-        "followedPeers": 0,
-        "sourceReliability": 0.95,
-        "novelty": 0.3526914217338998
-      },
-      "explore": false,
-      "matchedDirections": [
-        "植物信号传递"
-      ],
-      "originalTitle": "Linear regression approaches to improve the understanding of oxygen and hydrogen isotope signals in tree rings",
-      "summary": "来源仅提供题录，研究结果与证据细节待核实。\n可对照原论文确认方法、对照与结论适用范围。",
-      "why": "与植物信号传递方向相关。",
-      "contentHash": "7ed03b7b6fbd5be28692f626e099ef23936494f890b2c5b8a2de11c879d5f84e",
-      "promptVersion": "pk-news-7",
-      "analysisScope": "规则与题录",
-      "mode": "a",
-      "collectorIds": [
-        "new-phytologist"
-      ],
-      "verification": [
-        "证据细节待核实"
-      ]
-    },
-    {
-      "id": "W7254778302",
-      "kind": "paper",
-      "title": "正式发表 · 生物固氮｜Exposure to Elevated Carbon Dioxide Mitigates the Adverse Effect of Elevated Temperature and Salt Stress on Root Characteristics and Nodule Activity of Phosphoenol Pyruvate Carboxylase and Nitrogenase in Chickpea (Cicer arietinum L.)",
-      "status": "正式发表",
-      "source": "New Zealand Journal of Crop and Horticultural Science",
-      "sourceIds": [
-        "W7254778302"
-      ],
-      "date": "2026-12-26",
-      "url": "https://doi.org/10.1002/nzc2.70304",
-      "doi": "10.1002/nzc2.70304",
-      "directions": [
-        "生物固氮",
-        "根瘤共生",
-        "酶学与作用机制"
-      ],
-      "category": "科研进展",
-      "score": 0.63815903380503,
-      "factors": {
-        "directionRelevance": 0.95,
-        "recency": 0.6363636363636364,
-        "followedPeers": 0,
-        "sourceReliability": 0.95,
-        "novelty": 0.3588630653230282
-      },
-      "explore": false,
-      "matchedDirections": [
-        "生物固氮",
-        "酶学与作用机制"
-      ],
-      "originalTitle": "Exposure to Elevated Carbon Dioxide Mitigates the Adverse Effect of Elevated Temperature and Salt Stress on Root Characteristics and Nodule Activity of Phosphoenol Pyruvate Carboxylase and Nitrogenase in Chickpea (Cicer arietinum L.)",
-      "summary": "原始资料要点（原文）｜Experiments were conducted to assess the interactive effect of elevated carbon dioxide (e[CO 2]; ∼560 ± 25 ppm) and elevated temperature (ambient temperature + 0.5–3.5 °C) on salt stress (0–200 mM NaCl, that is, soil ECe 0.47 −17.4 dSm −1) tolerance response of four…\n可对照原论文确认方法、对照与结论适用范围。",
-      "why": "与生物固氮、酶学与作用机制方向相关。",
-      "contentHash": "b1af03e8ca73dc501d7fb8f7b0966d0ef78e85d6137834005506cd62cf1eab82",
-      "promptVersion": "pk-news-7",
-      "analysisScope": "基于摘要",
-      "mode": "a",
-      "collectorIds": [
-        "oa"
-      ],
-      "verification": []
-    },
-    {
-      "id": "10.1111/tpj.71317",
-      "kind": "paper",
-      "title": "正式发表 · 植物信号传递｜The CrRLK1L kinase OsLAI1 restricts leaf angle by phosphorylating OsRLCK176 to attenuate BR signaling in rice",
-      "status": "正式发表",
-      "source": "The Plant Journal",
-      "sourceIds": [
-        "10.1111/tpj.71317"
-      ],
-      "date": "2026-12-27",
-      "url": "https://doi.org/10.1111/tpj.71317",
-      "doi": "10.1111/tpj.71317",
-      "firstPublicationDate": "2026-12-27",
-      "electronicPublicationDate": "2026-12-27",
-      "directions": [
-        "植物信号传递"
-      ],
-      "category": "科研进展",
-      "score": 0.628491364395612,
-      "factors": {
-        "directionRelevance": 0.8899999999999999,
-        "recency": 0.7,
-        "followedPeers": 0,
-        "sourceReliability": 0.95,
-        "novelty": 0.344913643956122
-      },
-      "explore": false,
-      "matchedDirections": [
-        "植物信号传递"
-      ],
-      "originalTitle": "The CrRLK1L kinase OsLAI1 restricts leaf angle by phosphorylating OsRLCK176 to attenuate BR signaling in rice",
-      "summary": "原始资料要点（原文）｜In this study, we identify a Catharanthus roseus RLK1‐like (CrRLK1L) receptor kinase, OsLAI1 (Leaf Angle inhibitor 1), which functions as a suppressor of brassinosteroid (BR)‐mediated leaf angle formation in rice.\n可对照原论文确认方法、对照与结论适用范围。",
-      "why": "与植物信号传递方向相关。",
-      "contentHash": "978d9b32b6912e162a8f9fe7e19ffc167bff5d97d778ad25ef4a86b37858457f",
-      "promptVersion": "pk-news-7",
-      "analysisScope": "基于摘要",
-      "mode": "a",
-      "collectorIds": [
-        "cross"
-      ],
-      "verification": []
-    },
-    {
-      "id": "43235985",
-      "kind": "paper",
-      "title": "百脉根根瘤共生中共生体及相关囊泡结构的二维与三维超微结构",
-      "status": "正式发表",
-      "source": "Microscopy and microanalysis : the official journal of Microscopy Society of America, Microbeam Analysis Society, Microscopical Society of Canada",
-      "sourceIds": [
-        "43235985"
-      ],
-      "date": "2026-12-24",
-      "url": "https://doi.org/10.1093/mam/ozag147",
-      "doi": "10.1093/mam/ozag147",
-      "pmid": "43235985",
-      "firstPublicationDate": "2026-12-24",
-      "electronicPublicationDate": "2026-12-24",
-      "firstIndexDate": "2026-12-24",
-      "directions": [
-        "根瘤共生",
-        "植物信号传递",
-        "蛋白质结构生物学",
-        "生物固氮"
-      ],
-      "category": "科研进展",
-      "score": 0.6175995932455894,
-      "factors": {
-        "directionRelevance": 0.95,
-        "recency": 0.5384615384615384,
-        "followedPeers": 0,
-        "sourceReliability": 0.95,
-        "novelty": 0.3490728555328184
-      },
-      "explore": false,
-      "matchedDirections": [
-        "生物固氮",
-        "植物信号传递"
-      ],
-      "originalTitle": "The 2D and 3D Ultrastructure of Symbiosomes and Associated Vesicular Structures in Lotus japonicus Root Nodule Symbiosis.",
-      "summary": "三维重建显示成熟侵染细胞内共生体紧密嵌合，界面可见囊泡和管状连接。\n摘要未直接验证囊泡来源或其在信号交换中的功能。",
-      "why": "适合用来核对二维切片中看似独立的结构是否相连。",
-      "contentHash": "69f3b27223758fcf136a0e30b383d6c562c3f7531f745acc8bfd085361c5e67d",
-      "promptVersion": "pk-news-7",
+      "contentHash": "5e570982eade39f607f54ed8bc6e961aea2ae98402c226092123d9bb62ab24d6",
+      "promptVersion": "pk-news-9",
       "analysisScope": "基于摘要",
       "mode": "a",
       "collectorIds": [
         "epmc",
-        "oa"
-      ],
-      "verification": []
-    },
-    {
-      "id": "W7254324879",
-      "kind": "paper",
-      "title": "生理和多组学分析揭示不同铜水平调控大豆根瘤固氮的机制",
-      "status": "正式发表",
-      "source": "Industrial Crops and Products",
-      "sourceIds": [
-        "W7254324879"
-      ],
-      "date": "2026-12-24",
-      "url": "https://doi.org/10.1016/j.indcrop.2026.125076",
-      "doi": "10.1016/j.indcrop.2026.125076",
-      "directions": [
-        "生物固氮",
-        "酶学与作用机制"
-      ],
-      "category": "科研进展",
-      "score": 0.6175995932455894,
-      "factors": {
-        "directionRelevance": 0.95,
-        "recency": 0.5384615384615384,
-        "followedPeers": 0,
-        "sourceReliability": 0.95,
-        "novelty": 0.3490728555328184
-      },
-      "explore": false,
-      "matchedDirections": [
-        "生物固氮",
-        "酶学与作用机制"
-      ],
-      "originalTitle": "Integrated physiological and multi-omics analyses reveal the comprehensive mechanisms by which different copper levels regulate nitrogen fixation in soybean (Glycine max L.) root nodules",
-      "summary": "适量铜支持根瘤能量与抗氧化代谢，过量铜伴随共生体膜损伤。\n摘要未提供可直接外推至不同土壤的施铜范围。",
-      "why": "缺铜和铜毒害涉及不同过程，值得分开比较。",
-      "contentHash": "85445c423bfa1d609d5099f3d2f5bc60df22f718b782fba06f9b70897d3d168b",
-      "promptVersion": "pk-news-7",
-      "analysisScope": "基于摘要",
-      "mode": "a",
-      "collectorIds": [
-        "oa"
-      ],
-      "verification": []
-    },
-    {
-      "id": "W7254850324",
-      "kind": "paper",
-      "title": "正式发表 · 生物固氮｜The influence of agrotechnical practices on the development of the symbiotic system",
-      "status": "正式发表",
-      "source": "АгроЭкоИнфо",
-      "sourceIds": [
-        "W7254850324"
-      ],
-      "date": "2026-12-26",
-      "url": "https://doi.org/10.51419/202166692.",
-      "doi": "10.51419/202166692.",
-      "directions": [
-        "生物固氮",
-        "根瘤共生"
-      ],
-      "category": "科研进展",
-      "score": 0.61715903380503,
-      "factors": {
-        "directionRelevance": 0.8899999999999999,
-        "recency": 0.6363636363636364,
-        "followedPeers": 0,
-        "sourceReliability": 0.95,
-        "novelty": 0.3588630653230282
-      },
-      "explore": false,
-      "matchedDirections": [
-        "生物固氮"
-      ],
-      "originalTitle": "The influence of agrotechnical practices on the development of the symbiotic system",
-      "summary": "原始资料要点（原文）｜The influence of the type of cover crop, methods of applying *Nitragin* (rhizobial inoculant), and the sowing pattern of alfalfa grown under a cover crop on the development of the plants' symbiotic apparatus has been investigated.\n可对照原论文确认方法、对照与结论适用范围。",
-      "why": "与生物固氮方向相关。",
-      "contentHash": "06d96d4103ebba036279b7ce196a0b7614836dd9d0f2fb7553ba27bcbde6a442",
-      "promptVersion": "pk-news-7",
-      "analysisScope": "基于摘要",
-      "mode": "a",
-      "collectorIds": [
-        "oa"
+        "europe-pmc"
       ],
       "verification": []
     },
@@ -1432,13 +1499,13 @@
         "蛋白质结构生物学"
       ],
       "category": "蛋白结构",
-      "score": 0.4148145502494314,
+      "score": 0.41472374794998335,
       "factors": {
         "directionRelevance": 0,
         "recency": 1,
         "followedPeers": 0,
         "sourceReliability": 0.95,
-        "novelty": 0.7231455024943138
+        "novelty": 0.722237479499833
       },
       "explore": true,
       "matchedDirections": [],
@@ -1446,7 +1513,7 @@
       "summary": "数据库收录 22WN，实验方法为 ELECTRON MICROSCOPY，分辨率为 3.13 Å。\n可核对实验方法、构建体、配体和结构坐标。",
       "why": "作为跨方向阅读，可和本方向的研究问题或方法对照。",
       "contentHash": "01415a2a54a39d77abc39a948f5ae76db1e4b211c50ce32db026edb9be69add4",
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "规则与题录",
       "mode": "a",
       "collectorIds": [
@@ -1480,13 +1547,13 @@
         "蛋白质结构生物学"
       ],
       "category": "蛋白结构",
-      "score": 0.4148145502494314,
+      "score": 0.41472374794998335,
       "factors": {
         "directionRelevance": 0,
         "recency": 1,
         "followedPeers": 0,
         "sourceReliability": 0.95,
-        "novelty": 0.7231455024943138
+        "novelty": 0.722237479499833
       },
       "explore": true,
       "matchedDirections": [],
@@ -1494,7 +1561,7 @@
       "summary": "数据库收录 22WW，实验方法为 ELECTRON MICROSCOPY，分辨率为 3.04 Å。\n可核对实验方法、构建体、配体和结构坐标。",
       "why": "作为跨方向阅读，可和本方向的研究问题或方法对照。",
       "contentHash": "60007af91c0a76cbc79ec40055a9850c525ee7c2e58197b146014126b7ce3d2e",
-      "promptVersion": "pk-news-7",
+      "promptVersion": "pk-news-9",
       "analysisScope": "规则与题录",
       "mode": "a",
       "collectorIds": [
@@ -1507,14 +1574,14 @@
   ],
   "records": [
     {
-      "id": "paper:10.1093/plphys/kiag961",
+      "id": "paper:10.1111/nph.71846",
       "kind": "paper",
-      "title": "CsTOR regulates cucumber powdery mildew susceptibility via phosphorylation-dependent nuclear localization of CsbZIP61 to activate CsERF1B",
+      "title": "Before the gall: cynipid wasp oviposition triggers dynamic remodeling of the oak transcriptome",
       "status": "正式发表",
-      "source": "Plant Physiology",
-      "date": "2026-12-30",
-      "url": "https://doi.org/10.1093/plphys/kiag961",
-      "doi": "10.1093/plphys/kiag961"
+      "source": "New Phytologist",
+      "date": "2026-12-29",
+      "url": "https://doi.org/10.1111/nph.71846",
+      "doi": "10.1111/nph.71846"
     },
     {
       "id": "paper:10.1093/plphys/kiag965",
@@ -1525,6 +1592,66 @@
       "date": "2026-12-30",
       "url": "https://doi.org/10.1093/plphys/kiag965",
       "doi": "10.1093/plphys/kiag965"
+    },
+    {
+      "id": "paper:10.1111/nph.71860",
+      "kind": "paper",
+      "title": "LOX4 links EXECUTER1 to JA biosynthesis to promote singlet oxygen‐mediated Alternaria alternata pathogenicity in Arabidopsis",
+      "status": "正式发表",
+      "source": "New Phytologist",
+      "date": "2026-12-27",
+      "url": "https://doi.org/10.1111/nph.71860",
+      "doi": "10.1111/nph.71860"
+    },
+    {
+      "id": "paper:10.1111/nph.71886",
+      "kind": "paper",
+      "title": "Redox post‐translational modifications governing fungal pathogenicity",
+      "status": "正式发表",
+      "source": "New Phytologist",
+      "date": "2026-12-27",
+      "url": "https://doi.org/10.1111/nph.71886",
+      "doi": "10.1111/nph.71886"
+    },
+    {
+      "id": "paper:10.1111/tpj.71308",
+      "kind": "paper",
+      "title": "Ca 2+ ‐mediated isoprenoid signal transduction lowers intracellular reactive oxygen species under oxidative stress",
+      "status": "正式发表",
+      "source": "The Plant Journal",
+      "date": "2026-12-27",
+      "url": "https://doi.org/10.1111/tpj.71308",
+      "doi": "10.1111/tpj.71308"
+    },
+    {
+      "id": "paper:10.1093/plphys/kiag961",
+      "kind": "paper",
+      "title": "CsTOR regulates cucumber powdery mildew susceptibility via phosphorylation-dependent nuclear localization of CsbZIP61 to activate CsERF1B",
+      "status": "正式发表",
+      "source": "Plant Physiology",
+      "date": "2026-12-30",
+      "url": "https://doi.org/10.1093/plphys/kiag961",
+      "doi": "10.1093/plphys/kiag961"
+    },
+    {
+      "id": "paper:10.1016/j.xplc.2026.102270",
+      "kind": "paper",
+      "title": "CPSF30- and JMJ30-mediated alternative polyadenylation links mitochondrial perturbation to nuclear-encoded gene expression and plant growth regulation",
+      "status": "正式发表",
+      "source": "Plant Communications",
+      "date": "2026-12-29",
+      "url": "https://www.cell.com/plant-communications/fulltext/S2590-3462(26)00578-X?rss=yes",
+      "doi": "10.1016/j.xplc.2026.102270"
+    },
+    {
+      "id": "paper:10.1016/j.xplc.2026.102269",
+      "kind": "paper",
+      "title": "ARR1/ARR12-mediated cytokinin signaling and HY5-mediated light signaling coordinately promote photoprotection in Arabidopsis",
+      "status": "正式发表",
+      "source": "Plant Communications",
+      "date": "2026-12-29",
+      "url": "https://www.cell.com/plant-communications/fulltext/S2590-3462(26)00577-8?rss=yes",
+      "doi": "10.1016/j.xplc.2026.102269"
     },
     {
       "id": "paper:10.1093/plphys/kiag962",
@@ -1549,72 +1676,6 @@
       "firstPublicationDate": "2026-12-28",
       "electronicPublicationDate": "2026-12-28",
       "firstIndexDate": "2026-12-29"
-    },
-    {
-      "id": "paper:10.1111/nph.71700",
-      "kind": "paper",
-      "title": "Linear regression approaches to improve the understanding of oxygen and hydrogen isotope signals in tree rings",
-      "status": "正式发表",
-      "source": "New Phytologist",
-      "date": "2026-12-28",
-      "url": "https://doi.org/10.1111/nph.71700",
-      "doi": "10.1111/nph.71700"
-    },
-    {
-      "id": "W7254778302",
-      "kind": "paper",
-      "title": "Exposure to Elevated Carbon Dioxide Mitigates the Adverse Effect of Elevated Temperature and Salt Stress on Root Characteristics and Nodule Activity of Phosphoenol Pyruvate Carboxylase and Nitrogenase in Chickpea (Cicer arietinum L.)",
-      "status": "正式发表",
-      "source": "New Zealand Journal of Crop and Horticultural Science",
-      "date": "2026-12-26",
-      "url": "https://doi.org/10.1002/nzc2.70304",
-      "doi": "10.1002/nzc2.70304"
-    },
-    {
-      "id": "10.1111/tpj.71317",
-      "kind": "paper",
-      "title": "The CrRLK1L kinase OsLAI1 restricts leaf angle by phosphorylating OsRLCK176 to attenuate BR signaling in rice",
-      "status": "正式发表",
-      "source": "The Plant Journal",
-      "date": "2026-12-27",
-      "url": "https://doi.org/10.1111/tpj.71317",
-      "doi": "10.1111/tpj.71317",
-      "firstPublicationDate": "2026-12-27",
-      "electronicPublicationDate": "2026-12-27"
-    },
-    {
-      "id": "43235985",
-      "kind": "paper",
-      "title": "The 2D and 3D Ultrastructure of Symbiosomes and Associated Vesicular Structures in Lotus japonicus Root Nodule Symbiosis.",
-      "status": "正式发表",
-      "source": "Microscopy and microanalysis : the official journal of Microscopy Society of America, Microbeam Analysis Society, Microscopical Society of Canada",
-      "date": "2026-12-24",
-      "url": "https://doi.org/10.1093/mam/ozag147",
-      "doi": "10.1093/mam/ozag147",
-      "pmid": "43235985",
-      "firstPublicationDate": "2026-12-24",
-      "electronicPublicationDate": "2026-12-24",
-      "firstIndexDate": "2026-12-24"
-    },
-    {
-      "id": "W7254324879",
-      "kind": "paper",
-      "title": "Integrated physiological and multi-omics analyses reveal the comprehensive mechanisms by which different copper levels regulate nitrogen fixation in soybean (Glycine max L.) root nodules",
-      "status": "正式发表",
-      "source": "Industrial Crops and Products",
-      "date": "2026-12-24",
-      "url": "https://doi.org/10.1016/j.indcrop.2026.125076",
-      "doi": "10.1016/j.indcrop.2026.125076"
-    },
-    {
-      "id": "W7254850324",
-      "kind": "paper",
-      "title": "The influence of agrotechnical practices on the development of the symbiotic system",
-      "status": "正式发表",
-      "source": "АгроЭкоИнфо",
-      "date": "2026-12-26",
-      "url": "https://doi.org/10.51419/202166692.",
-      "doi": "10.51419/202166692."
     },
     {
       "id": "structure:22WN",
@@ -2056,29 +2117,26 @@
       "firstPublicationDate": "2026-12-08"
     },
     {
-      "id": "10.64898/2026.12.21.775881",
+      "id": "10.1016/j.jbc.2026.113821",
       "kind": "paper",
-      "title": "Electronic Signatures of Antagonist and Inverse Agonist Binding at the Cu(I) Site of the Plant Ethylene Receptor ETR1",
-      "status": "预印本",
-      "source": "bioRxiv",
-      "date": "2026-12-22",
-      "url": "https://doi.org/10.64898/2026.12.21.775881",
-      "doi": "10.64898/2026.12.21.775881",
-      "firstPublicationDate": "2026-12-22"
+      "title": "Biochemical regulation of Arabidopsis PUB33: a receptor-like cytoplasmic kinase with an integrated U-box domain that ubiquitinates Ralstonia pseudosolanacearum effector protein RipV1",
+      "status": "正式发表",
+      "source": "Journal of Biological Chemistry",
+      "date": "2026-12-01",
+      "url": "https://doi.org/10.1016/j.jbc.2026.113821",
+      "doi": "10.1016/j.jbc.2026.113821",
+      "pmid": "43154503",
+      "firstPublicationDate": "2026-12-01"
     },
     {
-      "id": "43228828",
+      "id": "paper:10.1016/j.xplc.2026.102266",
       "kind": "paper",
-      "title": "Competitive calcium and regulatory peptide binding suggest that the ETR1 GAF domain possibly acts as a regulatory node upstream of the key ethylene regulator EIN2.",
+      "title": "A bean bug salivary effector recruits PUB33 to disrupt host ABA-SnRK2 hub for suppressing leaf senescence and promoting insect feeding in soybean",
       "status": "正式发表",
-      "source": "Communications biology",
-      "date": "2026-12-23",
-      "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/13896170",
-      "doi": "10.1038/s42003-026-11530-z",
-      "pmid": "43228828",
-      "firstPublicationDate": "2026-12-23",
-      "electronicPublicationDate": "2026-12-23",
-      "firstIndexDate": "2026-12-23"
+      "source": "Plant Communications",
+      "date": "2026-12-28",
+      "url": "https://www.cell.com/plant-communications/fulltext/S2590-3462(26)00574-2?rss=yes",
+      "doi": "10.1016/j.xplc.2026.102266"
     },
     {
       "id": "39609537",
@@ -2095,6 +2153,41 @@
       "related": [
         "39511418"
       ]
+    },
+    {
+      "id": "43228828",
+      "kind": "paper",
+      "title": "Competitive calcium and regulatory peptide binding suggest that the ETR1 GAF domain possibly acts as a regulatory node upstream of the key ethylene regulator EIN2.",
+      "status": "正式发表",
+      "source": "Communications biology",
+      "date": "2026-12-23",
+      "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/13896170",
+      "doi": "10.1038/s42003-026-11530-z",
+      "pmid": "43228828",
+      "firstPublicationDate": "2026-12-23",
+      "electronicPublicationDate": "2026-12-23",
+      "firstIndexDate": "2026-12-23"
+    },
+    {
+      "id": "paper:10.64898/2026.12.22.774767",
+      "kind": "paper",
+      "title": "An evolutionarily conserved mechanism of gene-specific translation reinitiation controls EIN2 expression and ethylene sensitivity in plants",
+      "status": "预印本",
+      "source": "bioRxiv · Plant Biology",
+      "date": "2026-12-28",
+      "url": "https://doi.org/10.64898/2026.12.22.774767",
+      "doi": "10.64898/2026.12.22.774767"
+    },
+    {
+      "id": "10.64898/2026.12.21.775881",
+      "kind": "paper",
+      "title": "Electronic Signatures of Antagonist and Inverse Agonist Binding at the Cu(I) Site of the Plant Ethylene Receptor ETR1",
+      "status": "预印本",
+      "source": "bioRxiv",
+      "date": "2026-12-22",
+      "url": "https://doi.org/10.64898/2026.12.21.775881",
+      "doi": "10.64898/2026.12.21.775881",
+      "firstPublicationDate": "2026-12-22"
     }
   ],
   "briefing": {
@@ -2102,16 +2195,16 @@
     "title": "2026-12-30 植研集科研早报",
     "summary": "本期选入 12 条资讯，其中 2 条为跨方向阅读。",
     "itemIds": [
-      "paper:10.1093/plphys/kiag961",
+      "paper:10.1111/nph.71846",
       "paper:10.1093/plphys/kiag965",
+      "paper:10.1111/nph.71860",
+      "paper:10.1111/nph.71886",
+      "paper:10.1111/tpj.71308",
+      "paper:10.1093/plphys/kiag961",
+      "paper:10.1016/j.xplc.2026.102270",
+      "paper:10.1016/j.xplc.2026.102269",
       "paper:10.1093/plphys/kiag962",
       "43244373",
-      "paper:10.1111/nph.71700",
-      "W7254778302",
-      "10.1111/tpj.71317",
-      "43235985",
-      "W7254324879",
-      "W7254850324",
       "structure:22WN",
       "structure:22WW"
     ],
@@ -2123,16 +2216,16 @@
         "id": "recommended",
         "title": "重点阅读",
         "itemIds": [
-          "paper:10.1093/plphys/kiag961",
+          "paper:10.1111/nph.71846",
           "paper:10.1093/plphys/kiag965",
+          "paper:10.1111/nph.71860",
+          "paper:10.1111/nph.71886",
+          "paper:10.1111/tpj.71308",
+          "paper:10.1093/plphys/kiag961",
+          "paper:10.1016/j.xplc.2026.102270",
+          "paper:10.1016/j.xplc.2026.102269",
           "paper:10.1093/plphys/kiag962",
-          "43244373",
-          "paper:10.1111/nph.71700",
-          "W7254778302",
-          "10.1111/tpj.71317",
-          "43235985",
-          "W7254324879",
-          "W7254850324"
+          "43244373"
         ]
       },
       {

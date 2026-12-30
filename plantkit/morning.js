@@ -5,6 +5,10 @@
   const structures=[['all','全部'],['exp','实验结构'],['pred','预测模型']];
   const divider='<div class="mp-vrule" aria-hidden="true"></div>';
   const today=()=>C.dayAt(Date.now());
+  const ageDays=(date,cutoff)=>(Date.parse(cutoff)-Date.parse(date))/86400000;
+  const within=(date,cutoff,days)=>date<=cutoff&&ageDays(date,cutoff)<=days;
+  const displayedDate=item=>item.date||item.modelDate;
+  const ownLabTab='ownLab';
   const byDate=(a,b)=>(b.date||b.modelDate||'').localeCompare(a.date||a.modelDate||'')||a.id.localeCompare(b.id);
   const section=(title,glyph,actions='')=>`<header class="mp-section-head"><h2 class="mp-section-title">${icon(glyph)}${title}</h2>${actions}</header>`;
   const detail=(label,item,cls)=>N.button(label,'detail',item.id,cls);
@@ -21,16 +25,23 @@
       !!cluster.title?.trim()&&!/^关联研究/.test(cluster.title.trim())&&
       [cluster.summary,cluster.why].every(text=>text?.trim()&&!clusterPlaceholder.test(text));
   }
-  function leadClusters(model){
-    const verified=cluster=>Number(cluster.curated===true||cluster.mode==='curated');
-    return model.clusters.filter(isCompleteLeadCluster).sort((a,b)=>verified(b)-verified(a)||byDate(a,b)).slice(0,6);
+  function leadClusters(model,cutoff=today()){
+    const ranked=model.clusters.filter(isCompleteLeadCluster).map(cluster=>{
+      const evidence=[...cluster.papers.filter(researchPaper),...cluster.structures];
+      const dates=[cluster.date,...[...cluster.papers,...cluster.structures,...cluster.stories].map(displayedDate)];
+      return {cluster,freshDate:dates.filter(date=>date&&date<=cutoff).sort().at(-1),
+        recentEvidence:evidence.some(item=>within(displayedDate(item),cutoff,14))};
+    }).filter(entry=>entry.freshDate).sort((a,b)=>Number(b.recentEvidence)-Number(a.recentEvidence)||
+      b.freshDate.localeCompare(a.freshDate)||a.cluster.id.localeCompare(b.cluster.id));
+    return ranked.filter(entry=>within(entry.freshDate,cutoff,30)).slice(0,6)
+      .map(({cluster,freshDate})=>({...cluster,freshDate}));
   }
   function isCompleteEssentialRead(paper){
     const title=paper.title?.trim()||'';
     const prefixed=title.match(/^(?:正式发表|预印本|发表状态待核对|编辑评论|期刊更正)\s*[·•]\s*[^｜|]+[｜|]\s*(.+)$/s);
     return paper.kind==='paper'&&['正式发表','预印本'].includes(paper.status)&&
       chinese.test(title)&&!(prefixed&&!chinese.test(prefixed[1]))&&!!N.englishTitle(paper)&&
-      !!paper.record?.authorString?.trim()&&!!paper.affiliation?.trim()&&
+      !!paper.record?.authorString?.trim()&&(paper.analysis?.mode==='b'||!!paper.affiliation?.trim())&&
       (paper.analysis?.mode==='curated'||paper.digest||paper.analysis?.mode==='b')&&
       [paper.summary,paper.why].every(text=>text?.trim()&&chinese.test(text)&&!evidencePlaceholder.test(text));
   }
@@ -62,17 +73,27 @@
   }
   function wireItems(model,category,now=Date.now()){
     const cutoff=C.dayAt(now);
-    const papers=model.papers.filter(item=>item.date<=cutoff&&(item.digest||item.why||item.priority>=3));
+    const {maxDailyAgeDays}=S.ownLab();
+    const fresh=(items,order=byDate)=>{
+      const ordered=items.filter(item=>within(item.date,cutoff,Math.max(maxDailyAgeDays,21))).sort(order);
+      const primary=ordered.filter(item=>within(item.date,cutoff,maxDailyAgeDays));
+      return primary.length>=8?primary:ordered;
+    };
+    const papers=model.papers.filter(researchPaper);
+    const released=model.structures.filter(item=>item.evidence==='exp');
     const stories=model.stories.filter(item=>item.category==='科研进展');
-    const research=[...model.clusters,...papers,...stories].sort(byDate);
-    const peers=model.stories.filter(item=>item.category==='同行动态').sort(byDate);
+    const researchPriority=item=>Number(item.kind==='structure'||item.analysis?.mode==='b'||
+      item.analysis?.mode==='curated'||item.priority>=3);
+    const research=fresh([...papers,...released,...stories],(a,b)=>b.date.localeCompare(a.date)||
+      researchPriority(b)-researchPriority(a)||byDate(a,b));
+    const peers=fresh(model.stories.filter(item=>item.category==='同行动态'));
     const tools=[...model.tools].sort(byDate);
     const upcoming=C.upcoming(model.events.map(item=>item.event),'all',()=>false,now);
     const calendar=[...upcoming.map(event=>model.events.find(item=>item.id===event.id)),
       ...model.stories.filter(item=>item.category==='学术机会')];
     const pools=[research,peers,tools,calendar];
     if(category!=='全部')return (pools[wireTabs.indexOf(category)-1]||[]).slice(0,8);
-    const leadIds=new Set(leadClusters(model).map(item=>item.lead.id));
+    const leadIds=new Set(leadClusters(model,cutoff).map(item=>item.lead.id));
     const mix=[research.filter(item=>!leadIds.has(item.id)),peers,tools,calendar];
     return [0,1].flatMap(index=>mix.map(pool=>pool[index]).filter(Boolean)).slice(0,8);
   }
@@ -82,8 +103,23 @@
     ${detail(item.title,item,'mp-wire-title')}${N.pin(item,'mp-wire-save',false)}</article>`;
   function recommended(direction='',limit=5,cutoff=today()){
     const model=N.catalog();
-    const pool=model.papers.filter(item=>item.date<=cutoff&&isCompleteEssentialRead(item));
-    return N.recommend(pool,{direction,limit,now:Date.parse(cutoff+'T15:59:59Z')});
+    const {separateFromDaily,maxDailyAgeDays=14}=S.ownLab();
+    const fallbackDays=Math.max(maxDailyAgeDays,21);
+    const pool=model.papers.filter(item=>within(item.date,cutoff,30)&&
+      (!direction||item.directions?.includes(direction))&&
+      !(separateFromDaily&&ageDays(item.date,cutoff)>7&&S.matchOwnLab(item))&&isCompleteEssentialRead(item));
+    const boundaries=[...new Set([maxDailyAgeDays,fallbackDays,30])];
+    const options={direction,now:Date.parse(cutoff+'T15:59:59Z')};
+    const chosen=[], taken=new Set();
+    for(const days of boundaries){
+      const tier=pool.filter(item=>within(item.date,cutoff,days)&&!taken.has(item.id));
+      for(const entry of N.recommend(tier,{...options,limit:limit-chosen.length})){
+        chosen.push(entry);
+        taken.add(entry.item.id);
+      }
+      if(chosen.length>=limit)break;
+    }
+    return chosen;
   }
   function readRow({item,reason,explore},index){
     const related=N.catalog().structures.find(plate=>plate.paper===item.id&&plate.evidence==='exp');
@@ -95,7 +131,7 @@
       <div class="mp-read-main">${N.meta(item)}
         <h3 class="mp-read-zh">${detail(item.title,item,'mp-read-title-btn')}</h3>
         ${en?`<p class="mp-read-en">${esc(en)}</p>`:''}
-        <p class="mp-read-authors">${esc([item.record.authorString,item.affiliation].join(' · '))}</p>
+        <p class="mp-read-authors">${esc([item.record.authorString,item.affiliation].filter(Boolean).join(' · '))}</p>
         <p class="mp-direction-label">${esc(item.directions.join(' · '))}</p>
         <div class="mp-read-grid"><div class="mp-read-col"><strong>速览</strong><p>${esc(item.summary)}</p></div>
           <div class="mp-read-col"><strong>推荐理由</strong><p>${esc(item.why)}</p>
@@ -112,8 +148,12 @@
   }
   function peers(selected){
     const model=N.catalog();
+    const lab=S.ownLab();
     const buckets=new Map(S.following().map(entity=>[S.entityKey(entity),[]]));
+    const own=[];
     for(const item of [...model.stories,...model.papers,...model.events,...model.structures,...model.tools].sort(byDate)){
+      const reason=S.matchOwnLab(item)||S.matchOwnLab(model.items.get(item.paper));
+      if(reason&&item.date<=today())own.push({item,entity:lab,reason});
       for(const match of N.peerMatches(item)){
         buckets.get(S.entityKey(match.entity))?.push({item,...match});
       }
@@ -123,7 +163,7 @@
     for(const pool of pools)pool.sort((a,b)=>verified(b)-verified(a));
     pools.sort((a,b)=>verified(b[0])-verified(a[0]));
     const matching=[], used=new Set();
-    while(matching.length<6&&pools.some(pool=>pool.length)){
+    while(selected!==ownLabTab&&matching.length<6&&pools.some(pool=>pool.length)){
       for(const pool of pools){
         while(pool.length&&used.has(pool[0].item.id))pool.shift();
         if(!pool.length)continue;
@@ -133,7 +173,7 @@
         if(matching.length===6)break;
       }
     }
-    return matching.map(({item,entity,reason})=>`<article class="mp-peer-item">
+    return (selected===ownLabTab?own:matching).map(({item,entity,reason})=>`<article class="mp-peer-item">
       <div class="mp-peer-top"><b class="mp-peer-entity">${esc(entity.name)}</b><span class="mp-verify-tag">${icon('check')}${esc(reason)}</span></div>
       ${detail(item.title,item,'mp-peer-title')}${N.meta(item)}
       ${item.summary?`<p class="mp-peer-desc">${esc(item.summary)}</p>`:''}
@@ -235,10 +275,12 @@
     syncMeeting();
   }
   function updatePeers(){
-    const following=S.following(), selected=portalState.peer||'';
+    const following=S.following(), lab=S.ownLab();
+    const selected=portalState.peer===ownLabTab&&!lab.enabled?'':portalState.peer||'';
     const entries=following.map(entity=>[S.entityKey(entity),entity.name]);
-    $('#mpPeers',portalRoot).innerHTML=section('同行课题组追踪','people',N.route('subscriptions','关注管理','mp-more-link','arrow'))+
-      N.tabs([['','全部'],...entries],selected,'peer')+
+    const labEntry=lab.enabled?[[ownLabTab,'本课题组 · '+lab.name]]:[];
+    $('#mpPeers',portalRoot).innerHTML=section('本课题组与同行追踪','people',N.route('subscriptions','课题组设置','mp-more-link','arrow'))+
+      N.tabs([...labEntry,['','全部'],...entries],selected,'peer')+
       '<p class="mp-peer-note">'+icon('info')+'身份匹配优先核对 ORCID、姓名和机构。方向和关键词按条目内容匹配。'+
       '</p><div class="mp-peer-list">'+peers(selected)+'</div>';
   }
@@ -296,6 +338,7 @@
       if(remaining.length)sections.push({title:'重点阅读',itemIds:remaining});
     }
     const seen=new Set(), expired=new Set();
+    const {separateFromDaily}=S.ownLab();
     const reading=(agent?sections.map(section=>{
       const explore=section.id==='explore'||/跨方向/.test(section.title||'');
       const entries=section.itemIds.map(id=>model.editionItems.get(id)).filter(Boolean)
@@ -306,7 +349,7 @@
         expired.add(item.id);
         return false;
       }
-      if(seen.has(item.id))return false;
+      if(seen.has(item.id)||(separateFromDaily&&item.kind==='paper'&&ageDays(item.date,date)>7&&S.matchOwnLab(item)))return false;
       seen.add(item.id);
       return true;
     })]);
