@@ -9,6 +9,7 @@ const PlantManual = ((catalog,book) => {
   const out=(href,text,cls='')=>`<a class="${cls}" href="${secure(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const screens=makeScreenGuide(handbookScreens,secure,out);
   const links={paper:'#papers',notes:'#notes',structure:'#structure'};
+  const chapterScript=ch=>ch.more.map(topic=>topic.example).join('\n')+'\n';
   for(const group of book.groups){
     for(const id of group.ids){
       const entry=book.entries[id],tool=source.get(id);
@@ -41,13 +42,21 @@ const PlantManual = ((catalog,book) => {
   const openURL=ch=>ch.tool.url||book.web+links[ch.id];
   const resourceList=page=>page.refs.map(([label,url,desc])=>
     out(url,`<b>${str(label)} <span aria-hidden="true">↗</span></b><span>${str(desc)}</span>`,'hm-source')).join('');
-  const steps=(p,interactive=false)=>p.steps.map((step,i)=>{
+  const steps=(p,interactive=false,walk=false)=>p.steps.map((step,i)=>{
     const [title,text,command,result]=step;
-    const commandBlock=command&&interactive?`<section class="hm-example hm-step-code"><div><b>? PyMOL&gt; ??</b>${interactive?'<button type="button" data-hm-copy>??????</button>':''}</div>
-      <pre tabindex="0"><code>${str(command)}</code></pre><span role="status" class="hm-feedback"></span></section>`:'';
-    const resultBlock=result&&interactive?`<p class="hm-step-result"><b>????</b>${str(result)}</p>`:'';
-    return `<li${interactive?' tabindex="-1"':''}><span class="hm-order" aria-hidden="true">${i+1}</span>
-      <div><strong>${str(title)}</strong><p>${str(text)}</p>${commandBlock}${resultBlock}${interactive?screens.stepLinks(p,i+1):''}</div></li>`;
+    const file=p.scriptStep===i+1;
+    const lines=walk&&!file&&command?.includes('\n');
+    const code=lines?command.split('\n').map((line,n)=>
+      `<button type="button" data-copy-line="${n+1}" title="复制第 ${n+1} 行">${str(line)}</button>`).join('\n'):
+      str(file?chapterScript(p.ch):command);
+    const commandBlock=command&&interactive?`<section class="hm-example hm-step-code">
+      <div><b>${file?scriptLink(p.ch,'下载 '+command):lines?'PyMOL&gt; 点击单行复制':'PyMOL&gt; 命令栏'}</b>
+        <span role="status" class="hm-feedback"></span>
+        <button type="button" data-hm-copy>${file?'复制脚本':lines?'复制全部':'复制命令'}</button></div>
+      <pre tabindex="0"><code${lines?' class="hm-lines"':''}>${code}</code></pre></section>`:'';
+    const resultBlock=result&&interactive?`<p class="hm-step-result"><b>看到什么</b>${str(result)}</p>`:'';
+    return `<li${interactive?' tabindex="-1"':''}${walk&&i?' hidden':''}><span class="hm-order" aria-hidden="true">${i+1}</span>
+      <div><strong>${str(title)}</strong><p>${str(text)}</p>${commandBlock}${resultBlock}${interactive&&!walk?screens.stepLinks(p,i+1):''}</div></li>`;
   }).join('');
   const subpages=ch=>[ch,...ch.more||[]].map((_,i)=>pages.get(i?ch.id+'/'+i:ch.id));
   const fig=()=>`<figure class="hm-figure"><img src="${book.figure}" alt="8WEC 组装体 1 的卡通表示，A 链绿色，B 链蓝色，C 链橙色" width="1050" height="700">
@@ -58,7 +67,10 @@ const PlantManual = ((catalog,book) => {
     const base=window.location.protocol==='file:'?book.web:'';
     return `<a href="${str(base+file)}" download="${file}" target="_blank" rel="noopener noreferrer">${str(label)}</a>`;
   }
-  function exampleLinks(p){
+  function scriptLink(ch,label){
+    return `<a download="overview.pml" href="data:text/plain;charset=utf-8,${encodeURIComponent(chapterScript(ch))}">${str(label)}</a>`;
+  }
+  function exampleLinks(p,walk=false){
     const demo=p.demo?out(p.demo[1],str(p.demo[0])+' ↗'):'';
     if(p.key==='openalex'||p.key==='paper/1'){
       const queries=p.key==='openalex'?p.frames.slice(1):p.frames;
@@ -66,10 +78,9 @@ const PlantManual = ((catalog,book) => {
         str(f.title)+(p.key==='openalex'?' · 两条样例 JSON ↗':' · 复查 ↗'))).join('');
     }
     if(p.ch.id!=='pymol')return demo;
-    const kit=download('pymol-8wec.zip','下载出图练习包 .zip');
-    if(p.index&&p.index!==3)return demo+kit;
-    const script=p.ch.more.map(topic=>topic.example).join('\n')+'\n';
-    return demo+kit+`<a download="overview.pml" href="data:text/plain;charset=utf-8,${encodeURIComponent(script)}">下载本章脚本 .pml</a>`;
+    const kit=walk?'':download('pymol-8wec.zip','下载出图练习包 .zip');
+    if(!walk&&p.index&&p.index!==3)return demo+kit;
+    return demo+kit+scriptLink(p.ch,'下载本章脚本 .pml');
   }
   function useTool(ch,embedded){
     const label=ch.tool.url?(ch.kind==='桌面软件'?'去下载页':'打开官网'):'使用工具';
@@ -192,13 +203,33 @@ const PlantManual = ((catalog,book) => {
       return rows?`<section><h3>${str(g.title)}</h3>${rows}</section>`:'';
     }).join('');
   }
-  function lesson(p,embedded){
+  function walkthrough(p,siblings){
+    const labels=['准备文件','建立视图','按链着色','导出与重跑'];
+    const next=siblings[p.index+1];
+    const panel=`<div class="hm-instruction">
+      <ol class="hm-steps" aria-live="polite">${steps(p,true,true)}</ol>
+      <div class="hm-advance">
+        <button type="button" data-move="-1" disabled>← 上一步</button>
+        <span class="hs-pos">1 / ${p.steps.length}</span>
+        <button type="button" data-move="1">下一步 →</button>
+        <span data-finish hidden>${next?guide(next.key,'下一节 · '+labels[next.index]+' →'):'<button type="button" data-check>查看交付清单 ↓</button>'}</span>
+      </div></div>`;
+    return `<header class="hm-strap">${mark(p.ch.id)}
+        <div><span>PyMOL　/　第 ${p.no} ${p.index?'节':'章'}　·　PDB 8WEC</span>
+          <h1 tabindex="-1">${str(p.title)}</h1></div>
+        <a class="hm-software" href="${str(openURL(p.ch))}" data-guide-use="pymol" target="_blank" rel="noopener noreferrer">获取 PyMOL ↗</a>
+        <span class="hm-demos">${download('pymol-8wec.zip','↓ 下载练习包')}</span></header>
+      <nav class="hm-lessons" aria-label="本章专题">${siblings.map(v=>guide(v.key,
+        `<span>${v.no}</span>${labels[v.index]}`,'',p.key)).join('')}</nav>
+      ${screens.gallery(p,panel)}`;
+  }
+  function lesson(p,embedded,walk){
     const ch=p.ch,siblings=subpages(ch),i=allPages.indexOf(p);
     const previous=allPages[i-1],next=allPages[i+1];
     const pager=(other,word)=>other?guide(other.key,`<small>${word}</small>${str(other.index?other.title:other.ch.tool.name)}`):'<span></span>';
     const count=ch.more?.length||0;
     const code=p.example.includes('\n');
-    const links=exampleLinks(p);
+    const links=exampleLinks(p,walk);
     const paired=!!p.frames[0].copy;
     const example=`<section class="hm-example"><div><b>${paired?'当前检索式':ch.id==='pymol'&&p.index?'PyMOL 命令':'示例'}</b>
       <button type="button" data-hm-copy>${paired?'复制检索式':code?'复制全部':'复制示例'}</button></div>
@@ -206,23 +237,26 @@ const PlantManual = ((catalog,book) => {
       ${links?`<div class="hm-demos">${links}</div>`:''}
       <span role="status" class="hm-feedback"></span></section>`;
     const short={paper:['日期对照'],zotero:['导入去重','PDF 批注','Word 引文','同步备份'],molstar:['视图交接'],icn3d:['保存与重开'],pymol:['准备视图','按链着色','输出文件']};
-    return `<article class="hm-lesson">
-      <div class="hm-strap">${mark(ch.id)}<div><span><em class="hm-group">${str(ch.group.title)}　/　</em><em>第 ${p.no} ${p.index?'节':'章'}</em></span>
+    const intro=walk?walkthrough(p,siblings):`<div class="hm-strap">${mark(ch.id)}<div><span><em class="hm-group">${str(ch.group.title)}　/　</em><em>第 ${p.no} ${p.index?'节':'章'}</em></span>
         <b>${str(ch.tool.name)}</b></div>${useTool(ch,embedded)}</div>
       <h1 tabindex="-1">${str(p.title)}</h1>
       ${count?`<nav class="hm-lessons" aria-label="本章专题">${siblings.map(v=>guide(v.key,
         str(v.index?(short[ch.id]?.[v.index-1]||v.title):'本章概览'),'',p.key)).join('')}</nav>`:''}
-      ${screens.gallery(p)}
-      ${paired?example:''}
-      <section class="hm-refs"><h2>教程与出处 ${guide('resources','全部资料 →')}</h2>${resourceList(p)}</section>
-      <p class="hm-reason">${str(p.why)}</p>
-      ${p.alternative?`<p class="hm-option"><b>何时换用其他工具</b>　${str(p.alternative)}</p>`:''}
-      ${paired?'':example}
-      <h2 class="hm-process">完整操作</h2>
-      <ol class="hm-steps">${steps(p,true)}</ol>
-      ${diagram(p)?fig():''}
-      <div class="hm-checks"><div><h2>结果核对</h2><p>${str(p.deliver)}</p></div>
-        <div><h2>容易忽略的地方</h2><p>${str(p.caution)}</p></div></div>
+      ${screens.gallery(p)}`;
+    const refs=`<section class="hm-refs"><h2>教程与出处 ${guide('resources','全部资料 →')}</h2>${resourceList(p)}</section>`;
+    const why=`<p class="hm-reason">${str(p.why)}</p>
+      ${p.alternative?`<p class="hm-option"><b>何时换用其他工具</b>　${str(p.alternative)}</p>`:''}`;
+    const checks=`<div class="hm-checks" tabindex="-1"><div><h2>${walk&&p.scriptStep?'交付清单':'结果核对'}</h2><p>${str(p.deliver)}</p></div>
+        <div><h2>容易忽略的地方</h2><p>${str(p.caution)}</p></div></div>`;
+    const flow=walk?`<details class="hm-summary"><summary>${p.index?'本节命令':'示例文件'}${diagram(p)?'、参考图':''}与脚本下载</summary>
+          ${why}${example}${diagram(p)?fig():''}</details>
+        ${checks}${refs}`:
+      `${paired?example:''}${refs}${why}${paired?'':example}
+        <h2 class="hm-process">完整操作</h2>
+        <ol class="hm-steps">${steps(p,true)}</ol>
+        ${diagram(p)?fig():''}${checks}`;
+    return `<article class="hm-lesson${walk?' hm-walk':''}">
+      ${intro}${flow}
       <section class="hm-related"><h2>关联章节</h2><div class="hm-tiles">${ch.related.map(id=>tile(chapters.get(id))).join('')}</div></section>
       <nav class="hm-pages" aria-label="顺序阅读">${pager(previous,'← 上一节')}${pager(next,'下一节 →')}</nav>
     </article>`;
@@ -268,12 +302,13 @@ const PlantManual = ((catalog,book) => {
     pick('[data-hm-clear]').onclick=()=>{input.value='';displaySearch();input.focus()};
     pick('[data-hm-print]')?.addEventListener('click',()=>window.print());
     root.addEventListener('click',async e=>{
-      const copy=e.target.closest('[data-hm-copy]');
+      const copy=e.target.closest('[data-hm-copy],[data-copy-line]');
       if(!copy)return;
-      const box=copy.closest('.hm-example'),code=box.querySelector('code'),message=box.querySelector('[role=status]');
+      const line=copy.dataset.copyLine,box=copy.closest('.hm-example');
+      const code=line?copy:box.querySelector('code'),message=box.querySelector('[role=status]');
       try{
         await navigator.clipboard.writeText(code.textContent);
-        message.textContent='已复制';
+        message.textContent=line?'已复制第 '+line+' 行':'已复制';
       }catch{
         const range=document.createRange();range.selectNodeContents(code);
         const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
@@ -295,9 +330,20 @@ const PlantManual = ((catalog,book) => {
       const topic=p?`${p.ch.tool.name} · ${p.title}　|　`:isDirectory?'资料索引 · ':'';
       document.title=topic+'植研集 · 科研工具手册';
       input.value='';
-      content.innerHTML=p?lesson(p,embedded):isDirectory?directory():home();
+      const desktop=p?.ch.id==='pymol'?window.matchMedia('(min-width: 1001px)'):null;
+      function renderLesson(){
+        disposeScreens?.();
+        content.innerHTML=lesson(p,embedded,!!desktop?.matches);
+        const disconnect=screens.connect(content,p);
+        desktop?.addEventListener('change',renderLesson);
+        disposeScreens=()=>{
+          desktop?.removeEventListener('change',renderLesson);
+          disconnect();
+        };
+      }
+      if(p)renderLesson();
+      else content.innerHTML=isDirectory?directory():home();
       if(isDirectory)filterResources(content,resourceFilter);
-      if(p)disposeScreens=screens.connect(content,p);
       nav.innerHTML=navList(current);
       nav.scrollTop=0;
       nav.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});

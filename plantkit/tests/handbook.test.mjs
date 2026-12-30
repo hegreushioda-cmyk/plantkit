@@ -68,15 +68,29 @@ test('PyMOL lessons expose a copyable command and visible result check for every
   const lessons=manual.allPages.filter(p=>p.ch.id==='pymol');
   assert.equal(lessons.length,4);
   for(const p of lessons){
+    assert.deepEqual(Array.from(p.frames,f=>f.step),Array.from(p.steps,(_,i)=>i+1),p.key+' diagram for each step');
     for(const step of p.steps){
       assert.ok(step[2]?.trim(),p.key+' command');
       assert.ok(step[3]?.trim(),p.key+' result');
+      assert.doesNotMatch(step[2],/^get_names\b/m,'get_names requires the Python API');
     }
     const html=manual.steps(p,true);
+    assert.doesNotMatch([p.title,p.why,p.deliver,p.caution,html].join(' '),/\?{2,}|�/);
+    assert.equal((html.match(/看到什么/g)||[]).length,p.steps.length);
     assert.equal((html.match(/hm-step-code/g)||[]).length,p.steps.length,p.key+' command blocks');
     assert.equal((html.match(/hm-step-result/g)||[]).length,p.steps.length,p.key+' result blocks');
     assert.equal((html.match(/data-hm-copy/g)||[]).length,p.steps.length,p.key+' copy buttons');
   }
+});
+
+test('script preview contains only the chapter script, and the final step invokes it once',()=>{
+  const p=manual.allPages.find(p=>p.key==='pymol/3');
+  const script=p.ch.more.map(section=>section.example).join('\n')+'\n';
+  const html=manual.steps(p,true,true);
+  assert.ok(html.includes('<code>'+script+'</code>'));
+  assert.equal(p.steps[p.scriptStep][2],'@overview.pml');
+  assert.equal((html.match(/<li tabindex="-1" hidden>/g)||[]).length,p.steps.length-1);
+  assert.doesNotMatch(html,/data-show-frame/);
 });
 
 test('search connects tool cards to the best matching lesson and accepts printed section numbers', () => {
@@ -117,7 +131,7 @@ test('every annotated screen points to an existing step and a credited source',(
   let count=0;
   for(const p of manual.allPages){
     for(const ref of p.refs)refs.add(ref[1]);
-    assert.ok([2,3].includes(p.frames.length),p.key);
+    assert.ok((p.ch.id==='pymol'?[4]:[2,3]).includes(p.frames.length),p.key);
     const links=manual.steps(p,true);
     assert.doesNotMatch(manual.steps(p),/<button/);
     if(p.frames.some(f=>f.copy))assert.equal(p.frames[0].copy,p.example);

@@ -279,23 +279,28 @@
       {"image": "icn-open", "title": "重开验证", "step": 3, "box": [20.08, 27.25, 26.69, 12.17], "hint": "在新窗口用 File → Open File → iCn3D PNG 载入原件。核对视角、配色和选中对象，别把普通截图当成会话。", "source": "icn"}
     ],
     "pymol": [
-      {"image": "pymol-window", "title": "认识窗口", "step": 3, "box": [80.53, 7.68, 19.39, 7.68], "hint": "右边是对象列表，这里已经载入 fig8。窗口左上方的 PyMOL> 接收命令。下方练习包包含输入文件和脚本。", "source": "pymol"},
-      {"image": "pymol-source", "title": "选组装体文件", "step": 2, "box": [32.65, 68.53, 59.49, 12.18], "hint": "在 RCSB 的 Download Files 菜单向下找 Biological Assembly 1 (CIF - gz)。解压得到 8WEC-assembly1.cif。", "source": "pdb"}
+      {"image": "pymol-window", "title": "认识窗口", "step": 1, "box": [0, 1.6, 44, 6.6], "hint": "橙框标出命令栏。图里展示的是成品窗口，刚启动时中央和右侧列表都是空的。", "source": "pymol"},
+      {"image": "pymol-source", "title": "准备文件", "step": 2, "box": [32.65, 68.53, 59.49, 12.18], "hint": "练习包已含 CIF。若从 RCSB 下载，在 Download Files 里选组装体 1 的 CIF，解压后再使用。", "source": "pdb"},
+      {"image": "pymol-load", "title": "载入结构", "step": 3, "box": [9.6, 20.44, 45.76, 29.2], "hint": "对照输入栏。文件名要带 .cif，命令尾部用英文逗号隔开对象名 fig8。", "source": "pymol"},
+      {"image": "pymol-object", "title": "保存会话", "step": 4, "box": [77.71, 8.66, 21.18, 6.45], "hint": "右侧 all 下出现 fig8 后再保存会话。保存不会改变画面，去工作目录检查文件。", "source": "pymol"}
     ],
     "pymol/1": [
-      {"image": "pymol-load", "title": "执行 load", "step": 2, "box": [9.6, 20.44, 45.76, 29.2], "hint": "在空白窗口的 PyMOL> 右侧粘贴第一行。先确认当前目录里有 8WEC-assembly1.cif，命令末尾用 fig8 命名。", "source": "pymol"},
-      {"image": "pymol-object", "title": "确认对象", "step": 2, "box": [77.71, 8.66, 21.18, 6.45], "hint": "加载后在右侧 all 下找到 fig8。若没出现，先检查文件路径和扩展名。", "source": "pymol"},
-      {"image": "pymol-cartoon", "title": "对照视图", "step": 3, "box": [11.49, 14.05, 58.77, 76.47], "hint": "执行 hide、show、bg_color 和 orient，检查白底卡通轮廓。上方输入框已预填下一节的第一条命令，尚未执行。", "source": "pymol"}
+      {"image": "pymol-object", "title": "核对对象", "step": 1, "box": [77.71, 8.66, 21.18, 6.45], "hint": "这里的 fig8 就是后续命令中使用的对象名。右边的小按钮分别控制操作、显示、隐藏、标签和颜色。", "source": "pymol"},
+      {"image": "pymol-cartoon", "title": "卡通表示", "step": 2, "box": [16, 33, 23, 39], "hint": "对照框内带状轮廓。截图已换成白底，当前只需确认表示方式，下一步再改背景。", "source": "pymol"},
+      {"image": "pymol-cartoon", "title": "白底居中", "step": 3, "box": [11.49, 14.05, 58.77, 76.47], "hint": "结构居中，边缘没有被截断。输入框中预填的是下一节的着色命令。", "source": "pymol"},
+      {"image": "pymol-cartoon", "title": "核对链名", "step": 4, "box": [0, 1.8, 43, 6.8], "hint": "在框内逐行执行命令，从日志读取链名。图中尚未按链着色，不能靠颜色判断链数。", "source": "pymol"}
     ],
     "pymol/2": [
-      {"image": "pymol-forest", "title": "先给 A 链着色", "step": 1, "box": [17.54, 37.75, 44.74, 45.1], "hint": "执行第一行后，A 链变成森林绿。图中输入框是下一条命令，B 链此时仍为原色。", "source": "pymol"},
-      {"image": "pymol-chains", "title": "对照三种颜色", "step": 2, "box": [24.74, 14.22, 22.98, 49.84], "hint": "继续将 B 链设为蓝色、C 链设为橙色。对照下方实测图，核对链名与图例。", "source": "pymol"},
-      {"image": "pymol-view", "title": "保存视角", "step": 3, "box": [0.0, 91.19, 7.98, 6.73], "hint": "执行 scene overview, store 后，左下出现 overview。要复用手动调整的相机参数，在命令框中运行 get_view。", "source": "pymol"}
+      {"image": "pymol-forest", "title": "A 链着色", "step": 1, "box": [17.54, 37.75, 44.74, 45.1], "hint": "橙框里是已经着色的 A 链。截图的输入栏已填好下一条命令，B 链还没变蓝。", "source": "pymol"},
+      {"image": "pymol-chains", "title": "B、C 链着色", "step": 2, "box": [24.74, 14.22, 22.98, 49.84], "hint": "对照三种颜色。蓝色的 B 链在上方，橙色的 C 链较短，放大后可以看到。", "source": "pymol"},
+      {"image": "pymol-view", "title": "保存视角", "step": 3, "box": [0, 91.19, 7.98, 6.73], "hint": "左下角出现 overview，表示场景已保存。转动模型后，点击它也能回到原视角。", "source": "pymol"},
+      {"image": "pymol-view", "title": "记录参数", "step": 4, "box": [4.6, 1.65, 12.75, 6.8], "hint": "橙框标出 get_view 的输入位置。回车后从日志复制参数，截图本身不含参数值。", "source": "pymol"}
     ],
     "pymol/3": [
-      {"image": "pymol-window", "title": "保留会话", "step": 1, "box": [4.56, 1.63, 23.6, 6.7], "hint": "在目标目录里先保存 .pse。图中输入框的 save 命令用于保留视图和对象，便于继续编辑。", "source": "pymol"},
-      {"image": "pymol-png", "title": "渲染 PNG", "step": 2, "box": [4.47, 1.8, 37.72, 7.19], "hint": "执行 png 命令，待渲染完成后在图片查看器中确认 1800 × 1200 像素和边缘留白。", "source": "pymol"},
-      {"image": "pymol-final", "title": "核对导出结果", "step": 3, "box": [13.6, 21.57, 52.72, 60.62], "hint": "这是渲染后的窗口。另开空白会话，输入 @overview.pml 重跑脚本，再对照原图。棋盘格表示透明背景。", "source": "pymol"}
+      {"image": "pymol-window", "title": "保存会话", "step": 1, "box": [4.56, 1.63, 23.6, 6.7], "hint": "保存成品时使用 8WEC_overview.pse，保留最初的 8WEC_working.pse 供回退。", "source": "pymol"},
+      {"image": "pymol-png", "title": "渲染 PNG", "step": 2, "box": [4.47, 1.8, 37.72, 7.19], "hint": "输入框里是输出命令。渲染可能需要一点时间，完成后用图片查看器打开 PNG。", "source": "pymol"},
+      {"image": "pymol-final", "title": "准备脚本", "step": 3, "box": [4.6, 1.65, 17.5, 6.8], "hint": "框内是下一步调用脚本的写法。本步先检查文件内容，@ 和文件名都不写进脚本正文。", "source": "pymol"},
+      {"image": "pymol-final", "title": "重跑核对", "step": 4, "box": [20, 19, 41, 55], "hint": "对照重跑后的图像。棋盘格表示透明背景，边缘应完整，配色和视角应与原图一致。", "source": "pymol"}
     ],
     "eplant": [
       {"image": "eplant-gene", "title": "从左侧找基因", "step": 1, "box": [2.14, 32.3, 46.55, 34.07], "hint": "在 Search for genes 输入 AT5G60200，选择匹配项后从上方切换视图。示例只展示输入位置，选项加载需要原站服务。", "source": "plantgene"},

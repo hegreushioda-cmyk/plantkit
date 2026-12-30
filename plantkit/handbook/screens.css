@@ -56,6 +56,91 @@
 .hm-steps li[tabindex]:focus{outline:2px solid #85bda0;outline-offset:4px;border-radius:7px}
 .hm-steps button[data-show-frame]{background:#e9f4ec;color:#135e42;padding:5px 9px;border-radius:7px;font-size:13px;margin:8px 7px 1px 0}
 .hm-lesson .hm-process{margin-top:26px}
+/* The desktop walkthrough uses the chapter bar instead of the full book tree. */
+.hm-layout:has(.hm-content:not([hidden]) .hm-walk){display:block}
+.hm-layout:has(.hm-content:not([hidden]) .hm-walk) .hm-nav{display:none}
+.handbook:has(.hm-walk){padding-top:14px}
+.handbook:has(.hm-walk) .hm-bar{margin-bottom:12px}
+.hm-walk{padding:20px 26px 26px}
+.hm-walk .hm-strap{gap:14px;margin:0}
+.hm-walk h1{font-size:clamp(23px,1.9vw,28px);line-height:1.35;margin-top:1px}
+.hm-walk .hm-strap div span{color:#467062;font-size:13px;font-weight:550}
+.hm-walk .hm-software{font-size:14px}
+.hm-walk .hm-demos a{border-radius:8px;background:#e6f3ec;padding:7px 14px;font-size:14px}
+.hm-walk .hm-lessons{gap:28px;margin:12px 0 18px;border-bottom:1px solid var(--hline)}
+.hm-walk .hm-lessons a{border-bottom:3px solid transparent;border-radius:0;background:none;
+  padding:8px 5px 11px;font-size:15px;margin-bottom:-1px}
+.hm-walk .hm-lessons [aria-current]{color:#106047;border-color:#157051;background:none}
+.hm-walk .hm-lessons a:hover{color:var(--hg);text-decoration:none;border-bottom-color:#68ac8e}
+.hm-walk .hs-gallery{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(390px,1fr);min-height:clamp(492px,60vh,548px);
+  grid-template-rows:auto 1fr;margin:0;--paper:#f5f8f6}
+.hm-walk .hs-visual{grid-area:1/1/3/2;background:var(--paper);border-right:1px solid var(--hline)}
+.hm-walk .hs-top{padding:10px 17px;background:transparent}
+.hm-walk .hs-top h2{font-size:14px;color:#476658}
+.hm-walk .hs-top button{background:none;border:none;padding:3px}
+.hm-walk .hs-stage{--limit:clamp(270px,41vh,380px);min-height:var(--limit);padding:0 16px;background:transparent}
+.hm-walk .hs-picture{box-shadow:0 0 0 1px #172e231c}
+.hm-walk .hs-hint{border:none;font-size:14px;padding:12px 17px 6px;color:#324f43}
+.hm-walk .hs-foot{padding-bottom:13px}
+.hm-walk .hs-options{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:white;
+  padding:13px 16px 0;border:0}
+.hm-walk .hs-options button{flex-direction:column;background:none;border:none;border-radius:0;
+  padding:1px 0 10px;gap:5px;font-size:13px;position:relative;color:var(--hint);border-bottom:2px solid #edf2ef}
+.hm-walk .hs-options button::after{position:absolute;left:calc(50% + 18px);top:12px;content:"";width:calc(100% - 32px);height:1px;background:#d4e3da}
+.hm-walk .hs-options button:last-child::after{display:none}
+.hm-walk .hs-options button[aria-pressed=true],.hm-walk .hs-options button:hover{color:#0d6044;font-weight:650;border-color:#1f815f}
+.hm-walk .hs-options b{height:24px;width:24px;background:#eff4f1}
+.hm-walk .hs-options [aria-pressed=true] b{background:#14674d;color:white}
+.hm-instruction{display:flex;flex-direction:column;padding:16px 21px;min-width:0}
+.hm-instruction .hm-steps{margin:0 0 14px}
+.hm-instruction .hm-steps li{display:block;padding:0;border:none}
+.hm-instruction .hm-order{display:none}
+.hm-instruction strong{font-size:20px;line-height:1.4}
+.hm-instruction .hm-steps p{font-size:15px;line-height:1.65}
+.hm-instruction .hm-step-code{background:#142f2a;border:none;margin:13px 0 12px;padding:0;border-radius:10px}
+.hm-instruction .hm-step-code>div{background:#203f38;border-radius:10px 10px 0 0;min-height:36px;padding:4px 11px 4px 14px;color:#c5e3d7;gap:8px}
+.hm-instruction .hm-step-code b{font-weight:550}
+.hm-instruction .hm-step-code [data-hm-copy]{margin-left:auto;padding:3px 8px;border:1px solid #ffffff3b;border-radius:6px;color:white;font-size:13px;white-space:nowrap}
+.hm-instruction .hm-step-code button:hover{background:#ffffff15;text-decoration:none}
+.hm-instruction .hm-step-code a{color:white;text-decoration:underline;text-underline-offset:3px}
+.hm-instruction .hm-lines{display:grid;white-space:normal;user-select:text}
+.hm-instruction [data-copy-line]{display:block;white-space:pre-wrap;min-width:0;padding:0;font:inherit;color:inherit;text-align:left;border-radius:3px;user-select:text;position:relative}
+.hm-instruction [data-copy-line]:is(:hover,:focus-visible)::after{content:"";position:absolute;right:6px;top:4px;
+  width:8px;height:10px;border:1px solid #aef2c9;border-radius:2px;box-shadow:3px 3px #203f38,4px 4px #aef2c9}
+.hm-instruction .hm-feedback{color:#aef2c9}
+.hm-instruction .hm-step-code pre{padding:10px 12px;color:#effff8;font-size:14px;line-height:22px;max-height:152px;overflow:auto;scrollbar-width:thin}
+.hm-instruction .hm-step-result{padding:10px 12px;background:#edf7f0;margin:0!important}
+.hm-instruction .hm-step-result b{display:block;margin-bottom:2px}
+.hm-advance{display:flex;align-items:center;justify-content:space-between;margin-top:auto}
+.hm-advance button,.hm-advance a{font-size:14px;line-height:1.45;padding:8px 14px;font-weight:620;border-radius:8px;border:1px solid #c8dcd0}
+.hm-advance [data-move="1"],.hm-advance [data-finish]>*{display:block;background:#126449;border-color:#126449;color:white}
+.hm-advance button:disabled{color:#83968d;cursor:default;border-color:#e5ebe7}
+.hm-advance button:hover,.hm-advance a:hover{text-decoration:none}
+.hm-advance :is(a,button:enabled):hover{filter:brightness(1.15)}
+.hm-summary{margin:14px 0 18px;border-bottom:1px solid var(--hline);padding-bottom:10px}
+.hm-summary summary{cursor:pointer;line-height:2;color:var(--hg);font-weight:600;font-size:15px}
+.hm-summary summary:hover{text-decoration:underline}
+.hm-walk .hm-checks{scroll-margin-top:92px}
+@media(max-height:850px){
+  .handbook:has(.hm-walk){padding-top:8px}
+  .handbook:has(.hm-walk) .hm-bar{margin-bottom:8px}
+  .handbook:has(.hm-walk) .hm-search input{height:36px}
+  .hm-walk{padding:14px 20px 20px}
+  .hm-walk .hm-strap .hm-mark{width:42px;height:42px}
+  .hm-walk h1{font-size:22px;line-height:1.2}
+  .hm-walk .hm-lessons{margin:6px 0 12px}
+  .hm-walk .hm-lessons a{padding:6px 4px 8px}
+  .hm-walk .hs-gallery{min-height:min(495px,100dvh - 242px)}
+  .hm-walk .hs-options{padding:9px 12px 0}
+  .hm-walk .hs-options button{padding-bottom:7px;gap:3px}
+  .hm-instruction{padding:12px 16px}
+  .hm-instruction .hm-steps{margin-bottom:10px}
+  .hm-instruction .hm-step-code{margin:9px 0}
+  .hm-instruction .hm-step-code pre{padding:8px 11px;line-height:1.5;max-height:142px}
+  .hm-instruction .hm-step-result{padding:8px 10px}
+  .hm-instruction .hm-step-result b{display:inline}
+  .hm-instruction .hm-step-code:has([download]) pre{max-height:113px}
+}
 .hm-directory{background:white;padding:clamp(14px,3vw,34px);border:1px solid var(--hline);border-radius:15px}
 .hm-directory-title p{color:var(--hint);margin-top:6px;font-size:15px}
 .hm-directory input{border:1px solid #c5dacd;border-radius:8px;font:inherit;font-size:16px;min-height:42px;

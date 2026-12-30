@@ -26,17 +26,22 @@ function makeScreenGuide(media, str, out) {
     return `<span class="hs-thumb" aria-hidden="true">${photo(frame,true)}</span>`;
   }
   const row=(f,i)=>`<button type="button" data-frame="${i}" aria-pressed="${i===0}"><b>${i+1}</b>${str(f.title)}</button>`;
-  function detail(f){
+  function detail(f,walk){
     return `<button type="button" class="hs-stage" data-large aria-label="放大查看 · ${str(f.title)}">${photo(f)}</button>
       <div class="hs-notice" hidden>当前显示小图。打开或下载图文手册可查看高清原图。</div>
       <p class="hs-hint">${str(f.hint)}</p>
       <div class="hs-foot"><span>图源　${credit(f)}</span>
-        <button type="button" data-to-step="${f.step}">看第 ${f.step} 步 ↓</button></div>`;
+        ${walk?'':`<button type="button" data-to-step="${f.step}">看第 ${f.step} 步 ↓</button>`}</div>`;
   }
-  function gallery(p){
+  function gallery(p,panel=''){
+    const zoom=`<button type="button" data-large>${expand}放大看图</button>`;
+    if(panel)return `<section class="hs-gallery" aria-label="图解与分步命令">
+      <div class="hs-options" role="group" aria-label="切换操作步骤">${p.frames.map(row).join('')}</div>
+      <div class="hs-visual"><div class="hs-top"><h2>界面对照</h2>${zoom}</div>
+        <div class="hs-detail">${detail(p.frames[0],true)}</div></div>${panel}</section>`;
     return `<section class="hs-gallery" aria-label="操作图解">
       <header class="hs-top"><h2>操作图解</h2><span class="hs-pos" aria-live="polite">1 / ${p.frames.length}</span>
-        <button type="button" data-large>${expand}放大看图</button></header>
+        ${zoom}</header>
       <div class="hs-options" role="group" aria-label="切换操作画面">${p.frames.map(row).join('')}</div>
       <div class="hs-detail">${detail(p.frames[0])}</div>
     </section>`;
@@ -60,6 +65,7 @@ function makeScreenGuide(media, str, out) {
     const panel=gallery.querySelector('.hs-detail');
     const example=root.querySelector('.hm-example');
     const steps=root.querySelectorAll('.hm-steps li');
+    const walk=gallery.querySelector('.hm-instruction');
     let index=0,dialog=null;
     const current=()=>p.frames[index];
     function select(i,focus=false){
@@ -68,7 +74,15 @@ function makeScreenGuide(media, str, out) {
       tabs.forEach((tab,n)=>tab.setAttribute('aria-pressed',String(n===index)));
       if(focus)tabs[index].focus({preventScroll:true});
       gallery.querySelector('.hs-pos').textContent=(index+1)+' / '+tabs.length;
-      panel.innerHTML=detail(f);
+      panel.innerHTML=detail(f,walk);
+      if(walk){
+        steps.forEach((step,n)=>{step.hidden=n!==f.step-1});
+        const last=index===tabs.length-1;
+        walk.querySelector('[data-move="-1"]').disabled=index===0;
+        walk.querySelector('[data-move="1"]').hidden=last;
+        walk.querySelector('[data-finish]').hidden=!last;
+        walk.querySelectorAll('.hm-feedback').forEach(el=>el.textContent='');
+      }
       if(f.copy){
         example.querySelector('code').textContent=f.copy;
         example.querySelector('[role=status]').textContent='';
@@ -154,6 +168,15 @@ function makeScreenGuide(media, str, out) {
       if(!b)return;
       if(b.hasAttribute('data-frame'))select(Number(b.dataset.frame));
       else if(b.hasAttribute('data-large'))large(b);
+      else if(b.hasAttribute('data-move')){
+        select(index+Number(b.dataset.move));
+        if(b.disabled||b.hidden)steps[index].focus({preventScroll:true});
+      }
+      else if(b.hasAttribute('data-check')){
+        const checks=root.querySelector('.hm-checks');
+        checks.focus({preventScroll:true});
+        checks.scrollIntoView({block:'center'});
+      }
       else if(b.hasAttribute('data-to-step')){
         const step=steps[Number(b.dataset.toStep)-1];
         step.focus({preventScroll:true});

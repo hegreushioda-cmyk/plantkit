@@ -60,6 +60,9 @@ def validate(pdf, sheets):
         raise ValueError(f"Expected {len(sheets)} pages, got {len(pdf)}")
     numbers = {name: i for i, (name, _, _) in enumerate(sheets)}
     for page, (name, count, urls) in zip(pdf, sheets):
+        text = page.get_text()
+        if "??" in text or "\ufffd" in text:
+            raise ValueError(f"Unreadable text on {name}")
         if len(page.get_image_info()) != count:
             raise ValueError(f"Missing or duplicated picture on {name}")
         links = page.get_links()

@@ -263,6 +263,25 @@ await click('[data-guide-back]');
   assert(await js(`$('.hm-samples [download]').href===handbookData.web+'handbook.pdf'`));
   await click('.hm-samples [data-guide="pymol/2"]');
   assert(await js(`$('.hm-demos [download]').href===handbookData.web+'pymol-8wec.zip'`));
+  await size(1280,720);
+  await wait("!!$('.hm-instruction')");
+  const checkStep=async i=>assert(await js(`(()=>{
+    const frame=handbookScreens.pages['pymol/2'][${i}];
+    const visible=$$('.hm-instruction li:not([hidden])');
+    return visible.length===1 && visible[0].querySelector('code').textContent===handbookData.entries.pymol.more[1].steps[${i}][2] &&
+      $('.hs-stage img').dataset.screen===frame.image && $('.hs-hint').textContent===frame.hint &&
+      $('.hs-options [aria-pressed=true]').dataset.frame==='${i}' &&
+      $('.hs-stage').getBoundingClientRect().right<=$('.hm-instruction').getBoundingClientRect().left &&
+      $('.hm-advance').getBoundingClientRect().bottom<=innerHeight;
+  })()`),'desktop PyMOL step '+i);
+  await checkStep(0);
+  await click('[data-move="1"]');await checkStep(1);
+  await click('.hs-stage');await click('.hs-zoom [data-turn="1"]');
+  await click('.hs-zoom [data-dismiss]');await wait("!$('.hs-zoom')");await checkStep(2);
+  await click('[data-frame="3"]');await checkStep(3);
+  await click('[data-finish] a');
+  assert(await js("location.hash==='#manual/pymol/3' && $('.hm-instruction li:not([hidden]) code').textContent.includes('save ')"));
+  await size(1440,960);
   await click('[data-guide-back]');
 await js("$('#query').value='去重';$('#query').dispatchEvent(new Event('input'))");
 await click('.card .guide-read');

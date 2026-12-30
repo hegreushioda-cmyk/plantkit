@@ -29,6 +29,9 @@
   .sf-shot{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 60mm;
     gap:4mm;border-top:1px solid #d4e1d9;padding:3mm 0}
   .sf-shot .sf-image{--limit:64mm}
+  .sf-frames:has(.sf-shot:nth-child(4)) .sf-image{--limit:50mm}
+  .sf-frames:has(.sf-shot:nth-child(4)) .sf-shot p{margin:1.4mm 0;line-height:1.45}
+  .sf-frames:has(.sf-shot:nth-child(4)) .sf-wide .sf-image{--limit:30mm}
   .sf-pair .sf-image{--limit:93mm}
   .sf-shot .hs-picture{box-shadow:0 0 0 .22mm #d9e5dc}
   .sf-shot .hs-box{border-width:1.4pt;border-radius:2px}
