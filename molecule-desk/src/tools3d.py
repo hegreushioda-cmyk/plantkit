@@ -66,8 +66,9 @@ def clean_local(cmd, sel):
         return "已用开源 PyMOL Sculpt 松弛局部几何，周围原子固定。此构建不含 MMFF 能量最小化。"
 
 
-def add_note(cmd, atom, text):
-    pos = cmd.get_atom_coords(atom) if atom else cmd.get_position()
+def add_note(cmd, atom, text, *, pos=None):
+    if pos is None:
+        pos = cmd.get_atom_coords(atom) if atom else cmd.get_position()
     index = 1
     names = set(cmd.get_names())
     while f"note_{index}" in names:

@@ -1,7 +1,9 @@
 """Bounded structural observations and edits. Only online() performs network I/O."""
 
 import math
+import os
 import re
+import statistics
 import tempfile
 from pathlib import Path
 
@@ -14,11 +16,13 @@ TITLES = {}
 TOOLS = []
 
 
-def tool(name, title, description, required="", **fields):
-    TITLES[name] = title
+def tool(tool_name, title, description, required="", **fields):
+    TITLES[tool_name] = title
     properties = {}
     for key, kind in fields.items():
-        if isinstance(kind, list):
+        if isinstance(kind, dict):
+            properties[key] = kind
+        elif isinstance(kind, list):
             properties[key] = dict(type="string", enum=kind)
         elif kind == "array":
             properties[key] = dict(type="array", items=dict(type="object"), maxItems=24)
@@ -33,7 +37,9 @@ def tool(name, title, description, required="", **fields):
     TOOLS.append(
         dict(
             type="function",
-            function=dict(name=name, description=description, parameters=parameters),
+            function=dict(
+                name=tool_name, description=description, parameters=parameters
+            ),
         )
     )
 
@@ -129,12 +135,56 @@ tool(
     capture_image=B,
 )
 
+REGION = dict(
+    type="object",
+    required=["chain", "resi"],
+    additionalProperties=False,
+    properties=dict(
+        chain=dict(type=S, maxLength=12),
+        resi=dict(type=S, maxLength=160),
+        color=dict(type=S, pattern="^#[A-Fa-f0-9]{6}$"),
+        style=dict(type=S, enum=scene.REGION_STYLES),
+        label=dict(type=S, maxLength=40),
+    ),
+)
+tool(
+    "style_region",
+    "结构域分色与标注",
+    "为 model1 的链区间（如 25-210、120-135,148）分色、切换表示或加标签。keep_others_muted 淡化其余聚合物。",
+    "regions",
+    regions=dict(type="array", minItems=1, maxItems=16, items=REGION),
+    keep_others_muted=B,
+)
+tool(
+    "align_structures",
+    "高级结构叠合",
+    "叠合 model2 到 model1，分别指定 mobile_selection 和 target_selection（对象名、链 A 或 A:250-580）。远缘用 cealign。",
+    method=["auto", "align", "super", "cealign"],
+    mobile_selection=S,
+    target_selection=S,
+)
+tool(
+    "analyze_confidence_or_bfactor",
+    "置信度与 B 因子统计",
+    "按链统计 model1 蛋白质 Cα 的 pLDDT 或 B 因子。low_threshold 指定低置信下限或高 B 因子上限，默认 70 或各链均值加一倍标准差。",
+    chain=S,
+    low_threshold=N,
+)
+tool(
+    "manage_view_and_export",
+    "机位书签与光追出图",
+    "按名称保存、恢复或列出机位。仅在用户要求时导出 300 dpi PNG，默认宽 2400，name 仅为文件名，不能指定目录。",
+    "action",
+    action=["save_bookmark", "recall_bookmark", "list_bookmarks", "export_png"],
+    name=dict(type=S, maxLength=40),
+    width=dict(type="integer", minimum=900, maximum=4500),
+)
+
 SCHEMAS = {t["function"]["name"]: t["function"]["parameters"] for t in TOOLS}
 
 
-def validate(name, args):
-    require(name in SCHEMAS and type(args) is dict, "未知工具或参数。")
-    schema = SCHEMAS[name]
+def validate_fields(schema, args):
+    require(type(args) is dict)
     require(set(schema["required"]) <= args.keys() <= schema["properties"].keys())
     for key, value in args.items():
         field = schema["properties"][key]
@@ -150,17 +200,46 @@ def validate(name, args):
             case "number":
                 scene.number(value, -1e6, 1e6)
             case "integer":
-                require(type(value) is int and abs(value) <= 999999)
+                require(
+                    type(value) is int
+                    and field.get("minimum", -999999)
+                    <= value
+                    <= field.get("maximum", 999999)
+                )
             case "string":
                 require(
-                    type(value) is str and len(value) <= 160 and value.isprintable()
+                    type(value) is str
+                    and len(value) <= field.get("maxLength", 160)
+                    and value.isprintable()
                 )
                 if "enum" in field:
                     require(value in field["enum"])
             case "boolean":
                 require(type(value) is bool)
             case "array":
-                require(type(value) is list and 1 <= len(value) <= 24)
+                require(type(value) is list and 1 <= len(value) <= field["maxItems"])
+
+
+def validate(name, args):
+    require(type(name) is str and name in SCHEMAS, "未知工具或参数。")
+    validate_fields(SCHEMAS[name], args)
+    if name == "style_region":
+        for region in args["regions"]:
+            validate_fields(REGION, region)
+            scene.validate_region(region)
+    if name == "manage_view_and_export":
+        if "name" in args:
+            require(args["name"].strip(), "名称不能为空。")
+        require(args["action"] == "export_png" or "width" not in args)
+        if args["action"] == "recall_bookmark":
+            require("name" in args, "请指定要恢复的机位。")
+        if args["action"] == "export_png":
+            stem = args.get("name", "PlantKit").strip()
+            require(
+                re.fullmatch(r"[\w ·-]+", stem)
+                and not os.path.isreserved(stem + ".png"),
+                "请使用字母、数字、汉字、空格、短横线或下划线命名，不可指定路径。",
+            )
     if name == "structure_operation":
         keys = dict(
             mutate_residue="chain resi target_aa",
@@ -221,6 +300,17 @@ def describe(name, args, result):
         title += " · 黑边插画"
     elif name == "measure_distance":
         title += f" · {result['distance_A']:.2f} Å"
+    elif name == "manage_view_and_export":
+        title = {
+            "save_bookmark": "保存机位",
+            "recall_bookmark": "切回机位",
+            "list_bookmarks": "查看已存机位",
+            "export_png": "导出 300 dpi PNG",
+        }[args["action"]]
+        if "name" in result:
+            title += " · " + result["name"]
+    elif name == "align_structures":
+        title += f" · {result['method']} RMSD {result['rmsd']:.2f} Å"
     elif name == "online_gene_or_structure":
         title += " · " + args["query"]
         if "rmsd" in result:
@@ -531,6 +621,190 @@ def structure_operation(w, op, **args):
     return dict(added=True)
 
 
+def style_region(w, regions, keep_others_muted=False):
+    import tools3d
+
+    cmd, state = w.cmd, w.state
+    counts, notes = [], []
+    for region in regions:
+        scene.chain_id(region["chain"], state["colors"])
+        sel = scene.site_sel(region)
+        count = cmd.count_atoms(sel)
+        require(count, f"未找到 {region['chain']}:{region['resi']} 的坐标。")
+        counts.append(count)
+        if "label" in region:
+            coords = cmd.get_coords(sel + " and guide", state=-1)
+            if coords is None:
+                coords = cmd.get_coords(sel, state=-1)
+            require(coords is not None and len(coords), "当前构象缺少该区段的坐标。")
+            notes.append((region["label"], coords.mean(axis=0).tolist()))
+
+    if state["electrostatic"]:
+        state = scene.change(state, {"electrostatic": False})
+        scene.paint(cmd, state)
+    for op, args in scene.region_operations(regions, keep_others_muted):
+        getattr(cmd, op)(*args)
+    for text, pos in notes:
+        tools3d.add_note(cmd, None, text, pos=pos)
+    layers = [*state.get("region_layers", []), (regions, keep_others_muted)]
+    w.state = dict(state, native=True, region_layers=layers)
+    scene.store_edits(cmd, w.state)
+    return dict(applied=len(regions), atom_counts=counts, labels=len(notes))
+
+
+def alignment_selection(model, value):
+    if value == model:
+        return f"({model} and polymer)"
+    chain, sep, resi = value.partition(":")
+    require(
+        scene.CHAIN.fullmatch(chain) and chain not in ("model1", "model2"),
+        "请指定对应模型、链或链区间。",
+    )
+    region = " and resi " + scene.residues(resi) if sep else ""
+    return f'({model} and polymer and chain "{chain}"{region})'
+
+
+def align_structures(
+    w, method="auto", mobile_selection="model2", target_selection="model1"
+):
+    require(w.state["model2"], "请先载入对比结构。")
+    mobile = alignment_selection("model2", mobile_selection)
+    target = alignment_selection("model1", target_selection)
+    result = scene.align(w.cmd, method, (mobile, target))
+    w.state = dict(w.state, alignment=result, native=True, show_model2=True)
+    w.cmd.enable("model2")
+    w.cmd.zoom("model1 or model2", buffer=4, animate=0, complete=1)
+    note = "CE 按主链引导原子计数。" if result["method"] == "cealign" else ""
+    return dict(
+        method=result["method"],
+        rmsd=result["rmsd"],
+        aligned_atoms=result["atoms"],
+        note=note
+        + f"匹配范围为 {mobile_selection} → {target_selection}，RMSD 仅代表参与叠合的原子。",
+    )
+
+
+def is_prediction(state):
+    return (
+        state.get("kind") in ("AlphaFold", "本地预测模型")
+        or state.get("color_mode") == "plddt"
+    )
+
+
+def analyze_confidence_or_bfactor(cmd, state, chain=None, low_threshold=None):
+    sel = "model1 and polymer.protein and name CA"
+    if chain is not None:
+        scene.chain_id(chain, state["colors"])
+        sel += f' and chain "{chain}"'
+    # Use one Cα per residue, preferring the highest occupancy alternate location.
+    groups = {}
+    for a in cmd.get_model(sel, state=-1).atom:
+        if not math.isfinite(a.b):
+            continue
+        residues = groups.setdefault(a.chain, {})
+        key = (a.segi, a.resi)
+        if key not in residues or a.q > residues[key].q:
+            residues[key] = a
+    require(groups, "未找到可统计的蛋白质 Cα 原子。")
+    # Experimental B factors can also all be in [0, 100]. Range alone is ambiguous.
+    predicted = is_prediction(state)
+    if predicted:
+        require(
+            all(0 <= a.b <= 100 for g in groups.values() for a in g.values()),
+            "Cα 数值超出 pLDDT 的 0–100 范围，请核对模型来源。",
+        )
+    if low_threshold is not None:
+        scene.number(low_threshold, 0, 100 if predicted else 1e6)
+    summaries, segments = [], []
+    for c, residues in groups.items():
+        values = [a.b for a in residues.values()]
+        mean = statistics.fmean(values)
+        threshold = low_threshold
+        if threshold is None:
+            threshold = 70.0 if predicted else mean + statistics.pstdev(values)
+        summary = dict(
+            chain=c,
+            count=len(values),
+            mean=round(mean, 2),
+            min=round(min(values), 2),
+            max=round(max(values), 2),
+            threshold=round(threshold, 3),
+        )
+        if predicted:
+            summary["bands"] = {
+                ">90": sum(v > 90 for v in values),
+                "70-90": sum(70 <= v <= 90 for v in values),
+                "50-70": sum(50 <= v < 70 for v in values),
+                "<50": sum(v < 50 for v in values),
+            }
+        summaries.append(summary)
+        run = []
+        for a in [*residues.values(), None]:
+            flagged = a is not None and (
+                a.b < threshold if predicted else a.b > threshold
+            )
+            if run and (
+                not flagged
+                or a.segi != run[-1].segi
+                or a.resi_number - run[-1].resi_number not in (0, 1)
+            ):
+                segments.append(
+                    dict(
+                        chain=c,
+                        start=run[0].resi,
+                        end=run[-1].resi,
+                        length=len(run),
+                        mean_b=round(statistics.fmean(x.b for x in run), 2),
+                    )
+                )
+                run = []
+            if flagged:
+                run.append(a)
+    return dict(
+        metric="pLDDT" if predicted else "B-factor",
+        chains=summaries,
+        low_confidence_or_high_flex_segments=segments[:60],
+        segment_count=len(segments),
+        truncated=len(segments) > 60,
+        note="低置信度不等于无序。"
+        if predicted
+        else "高 B 因子也受晶体环境与精修影响。",
+    )
+
+
+def manage_view_and_export(w, action, name="", width=2400):
+    name = name.strip()
+    if action == "list_bookmarks":
+        return dict(bookmarks=list(w.bookmarks))
+    if action == "save_bookmark":
+        return dict(name=w.save_view(name), camera=camera(w.cmd))
+    if action == "recall_bookmark":
+        w.recall_view(name, remember=False)
+        return dict(name=name, camera=camera(w.cmd))
+    folder = w.last_folder or Path.home() / "Pictures" / "PlantKit"
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = name or "PlantKit"
+    height = round(width * w.canvas.height() / max(w.canvas.width(), 1))
+    require(1 <= height <= 6000, "画布过窄，请拉宽画布或减小导出宽度。")
+    # Give PyMOL only a private, fixed path. Never overwrite an existing file.
+    with tempfile.TemporaryDirectory() as tmp:
+        image = Path(tmp) / "render.png"
+        w.cmd.png(str(image), width=width, height=height, dpi=300, ray=1, quiet=1)
+        data = image.read_bytes()
+        require(data.startswith(b"\x89PNG\r\n\x1a\n"), "未能生成 PNG。")
+        for index in range(1000):
+            path = folder / (f"{stem}-{index}.png" if index else f"{stem}.png")
+            try:
+                with path.open("xb") as f:
+                    f.write(data)
+            except FileExistsError:
+                continue
+            return dict(
+                path=str(path), name=path.name, width=width, height=height, dpi=300
+            )
+    raise ValueError("重名文件过多，请更换名称。")
+
+
 def preview(w, ray):
     from PySide6 import QtCore as C, QtGui as G
 
@@ -618,7 +892,15 @@ def execute(w, name, args, payload=None):
         return analyze_interface(cmd, state, **args)
     if name == "search_sequence":
         return search_sequence(cmd, state, **args)
-    if name == "measure_distance":
+    if name == "analyze_confidence_or_bfactor":
+        return analyze_confidence_or_bfactor(cmd, state, **args)
+    if name == "manage_view_and_export":
+        return manage_view_and_export(w, **args)
+    if name == "style_region":
+        result = style_region(w, **args)
+    elif name == "align_structures":
+        result = align_structures(w, **args)
+    elif name == "measure_distance":
         result = measure_distance(cmd, state, **args)
         if not args.get("draw_dash"):
             return result

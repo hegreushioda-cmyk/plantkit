@@ -1056,6 +1056,19 @@ class TestBioCodex(unittest.TestCase):
             self.assertEqual(api.load_state(), (config, mode == "api"))
             self.assertFalse(api.vision_enabled())
 
+    def test_tool_rounds(self):
+        config = ("https://example.org", "mock", "")
+        self.assertEqual(api.tool_rounds(), 16)
+        for value, expected in [(2, 6), (21, 21), (99, 30), ("bad", 16)]:
+            api.save_settings(config, max_rounds=value)
+            api.select_engine("offline", "", True)
+            api.save_settings(config)
+            self.assertEqual(api.preferences()["max_rounds"], expected)
+            self.assertEqual(api.tool_rounds(), expected)
+        api.select_engine("codex", "", False, max_rounds=12)
+        api.save_settings(None)
+        self.assertEqual(api.tool_rounds(), 12)
+
     def test_preference_storage(self):
         config = ("https://example.org", "mock", "")
         api.save_settings(config, bio_prefs="色盲友好" * 100)
@@ -1090,7 +1103,8 @@ class TestBioCodex(unittest.TestCase):
         self.assertTrue((root / "AGENTS.md").is_file())
         self.assertEqual(
             list(bio.SKILLS),
-            ["/顶刊插画", "/结合面", "/搜基因比对", "/点突变", "/结构解读"],
+            ["/顶刊插画", "/结合面", "/结构域分色", "/搜基因比对",
+             "/置信度诊断", "/点突变", "/多视角组图", "/结构解读"],
         )
         for cmd, (name, _, workflow) in bio.SKILLS.items():
             path = root / ".agents" / "skills" / name / "SKILL.md"
@@ -1319,12 +1333,16 @@ class TestWorkbench(unittest.TestCase):
         self.assertEqual([r["id"] for r in replies], [0, 2, 3, 4, 5, 6, 7])
         items = {r["id"]: r["result"] for r in replies}
         self.assertEqual(items[0]["protocolVersion"], "2024-11-05")
-        self.assertEqual(items[0]["serverInfo"]["version"], "0.7.1")
+        self.assertEqual(items[0]["serverInfo"]["version"], "0.7.2")
         self.assertEqual(items[2], {})
         self.assertEqual(
             {t["name"]: t["inputSchema"] for t in items[3]["tools"]}, agent.SCHEMAS
         )
-        self.assertEqual(len(items[3]["tools"]), 9)
+        self.assertEqual(len(items[3]["tools"]), 13)
+        for name in ("style_region", "align_structures", "analyze_confidence_or_bfactor",
+                     "manage_view_and_export"):
+            self.assertIn(name, agent.SCHEMAS)
+        self.assertFalse(agent.SCHEMAS["style_region"]["properties"]["regions"]["items"]["additionalProperties"])
         data = lambda i: json.loads(items[i]["content"][0]["text"])
         self.assertEqual([c["id"] for c in data(4)["chains"]], list("ABC"))
         self.assertGreater(data(5)["polar_count"], 0)
@@ -1348,12 +1366,18 @@ class TestWorkbench(unittest.TestCase):
         w.prompt.setPlainText("/结构解读")
         body = w.feed.toPlainText()
         self.addCleanup(setattr, w, "bio_prefs", "")
-        self.addCleanup(api.save_settings, self.config, bio_prefs="")
+        self.addCleanup(setattr, w, "max_rounds", 16)
+        self.addCleanup(api.save_settings, self.config, bio_prefs="", max_rounds=16)
 
         def select(dialog):
             self.assertEqual(dialog.windowTitle(), "Codex 生物助手设置")
             self.assertEqual(dialog.key.echoMode(), W.QLineEdit.Password)
             if target == "codex":
+                self.assertEqual(dialog.max_rounds.value(), 16)
+                self.assertEqual(dialog.max_rounds.minimum(), 6)
+                self.assertEqual(dialog.max_rounds.maximum(), 30)
+                self.assertEqual(dialog.max_rounds.suffix(), " 步")
+                dialog.max_rounds.setValue(23)
                 dialog.bio_prefs.setPlainText("蓝" * 301)
                 self.assertEqual(len(dialog.bio_prefs.toPlainText()), 300)
                 dialog.bio_prefs.setPlainText("蓝橙配色")
@@ -1376,6 +1400,8 @@ class TestWorkbench(unittest.TestCase):
             for target in ("codex", "offline", "api"):
                 w.settings()
                 self.assertEqual(w.engine, target)
+                self.assertEqual(api.tool_rounds(), 23)
+                self.assertEqual(w.max_rounds, 23)
                 self.assertEqual(api.engine_settings()[0], target)
                 self.assertEqual(w.feed.toPlainText(), body)
                 self.assertEqual(w.chat, [("设置前的会话", "保留回答")])
@@ -1418,6 +1444,47 @@ class TestWorkbench(unittest.TestCase):
         self.assertTrue(w.prompt.toPlainText().startswith("/结构解读"))
         w.clear_chat()
 
+    def test_capabilities_and_hints(self):
+        from studio import W, C, CapabilitiesDialog
+
+        w = self.window
+        w.clear_chat()
+        W.QApplication.setActiveWindow(w)
+        self.assertIn("8 项生物技能", w.prompt.placeholderText())
+        self.assertEqual(w.help_btn.toolTip(), "能力与提问示例")
+        self.assertEqual(w.help_btn.size(), C.QSize(26, 26))
+        self.assertIn("ask:help", w.feed.toHtml())
+
+        def fill(dialog):
+            self.assertIsInstance(dialog, CapabilitiesDialog)
+            self.assertEqual(dialog.windowTitle(), "Bio-Codex 能力与示例速查")
+            buttons = dialog.findChildren(W.QPushButton)
+            self.assertEqual(len(next(b for b in buttons if b.menu()).menu().actions()), 13)
+            examples = [b for b in buttons if b.text() == "填入"]
+            self.assertEqual(len(examples), 8)
+            examples[4].click()
+            return dialog.result()
+
+        with mock.patch.object(W.QDialog, "exec", fill):
+            w.help_btn.click()
+            self.assertTrue(w.prompt.toPlainText().startswith("/结构域分色"))
+            w.prompt.clear()
+            w.quick_prompt(C.QUrl("ask:help"))
+            self.assertTrue(w.prompt.hasFocus())
+            self.assertTrue(w.prompt.toPlainText().startswith("/结构域分色"))
+            self.assertIsNone(w.request)
+        w.clear_chat()
+        w.state = dict(w.state, kind="AlphaFold")
+        w.refresh()
+        self.assertIn("/置信度诊断", w.prompt.placeholderText())
+        self.assertTrue(w.install(SAMPLE.read_bytes(), ".cif", "test", "RCSB", True))
+        self.assertIn("cealign", w.prompt.placeholderText())
+        w.cmd.select("sele", "model1 and chain B and resi 63")
+        w.sync_selection()
+        self.assertIn("B:THR63", w.prompt.placeholderText())
+        w.clear_selection()
+        self.assertIn("cealign", w.prompt.placeholderText())
+
     def test_skill_palette(self):
         from studio import W, Qt
         from PySide6.QtTest import QTest
@@ -1428,7 +1495,9 @@ class TestWorkbench(unittest.TestCase):
         p = w.skill_palette
         QTest.keyClick(w.prompt, Qt.Key_Slash)
         self.assertTrue(p.isVisible())
-        self.assertEqual(len(p.matches), 5)
+        self.assertEqual(len(p.matches), 8)
+        self.assertGreaterEqual(p.y(), 0)
+        self.assertTrue(p.rect().contains(p.rows["/结构解读"].geometry()))
         QTest.keyClick(w.prompt, Qt.Key_Down)
         QTest.keyClick(w.prompt, Qt.Key_Return)
         self.assertEqual(w.prompt.toPlainText(), "/结合面 ")
@@ -1447,7 +1516,7 @@ class TestWorkbench(unittest.TestCase):
         w.prompt.setPlainText("保留草稿")
         QTest.mouseClick(w.slash_btn, Qt.LeftButton)
         self.assertTrue(p.isVisible())
-        self.assertEqual(len(p.matches), 5)
+        self.assertEqual(len(p.matches), 8)
         QTest.mouseClick(p.rows["/顶刊插画"], Qt.LeftButton)
         self.assertTrue(w.prompt.hasFocus())
         self.assertEqual(w.prompt.toPlainText(), "/顶刊插画 保留草稿")
@@ -1662,13 +1731,196 @@ class TestWorkbench(unittest.TestCase):
             self.assertEqual(w.state["sequence"]["B"]["63"], "T")
 
     def test_agent_round_limit(self):
+        from studio import C
+
+        w = self.window
         step = [("inspect_structure_summary", {})]
-        with AgentServer(*([step] * 6), "已达到上限") as server:
-            self.ask_agent(server)
-            self.wait_agent(lambda: not self.window.request)
-            self.assertEqual(len(server.requests), 7)
-            self.assertNotIn("tools", server.requests[-1])
-            self.assertFalse(self.window.history)
+        self.addCleanup(setattr, w, "max_rounds", 16)
+        for limit in (16, 6):
+            w.max_rounds = limit
+            with AgentServer(*([step] * limit), "已达到上限", "复查完成") as server:
+                self.ask_agent(server)
+                self.wait_agent(lambda: not w.request)
+                self.assertEqual(len(server.requests), limit + 1)
+                self.assertIn("tools", server.requests[-2])
+                self.assertNotIn("tools", server.requests[-1])
+                self.assertIn(
+                    f"{limit} 步工具上限",
+                    server.requests[-1]["messages"][-1]["content"],
+                )
+                self.assertIn("ask:continue", w.feed.toHtml())
+                self.assertFalse(w.history)
+                w.feed.anchorClicked.emit(C.QUrl("ask:continue"))
+                self.wait_agent(lambda: not w.request)
+                self.assertIn(
+                    "最佳无裁切视角", server.requests[-1]["messages"][-1]["content"]
+                )
+                self.assertEqual(w.last_message, "复查完成")
+
+    def test_style_region_and_undo(self):
+        w, c = self.window, self.cmd
+        before = w.turn_snapshot()
+        args = dict(
+            keep_others_muted=True,
+            regions=[
+                dict(
+                    chain="A",
+                    resi="120-135,148",
+                    color="#ee7722",
+                    style="sticks",
+                    label="Domain A",
+                ),
+                dict(chain="B", resi="63", color="#003399", style="ball_and_stick"),
+                dict(chain="C", resi="7", style="hide"),
+            ],
+        )
+        result = agent.execute(w, "style_region", args)
+        self.assertEqual(result["applied"], 3)
+        self.assertTrue(w.state["native"])
+        self.assertTrue(c.count_atoms("note_1 and rep labels"))
+        self.assertTrue(c.count_atoms("model1 and chain B and resi 63 and rep spheres"))
+        self.assertFalse(c.count_atoms("model1 and chain C and resi 7 and visible"))
+
+        def color(selection):
+            values = []
+            c.iterate(
+                f"first ({selection})",
+                "values.append(color)",
+                space=dict(values=values),
+            )
+            return tuple(round(n * 255) for n in c.get_color_tuple(values[0]))
+
+        def verify():
+            self.assertTrue(
+                c.count_atoms("model1 and chain A and resi 148 and rep sticks")
+            )
+            self.assertEqual(color("model1 and chain A and resi 148"), (238, 119, 34))
+            self.assertEqual(color("model1 and chain A and resi 246"), (213, 222, 217))
+
+        verify()
+        agent.execute(w, "apply_visual_actions", {"actions": [{"bg": "black"}]})
+        verify()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "region.pse"
+            c.save(str(path))
+            c.reinitialize()
+            loaded = scene.load_structure(c, path, trusted=True)
+            verify()
+            self.assertTrue(loaded["region_layers"])
+            scene.paint(c, scene.change(loaded, {"show_waters": True}))
+            verify()
+        w.remember(before)
+        w.undo()
+        self.assertNotIn("note_1", c.get_names())
+        self.assertFalse(
+            c.count_atoms("model1 and chain A and resi 148 and rep sticks")
+        )
+
+    def test_align_structures(self):
+        w, c = self.window, self.cmd
+        with self.assertRaises(ValueError):
+            agent.execute(w, "align_structures", {})
+        self.assertTrue(w.install(SAMPLE.read_bytes(), ".cif", "8WEC", "RCSB", True))
+        for method in ("auto", "align", "super", "cealign"):
+            c.translate([10, 0, 0], "model2", camera=0)
+            result = agent.execute(
+                w,
+                "align_structures",
+                dict(
+                    method=method,
+                    mobile_selection="A:120-210",
+                    target_selection="A:120-210",
+                ),
+            )
+            self.assertGreater(result["aligned_atoms"], 16)
+            self.assertLess(result["rmsd"], 0.01)
+            self.assertTrue(w.compare_bar.isVisible())
+            self.assertIn(result["method"].upper(), w.compare_info.text())
+            self.assertEqual(w.state["alignment"]["atoms"], result["aligned_atoms"])
+            self.assertLess(
+                c.get_distance(
+                    "model1 and chain A and resi 148 and name CA",
+                    "model2 and chain A and resi 148 and name CA",
+                ),
+                0.02,
+            )
+        with self.assertRaises(ValueError):
+            agent.execute(w, "align_structures", dict(mobile_selection="A:120; quit"))
+        with self.assertRaises(ValueError):
+            agent.execute(
+                w, "align_structures", dict(method="cealign", target_selection="C:7")
+            )
+
+    def test_confidence_and_bfactor(self):
+        w, c = self.window, self.cmd
+        name = "analyze_confidence_or_bfactor"
+        c.alter("model1 and name CA", "b=95")
+        c.alter("model1 and chain C and resi 5-6", "b=45")
+        c.alter("model1 and chain C and resi 7", "b=50")
+        c.alter("model1 and chain C and resi 8", "b=70")
+        data = agent.execute(w, name, {"low_threshold": 90})
+        self.assertEqual(data["metric"], "B-factor")
+        self.assertEqual(len(data["chains"]), 3)
+        self.assertEqual(data["low_confidence_or_high_flex_segments"][0]["mean_b"], 95)
+        w.state = dict(w.state, kind="AlphaFold")
+        data = agent.execute(w, name, {"chain": "C"})
+        self.assertEqual(data["metric"], "pLDDT")
+        (summary,) = data["chains"]
+        self.assertEqual(summary["bands"]["<50"], 2)
+        self.assertEqual(summary["bands"]["50-70"], 1)
+        self.assertEqual(summary["bands"]["70-90"], 1)
+        self.assertEqual(sum(summary["bands"].values()), summary["count"])
+        self.assertEqual(
+            data["low_confidence_or_high_flex_segments"],
+            [dict(chain="C", start="5", end="7", length=3, mean_b=46.67)],
+        )
+        c.remove("model1 and chain C and resi 6")
+        data = agent.execute(w, name, dict(chain="C", low_threshold=51))
+        self.assertEqual(data["segment_count"], 2)
+
+    def test_manage_view_and_export(self):
+        from PySide6.QtGui import QImage
+
+        w, c = self.window, self.cmd
+        tool = "manage_view_and_export"
+        saved = c.get_view()
+        name = "Panel A 总览"
+        agent.execute(w, tool, dict(action="save_bookmark", name=name))
+        self.assertEqual(
+            agent.execute(w, tool, dict(action="list_bookmarks"))["bookmarks"], [name]
+        )
+        self.assertEqual(w.views.actions()[0].text(), name)
+        c.turn("x", 60)
+        agent.execute(w, tool, dict(action="recall_bookmark", name=name))
+        self.assertFalse(w.history)
+        for a, b in zip(saved, c.get_view()):
+            self.assertAlmostEqual(a, b, places=4)
+        c.turn("y", 40)
+        w.views.actions()[0].trigger()
+        self.assertEqual(len(w.history), 1)
+        for a, b in zip(saved, c.get_view()):
+            self.assertAlmostEqual(a, b, places=4)
+        with (
+            tempfile.TemporaryDirectory() as d,
+            mock.patch.object(w, "last_folder", Path(d)),
+        ):
+            old = Path(d) / (name + ".png")
+            old.write_bytes(b"preserve")
+            result = agent.execute(
+                w, tool, dict(action="export_png", name=name, width=900)
+            )
+            path = Path(result["path"])
+            self.assertEqual(path.parent, Path(d))
+            self.assertEqual(old.read_bytes(), b"preserve")
+            image = QImage(str(path))
+            self.assertEqual(image.width(), 900)
+            self.assertEqual(image.height(), result["height"])
+            self.assertAlmostEqual(image.dotsPerMeterX() * 0.0254, 300, places=1)
+            self.assertAlmostEqual(image.dotsPerMeterY() * 0.0254, 300, places=1)
+            self.assertEqual(result["dpi"], 300)
+            for bad in ("..\\escape", "C:/bad", "con", "foo.png", "x" * 41):
+                with self.assertRaises(ValueError):
+                    agent.execute(w, tool, dict(action="export_png", name=bad))
 
     def test_agent_ray_preview(self):
         data = agent.execute(
@@ -1736,6 +1988,14 @@ class TestWorkbench(unittest.TestCase):
             ("highlight_chain_interface", dict(chain_a="C", chain_b="A", zoom=1)),
             ("inspect_and_adjust_view", dict(orient_target="all; quit")),
             ("inspect_and_adjust_view", dict(turn_x=float("nan"))),
+            ("style_region", dict(regions=[dict(chain="A", resi="5 or all")])),
+            ("style_region", dict(regions=[dict(chain="A", resi="120", style="cmd")])),
+            ("style_region", dict(regions=[dict(chain="A", resi="120", color="red")])),
+            ("style_region", dict(regions=[dict(chain="A", resi="120")] * 17)),
+            ("style_region", dict(regions=[dict(chain="B", resi="63", other=True)])),
+            ("manage_view_and_export", dict(action="export_png", width=4501)),
+            ("manage_view_and_export", dict(action="recall_bookmark", name="不存在")),
+            ("analyze_confidence_or_bfactor", dict(chain="A; quit")),
         ):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 agent.execute(w, name, args)
@@ -1815,7 +2075,7 @@ class TestWorkbench(unittest.TestCase):
             self.wait_agent(lambda: not w.request)
             self.assertEqual(len(server.requests), 5, w.feed.toPlainText())
             self.assertEqual(snapshot.call_count, 1)
-            self.assertEqual(len(server.requests[0]["tools"]), 9)
+            self.assertEqual(len(server.requests[0]["tools"]), 13)
             self.assertTrue(server.requests[0]["stream"])
             messages = server.requests[-1]["messages"]
             observations = [m for m in messages if m["role"] == "tool"]

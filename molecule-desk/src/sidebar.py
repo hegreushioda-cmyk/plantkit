@@ -42,6 +42,12 @@ class IconButton(W.QPushButton):
             path.moveTo(0, -3.6)
             path.lineTo(0, 0)
             path.lineTo(2.8, 1.8)
+        elif self.glyph == "help":
+            path.addEllipse(C.QPointF(0, 0), 7.5, 7.5)
+            path.moveTo(-2.2, -2.3)
+            path.cubicTo(-1.9, -5.4, 2.4, -5.1, 2.4, -2.3)
+            path.cubicTo(2.4, -0.6, 0, -0.7, 0, 1.2)
+            p.drawPoint(C.QPointF(0, 4))
         elif self.glyph == "plus":
             path.moveTo(0, -6.5)
             path.lineTo(0, 6.5)
@@ -78,6 +84,93 @@ def line(layout, value, role):
     return obj
 
 
+class CapabilitiesDialog(W.QDialog):
+    sections = (
+        (
+            "结构检索与远缘比对",
+            (
+                "/搜基因比对 查拟南芥 BAK1，叠合实验结构与预测模型。",
+                "/搜基因比对 用 cealign 叠合两份结构，报告 RMSD 和覆盖范围。",
+            ),
+        ),
+        (
+            "结合面与点突变分析",
+            (
+                "/结合面 画出 C 链与 A、B 链的接触，标出候选氢键和盐桥。",
+                "/点突变 比较 B:THR63 突变为 Trp 前的接触与突变后的空间碰撞。",
+            ),
+        ),
+        (
+            "结构域精绘与视觉自审",
+            (
+                "/结构域分色 将 A 链 50–180、181–320 分别画成蓝色和橙色，其余淡化。",
+                "/顶刊插画 画白底黑边插画，比较三个角度，保留无遮挡的全景。",
+            ),
+        ),
+        (
+            "置信度诊断与多机位出图",
+            (
+                "/置信度诊断 列出各链平均 pLDDT 和低于 70 的连续区段。",
+                "/多视角组图 保存全景和结合面特写机位，分别导出 300 dpi PNG。",
+            ),
+        ),
+    )
+
+    def __init__(self, owner):
+        import agent
+
+        super().__init__(owner)
+        self.setWindowTitle("Bio-Codex 能力与示例速查")
+        self.setObjectName("gallery")
+        self.example = ""
+        self.setMinimumWidth(540)
+        layout = W.QVBoxLayout(self)
+        layout.setContentsMargins(18, 14, 18, 14)
+        layout.setSpacing(9)
+        top = W.QHBoxLayout()
+        layout.addLayout(top)
+        line(top, self.windowTitle(), "heading")
+        top.addStretch()
+        line(top, "填入后可编辑，回车发送", "description")
+        for heading, prompts in self.sections:
+            section = W.QFrame()
+            section.setObjectName("card")
+            layout.addWidget(section)
+            group = W.QVBoxLayout(section)
+            group.setContentsMargins(12, 8, 10, 8)
+            group.setSpacing(3)
+            line(group, heading, "caption")
+            for prompt in prompts:
+                row = W.QHBoxLayout()
+                group.addLayout(row)
+                line(row, prompt, "example")
+                row.addStretch()
+                fill = W.QPushButton("填入")
+                fill.setObjectName("inline")
+                fill.setCursor(Qt.PointingHandCursor)
+                fill.setAccessibleName("填入 " + prompt)
+                fill.clicked.connect(lambda _, text=prompt: self.choose(text))
+                row.addWidget(fill)
+        footer = W.QHBoxLayout()
+        layout.addLayout(footer)
+        tools = W.QPushButton(f"{len(agent.TOOLS)} 个内置 PyMOL MCP 工具  ▾")
+        tools.setObjectName("chip")
+        tools.setCursor(Qt.PointingHandCursor)
+        menu = W.QMenu(tools)
+        for name, title in agent.TITLES.items():
+            menu.addAction(f"{title}    {name}")
+        tools.setMenu(menu)
+        footer.addWidget(tools)
+        footer.addStretch()
+        line(
+            footer, f"在线模型 · 单轮最大工具步数：{owner.max_rounds} 步", "description"
+        )
+
+    def choose(self, text):
+        self.example = text
+        self.accept()
+
+
 class SkillPalette(W.QFrame):
     chosen = C.Signal(str)
 
@@ -91,10 +184,11 @@ class SkillPalette(W.QFrame):
         layout.setSpacing(1)
         self.rows = {}
         self.matches = []
+        self.descriptions = {}
         for cmd, (_, desc, _) in bio_skills.SKILLS.items():
             item = W.QPushButton()
             item.setObjectName("option")
-            item.setFixedHeight(32)
+            item.setFixedHeight(34)
             item.setCursor(Qt.PointingHandCursor)
             item.setFocusPolicy(Qt.NoFocus)
             item.setAccessibleName(cmd + " " + desc)
@@ -104,10 +198,13 @@ class SkillPalette(W.QFrame):
             layout.addWidget(item)
             row = W.QHBoxLayout(item)
             row.setContentsMargins(9, 0, 6, 0)
-            line(row, cmd, "commandName").setFixedWidth(80)
-            line(row, desc, "description").setSizePolicy(
+            line(row, cmd, "commandName").setFixedWidth(77)
+            description = line(row, desc, "description")
+            self.descriptions[cmd] = description
+            description.setSizePolicy(
                 W.QSizePolicy.Ignored, W.QSizePolicy.Preferred
             )
+            item.setToolTip(desc)
             self.rows[cmd] = item
         self.hide()
 
@@ -123,8 +220,13 @@ class SkillPalette(W.QFrame):
 
     def reposition(self):
         rect = self.composer.geometry()
-        height = 9 + 33 * len(self.matches)
+        height = self.layout().sizeHint().height()
         self.setGeometry(rect.x(), rect.y() - height - 5, rect.width(), height)
+        for cmd in self.matches:
+            desc = self.descriptions[cmd]
+            desc.setText(desc.fontMetrics().elidedText(
+                bio_skills.SKILLS[cmd][1], Qt.ElideRight, rect.width() - 113
+            ))
 
     def present(self, query=""):
         self.matches = [

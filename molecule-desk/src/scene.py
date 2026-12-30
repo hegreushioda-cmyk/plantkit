@@ -74,6 +74,15 @@ ALIASES = {
 COLORS = dict(PALETTE, **{key: PALETTE[value] for key, value in ALIASES.items()})
 COLOR_RE = "|".join(sorted(COLORS, key=len, reverse=True)) + r"|#[a-fA-F0-9]{6}"
 CHAIN = re.compile("[A-Za-z0-9_]{0,12}", re.ASCII)
+REGION_STYLES = [
+    "cartoon",
+    "surface",
+    "sticks",
+    "ball_and_stick",
+    "spheres",
+    "lines",
+    "hide",
+]
 
 
 MODES = {
@@ -411,6 +420,7 @@ def transition(state, plan):
         if step.get("clear_highlights") or step.get("electrostatic"):
             out["interface"] = None
         if step.get("clear_highlights"):
+            out.pop("region_layers", None)
             out["highlights"] = []
             if out["pocket"]:
                 out["pocket"] = dict(out["pocket"], labels=False)
@@ -791,6 +801,30 @@ def store_edits(cmd, state):
     cmd._pymol.session.plantkit_edits = session_edits(state)
     cmd._pymol.session.plantkit_interface = json.dumps(state.get("interface"))
     cmd._pymol.session.plantkit_density = json.dumps(state.get("density"))
+    cmd._pymol.session.plantkit_regions = json.dumps(state.get("region_layers", []))
+
+
+def validate_region(region):
+    require(
+        type(region) is dict
+        and {"chain", "resi"}
+        <= region.keys()
+        <= {"chain", "resi", "color", "style", "label"}
+    )
+    site_sel(region)
+    if "color" in region:
+        shade(region["color"])
+    if "style" in region:
+        require(region["style"] in REGION_STYLES)
+    if "label" in region:
+        text = region["label"]
+        require(
+            type(text) is str
+            and text.strip()
+            and text.isprintable()
+            and len(text) <= 40,
+            "请使用 1–40 个可见字符标注区段。",
+        )
 
 
 def restore_edits(cmd, state):
@@ -837,6 +871,20 @@ def restore_edits(cmd, state):
             and edits[0]["colors"].keys() == state["colors"].keys()
             else state["colors"]
         )
+        raw_layers = getattr(cmd._pymol.session, "plantkit_regions", "[]")
+        require(type(raw_layers) is str and len(raw_layers) <= 128000)
+        layers = json.loads(raw_layers)
+        require(type(layers) is list)
+        for regions, mute in layers:
+            require(
+                type(regions) is list and 1 <= len(regions) <= 16 and type(mute) is bool
+            )
+            for region in regions:
+                validate_region(region)
+                chain_id(region["chain"], state["colors"])
+        if layers:
+            # Notes already exist as pseudoatoms in the native session.
+            state.update(region_layers=layers, native=True)
     except (ValueError, TypeError, KeyError, RecursionError):
         pass
     return state
@@ -920,6 +968,27 @@ def interface_selection(p):
     a, b = interface_sides(p)
     d = p["cutoff"]
     return f"(byres (({a} within {d} of {b}) or ({b} within {d} of {a})))"
+
+
+def region_operations(regions, mute):
+    if mute:
+        selected = " or ".join(site_sel(region) for region in regions)
+        yield "color", ("0xd5ded9", f"(model1 and polymer and not ({selected}))")
+    for region in regions:
+        sel = site_sel(region)
+        if "color" in region:
+            yield "color", ("0x" + region["color"][1:], sel)
+        style = region.get("style")
+        if style:
+            yield "hide", ("everything", sel)
+            if style == "ball_and_stick":
+                yield "show", ("sticks", sel)
+                yield "show", ("spheres", sel)
+                yield "set", ("sphere_scale", 0.23, sel)
+            elif style != "hide":
+                if style == "spheres":
+                    yield "set", ("sphere_scale", 1, sel)
+                yield "show", (style, sel)
 
 
 def operations(s):
@@ -1019,6 +1088,8 @@ def operations(s):
         yield "color", ("0x81b7ae", subject)
         yield "color", ("0xda5865", subject + " and ss H")
         yield "color", ("0xe4aa32", subject + " and ss S")
+    for regions, mute in s.get("region_layers", []):
+        yield from region_operations(regions, mute)
     for h in s["highlights"]:
         sel = site_sel(h)
         if h.get("sticks", True):
@@ -1128,16 +1199,48 @@ def alignment_args(method):
     )
 
 
-def align(cmd):
-    for method in ("super", "align"):
-        if method == "super" and not all(
-            cmd.count_atoms(sel) for sel in alignment_args(method)
-        ):
+def sequence_align(cmd, mobile, target):
+    # PyMOL's native matrix reader cannot open a non-ASCII Windows path.
+    # Launchers start in the bundle root, so pass a relative ASCII name there.
+    matrix = (
+        Path(__file__).resolve().parents[1]
+        / "runtime/pymol/pymol_path/data/pymol/matrices/BLOSUM62"
+    )
+    path = (
+        matrix.relative_to(Path.cwd()) if matrix.is_relative_to(Path.cwd()) else matrix
+    )
+    if str(path).isascii():
+        return cmd.align(mobile, target, matrix=str(path))
+    with tempfile.TemporaryDirectory() as folder:
+        local = Path(folder) / matrix.name
+        local.write_bytes(matrix.read_bytes())
+        return cmd.align(mobile, target, matrix=str(local))
+
+
+def align(cmd, method="auto", selections=None):
+    require(method in ("auto", "align", "super", "cealign"))
+    methods = ("super", "align", "cealign") if method == "auto" else (method,)
+    for candidate in methods:
+        mobile, target = selections or alignment_args(
+            "super" if candidate == "cealign" else candidate
+        )
+        if not all(cmd.count_atoms(sel) for sel in (mobile, target)):
             continue
         try:
-            result = getattr(cmd, method)(*alignment_args(method))
-            if result and result[1] > 0 and math.isfinite(result[0]):
-                return dict(method=method, rmsd=result[0], atoms=result[1])
+            if candidate == "cealign":
+                if any(
+                    cmd.count_atoms(f"({sel}) and guide") < 16
+                    for sel in (mobile, target)
+                ):
+                    continue
+                result = cmd.cealign(target, mobile)
+                rmsd, atoms = result["RMSD"], result["alignment_length"]
+            elif candidate == "align":
+                rmsd, atoms = sequence_align(cmd, mobile, target)[:2]
+            else:
+                rmsd, atoms = cmd.super(mobile, target)[:2]
+            if atoms > 0 and math.isfinite(rmsd) and rmsd >= 0:
+                return dict(method=candidate, rmsd=rmsd, atoms=atoms)
         except Exception:
             pass
     raise ValueError("无法叠合，请检查两份结构是否具有可比的原子。")
@@ -1191,6 +1294,8 @@ def run_views(cmd, state, views):
             cmd.zoom(args[0], buffer=args[1], animate=0)
         if op == "align":
             state["alignment"] = align(cmd)
+            if state["alignment"]["method"] != "super":
+                state["native"] = True
 
 
 def script(s, view, ext, width, height):

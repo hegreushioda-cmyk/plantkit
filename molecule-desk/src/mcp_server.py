@@ -13,7 +13,7 @@ import threading
 import agent
 import assistant_api
 
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 ENV_KEY = "PLANTKIT_MCP_SESSION"
 LIVE = "live_mcp.json"
 

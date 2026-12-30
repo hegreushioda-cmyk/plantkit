@@ -21,7 +21,7 @@ import bio_skills
 import codex_engine
 import mcp_server
 import conversations
-from sidebar import IconButton, SkillPalette, HistoryPopup
+from sidebar import CapabilitiesDialog, IconButton, SkillPalette, HistoryPopup
 from types import SimpleNamespace
 import tools3d
 import exports
@@ -172,9 +172,14 @@ class ModelRequest(C.QThread):
         self.history = parent.chat[:]
         self.vision = parent.vision
         self.bio_prefs = parent.bio_prefs
+        self.max_rounds = parent.max_rounds
+        self.hit_limit = False
         self.stop = threading.Event()
         self.error = self.answer = None
         self.dirty = False
+
+    def mark_limit(self):
+        self.hit_limit = True
 
     def invoke(self, name, args, payload):
         if self.stop.is_set():
@@ -207,6 +212,8 @@ class ModelRequest(C.QThread):
                 self.step_finished.emit,
                 self.token_delta.emit,
                 bio_prefs=self.bio_prefs,
+                max_rounds=self.max_rounds,
+                on_limit=self.mark_limit,
             )
         except InterruptedError:
             pass
@@ -330,6 +337,17 @@ class CodexSettingsDialog(W.QDialog):
         self.vision = vision = W.QCheckBox("允许发送画布预览截图供模型视觉审图与自动调视角")
         vision.setChecked(owner.vision)
         v.addWidget(vision)
+        limits = row()
+        v.addLayout(limits)
+        label(limits, "单轮最大工具步数", "field")
+        self.max_rounds = W.QSpinBox()
+        self.max_rounds.setRange(6, 30)
+        self.max_rounds.setSuffix(" 步")
+        self.max_rounds.setValue(owner.max_rounds)
+        self.max_rounds.setAccessibleName("单轮最大工具步数")
+        limits.addWidget(self.max_rounds)
+        label(limits, "适用于在线模型 Agent", "small")
+        limits.addStretch()
         label(v, "自定义生物绘图偏好", "field")
         self.bio_prefs = prefs = W.QPlainTextEdit()
         prefs.setPlaceholderText("可选：例如默认白底、色盲友好配色、残基采用三字母编号、图注附英文缩写…")
@@ -373,18 +391,23 @@ class CodexSettingsDialog(W.QDialog):
                         vision=vision.isChecked(),
                         codex_model=codex_model,
                         bio_prefs=style,
+                        max_rounds=self.max_rounds.value(),
                     )
                 else:
                     if mode == "codex":
                         if not owner.bridge:
                             raise ValueError("MCP 服务启动失败。")
                         codex_engine.command(codex_engine.workspace(), codex_model)
-                    assistant_api.select_engine(mode, codex_model, vision.isChecked(), bio_prefs=style)
+                    assistant_api.select_engine(
+                        mode, codex_model, vision.isChecked(), bio_prefs=style,
+                        max_rounds=self.max_rounds.value(),
+                    )
             except (ValueError, OSError) as err:
                 note.setText(str(err))
                 repaint_role(note, "error")
                 return
             owner.bio_prefs = style
+            owner.max_rounds = self.max_rounds.value()
             owner.config = proposed
             owner.engine, owner.codex_model = mode, codex_model
             owner.vision = vision.isChecked()
@@ -1063,10 +1086,11 @@ class Studio(W.QWidget):
         self.pending_saves = {}
         self.pending_step = False
         self.bio_prefs = assistant_api.drawing_preferences()
-        self.bookmarks = []
+        self.max_rounds = assistant_api.tool_rounds()
+        self.bookmarks = {}
         self.first_atom = None
         self.menu = None
-        self.setWindowTitle("植研集 · 分子绘图 0.7.1")
+        self.setWindowTitle("植研集 · 分子绘图 0.7.2")
         self.setObjectName("root")
         self.setMinimumSize(970, 580)
         s = W.QApplication.primaryScreen().availableGeometry()
@@ -1122,7 +1146,7 @@ class Studio(W.QWidget):
         label(top, "植研集", "title")
         label(top, " / ", "small")
         label(top, "分子绘图", "heading")
-        label(top, "0.7.1", "tag")
+        label(top, "0.7.2", "tag")
         top.addStretch()
         self.search_button = button(
             top,
@@ -1395,6 +1419,7 @@ class Studio(W.QWidget):
         self.history_popup = HistoryPopup(self)
         self.history_popup.selected.connect(self.restore_chat)
         self.history_popup.remove.connect(self.delete_chat)
+        self.help_btn = IconButton(head, "help", "能力与提问示例", self.show_capabilities, 26)
         self.history_btn = IconButton(head, "history", "历史会话", self.show_history)
         self.new_chat_btn = IconButton(head, "plus", "新建会话", self.clear_chat)
         self.settings_btn = IconButton(head, "settings", "Codex 生物助手设置", self.settings)
@@ -1417,7 +1442,7 @@ class Studio(W.QWidget):
         self.attachment_btn.hide()
         self.prompt = Prompt()
         self.prompt.setObjectName("promptInput")
-        self.prompt.setPlaceholderText("输入绘图或分析要求，输入 / 选择技能…")
+        self.update_prompt_hint()
         self.prompt.setFixedHeight(56)
         self.prompt.submit.connect(self.submit)
         composer.addWidget(self.prompt)
@@ -1645,11 +1670,47 @@ class Studio(W.QWidget):
         self.attachment = None
         self.attachment_btn.hide()
 
+    def update_prompt_hint(self):
+        state = self.state or {}
+        site = state.get("selected")
+        if site:
+            ref = f"{site['chain']}:{site['resn']}{site['resi']}"
+            examples = "“看周围 4 Å 口袋”"
+            if not site["is_ligand"] and site["residues"] == 1 and site["model"] == "model1":
+                examples = "“突变成 Trp 会碰撞吗？”或" + examples
+            hint = f"已选 {ref} · 可问{examples}，按 / 选技能…"
+        elif state.get("model2"):
+            hint = "已载入对比结构 · 可问“用 cealign 远缘叠合并对比差异区段”，或按 / 选技能…"
+        elif agent.is_prediction(state):
+            hint = "当前为预测模型 · 可输入 /置信度诊断 分析低 pLDDT 柔性区，或按 / 选技能…"
+        else:
+            hint = f"输入绘图或分析要求，输入 / 选择 {len(bio_skills.SKILLS)} 项生物技能…"
+        self.prompt.setPlaceholderText(hint)
+
+    def fill_prompt(self, text):
+        self.prompt.setPlainText(text)
+        self.prompt.moveCursor(G.QTextCursor.End)
+        self.prompt.setFocus()
+
+    def show_capabilities(self):
+        if self.request:
+            return
+        dialog = CapabilitiesDialog(self)
+        if dialog.exec():
+            self.fill_prompt(dialog.example)
+        dialog.deleteLater()
+
     def quick_prompt(self, url):
-        if url.scheme() == "ask" and url.path() in ("0", "1", "2"):
-            self.prompt.setPlainText(self.examples[int(url.path())])
-            self.prompt.moveCursor(G.QTextCursor.End)
-            self.prompt.setFocus()
+        if url.scheme() != "ask" or self.request:
+            return
+        if url.path() == "help":
+            self.show_capabilities()
+        elif url.path() == "continue":
+            self.fill_prompt("请基于刚才的审图结论，切回或调整到最佳无裁切视角并做最终复查")
+            if self.engine != "offline" and not self.attachment:
+                self.submit()
+        elif url.path() in ("0", "1", "2"):
+            self.fill_prompt(self.examples[int(url.path())])
 
     def welcome(self):
         self.examples = [
@@ -1664,6 +1725,7 @@ class Studio(W.QWidget):
                 f'<p style="font-size:12px;margin:8px 0"><a style="color:#11735a;text-decoration:none" href="ask:{i}">↗ {example.split(" ", 1)[1]}</a></p>'
                 for i, example in enumerate(self.examples)
             )
+            + '<p style="font-size:12px;margin:12px 0"><a style="color:#627b71;text-decoration:none" href="ask:help">查看全部能力与示例 ↗</a></p>'
         )
 
     def started(self):
@@ -1911,6 +1973,7 @@ class Studio(W.QWidget):
                             break
             elif previous:
                 self.site.clear()
+        self.update_prompt_hint()
         measuring = self.measure.isChecked()
         if measuring:
             hint = (
@@ -2325,15 +2388,29 @@ class Studio(W.QWidget):
             action.setChecked(value == 1)
         self.granularity.triggered.connect(self.set_pick_mode)
 
-    def save_view(self):
-        index = len(self.bookmarks)
-        self.bookmarks.append(self.cmd.get_view())
-        menu_action(self.views, f"机位 {index + 1}", lambda: self.recall_view(index))
-        self.views.setEnabled(True)
+    def sync_bookmarks(self):
+        self.views.clear()
+        for name in self.bookmarks:
+            menu_action(self.views, name.replace("&", "&&"), lambda n=name: self.recall_view(n))
+        self.views.setEnabled(bool(self.bookmarks))
 
-    def recall_view(self, index):
-        self.remember((self.state, self.cmd.get_view(), None))
-        self.cmd.set_view(self.bookmarks[index], animate=0)
+    def save_view(self, name=""):
+        if not name:
+            index = len(self.bookmarks) + 1
+            while f"机位 {index}" in self.bookmarks:
+                index += 1
+            name = f"机位 {index}"
+        self.bookmarks[name] = self.cmd.get_view()
+        self.sync_bookmarks()
+        return name
+
+    def recall_view(self, name, *, remember=True):
+        if isinstance(name, int):
+            name = list(self.bookmarks)[name]
+        scene.require(name in self.bookmarks, "找不到机位，请先查看已存机位。")
+        if remember:
+            self.remember((self.state, self.cmd.get_view(), None))
+        self.cmd.set_view(self.bookmarks[name], animate=0)
         self.canvas.update()
 
     def ray(self):
@@ -3074,6 +3151,8 @@ class Studio(W.QWidget):
                     )
                     new = scene.change(new, {"align_models": True})
                     new["alignment"] = scene.align(self.cmd)
+                    if new["alignment"]["method"] != "super":
+                        new["native"] = True
                     scene.paint(self.cmd, new)
                     self.data2 = data
                 else:
@@ -3368,14 +3447,7 @@ class Studio(W.QWidget):
                 ) = extras[0]
                 self.name.setText(title)
                 self.name.setToolTip(tip)
-                self.views.clear()
-                for index in range(len(self.bookmarks)):
-                    menu_action(
-                        self.views,
-                        f"机位 {index + 1}",
-                        lambda i=index: self.recall_view(i),
-                    )
-                self.views.setEnabled(bool(self.bookmarks))
+                self.sync_bookmarks()
                 self.state = dict(self.state, selected=None)
                 self.sync_selection(picked)
             else:
@@ -3580,7 +3652,7 @@ class Studio(W.QWidget):
             request.token_delta.connect(self.token_delta)
             request.finished.connect(self.end_request)
             for widget in (
-                self.settings_btn, self.new_chat_btn, self.history_btn,
+                self.settings_btn, self.new_chat_btn, self.history_btn, self.help_btn,
                 self.prompt,
                 self.tabs,
                 self.search_button,
@@ -3608,7 +3680,7 @@ class Studio(W.QWidget):
                 self.name.toolTip(),
                 self.local_pae,
                 self.pae_tokens,
-                self.bookmarks[:],
+                self.bookmarks.copy(),
                 picked,
             ),
         )
@@ -3674,7 +3746,10 @@ class Studio(W.QWidget):
                 "inspect_structure_summary",
                 "search_sequence",
                 "analyze_interface",
+                "analyze_confidence_or_bfactor",
             )
+            if name == "manage_view_and_export":
+                changes = args["action"] in ("save_bookmark", "recall_bookmark")
             if name == "measure_distance":
                 changes = args.get("draw_dash", False)
             if name == "inspect_and_adjust_view":
@@ -3815,7 +3890,7 @@ class Studio(W.QWidget):
         self.run_btn.setText("发送 ↵")
         self.run_btn.setToolTip("按回车发送，Shift + 回车换行")
         for widget in (
-            self.settings_btn, self.new_chat_btn, self.history_btn,
+            self.settings_btn, self.new_chat_btn, self.history_btn, self.help_btn,
             self.prompt,
             self.tabs,
             self.search_button,
@@ -3837,6 +3912,12 @@ class Studio(W.QWidget):
             self.record_turn(request.answer)
             self.last_message, self.last_error = request.answer, False
             self.prompt.clear()
+        if request.hit_limit and not request.stop.is_set():
+            self.feed.append(
+                '<p style="margin:8px 0"><a style="color:#10654f;text-decoration:none" '
+                'href="ask:continue">↗ 继续完成画面调整</a></p>'
+            )
+            self.scroll_feed()
 
     @C.Slot()
     def end_request(self):

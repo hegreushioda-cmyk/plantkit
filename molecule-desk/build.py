@@ -24,7 +24,7 @@ TMP = args.stage.resolve()
 STAGE = TMP / "MoleculeDesk"
 RT = STAGE / "runtime"
 CACHE = TMP / "wheels"
-ARCHIVE = "PlantKit-MoleculeDesk-0.7.1-win-x64.zip"
+ARCHIVE = "PlantKit-MoleculeDesk-0.7.2-win-x64.zip"
 PINS = [
     (
         "python",
@@ -255,6 +255,7 @@ def artwork():
 
 def refresh():
     (STAGE / "app").mkdir(exist_ok=True)
+    shutil.copy(HERE / "README.md", STAGE / "README.md")
     for f in (HERE / "src").glob("*.py"):
         shutil.copy(f, STAGE / "app")
     for f in (HERE / "src").glob("*.qss"):
