@@ -171,15 +171,6 @@ def settings_path():
     return Path(os.environ["LOCALAPPDATA"]) / "PlantKit/MoleculeDesk/settings.json"
 
 
-DEFAULT_ROUNDS = 16
-
-
-def tool_rounds(value=None):
-    if value is None:
-        value = preferences().get("max_rounds")
-    return max(6, min(30, value)) if type(value) is int else DEFAULT_ROUNDS
-
-
 def save_settings(
     config,
     remember_key=False,
@@ -188,22 +179,19 @@ def save_settings(
     *,
     codex_model="",
     bio_prefs=None,
-    max_rounds=None,
 ):
     import base64
 
     path = settings_path()
-    rounds = tool_rounds(max_rounds)
     prefs = drawing_preferences() if bio_prefs is None else bio_prefs.strip()[:300]
     if not config:
-        if prefs or not vision or codex_model or rounds != DEFAULT_ROUNDS:
+        if prefs or not vision or codex_model:
             write_settings(
                 dict(
                     engine="offline",
                     bio_prefs=prefs,
                     codex_model=codex_model,
                     vision=vision,
-                    max_rounds=rounds,
                 )
             )
         else:
@@ -218,7 +206,6 @@ def save_settings(
         engine="api" if enabled else "offline",
         codex_model=codex_model,
         bio_prefs=prefs,
-        max_rounds=rounds,
     )
     if remember_key and key:
         obj["protected"] = base64.b64encode(crypt(key.encode())).decode("ascii")
@@ -267,14 +254,17 @@ def with_preferences(message, prefs):
     )
 
 
-def select_engine(engine, codex_model, vision, *, bio_prefs=None, max_rounds=None):
+def select_engine(engine, codex_model, vision, *, bio_prefs=None):
     # Preserve the existing DPAPI blob, including when switching engines offline.
     obj = preferences()
+    obj.pop("max_rounds", None)
     if bio_prefs is not None:
         obj["bio_prefs"] = bio_prefs.strip()[:300]
     obj.update(
-        engine=engine, enabled=engine == "api", codex_model=codex_model, vision=vision,
-        max_rounds=tool_rounds(max_rounds),
+        engine=engine,
+        enabled=engine == "api",
+        codex_model=codex_model,
+        vision=vision,
     )
     write_settings(obj)
 
@@ -388,6 +378,9 @@ def completion(config, messages, tools, token, stop):
     return "".join(content), [calls[k] for k in sorted(calls)]
 
 
+SAFETY_CEILING = 80
+
+
 def run_agent(
     config,
     message,
@@ -401,8 +394,6 @@ def run_agent(
     token,
     *,
     bio_prefs="",
-    max_rounds=None,
-    on_limit=None,
 ):
     import agent
 
@@ -410,8 +401,6 @@ def run_agent(
     system = SYSTEM + (
         "\n允许画布截图。" if vision else "\n已禁用截图，只能报告视角参数。"
     )
-    max_rounds = tool_rounds(max_rounds)
-    system += f"\n本轮最多 {max_rounds} 步工具调用。"
     messages = [
         dict(
             role="system",
@@ -425,14 +414,18 @@ def run_agent(
             [dict(role="user", content=q), dict(role="assistant", content=a)]
         )
     messages.append(dict(role="user", content=message))
-    for iteration in range(max_rounds + 1):
+    stalled = False
+    last_signature = None
+    repeat_count = 0
+    for iteration in range(SAFETY_CEILING + 1):
         if stop.is_set():
             raise InterruptedError
+        allow_tools = not stalled and iteration < SAFETY_CEILING
         try:
             answer, calls = completion(
                 config,
                 messages,
-                agent.TOOLS if iteration < max_rounds else None,
+                agent.TOOLS if allow_tools else None,
                 token,
                 stop,
             )
@@ -461,12 +454,13 @@ def run_agent(
             if not answer.strip():
                 raise ValueError("模型没有返回说明。")
             return answer
-        if iteration == max_rounds or len(calls) > 12:
-            raise ValueError("已达到本轮工具上限。")
+        if not allow_tools or len(calls) > 12:
+            raise ValueError("模型连续重复相同调用，已自动中止以防死循环。")
         messages.append(
             dict(role="assistant", content=answer or None, tool_calls=calls)
         )
         images = []
+        round_signature = []
         for call in calls:
             if stop.is_set():
                 raise InterruptedError
@@ -477,6 +471,9 @@ def run_agent(
             try:
                 args = json.loads(fn["arguments"])
                 agent.validate(name, args)
+                round_signature.append(
+                    (name, json.dumps(args, sort_keys=True, ensure_ascii=False))
+                )
                 payload = None
                 if name == "online_gene_or_structure":
                     payload = agent.online(args, stop)
@@ -505,6 +502,7 @@ def run_agent(
             except InterruptedError:
                 raise
             except (TypeError, KeyError, ValueError, OSError) as exc:
+                round_signature.append((name, fn.get("arguments", ""), "err"))
                 result = {
                     "error": str(exc)[:200]
                     if isinstance(exc, ValueError)
@@ -520,19 +518,17 @@ def run_agent(
             )
         if images:
             messages.append(dict(role="user", content=images))
-        if iteration == max_rounds - 2:
+        sig = tuple(round_signature)
+        if sig == last_signature:
+            repeat_count += 1
+        else:
+            last_signature = sig
+            repeat_count = 1
+        if repeat_count >= 3 or iteration == SAFETY_CEILING - 1:
+            stalled = True
             messages.append(
                 dict(
                     role="user",
-                    content="仅剩最后一步工具调用，如在审图，请现在切回最佳无裁切机位并复查。",
-                )
-            )
-        if iteration == max_rounds - 1:
-            if on_limit:
-                on_limit()
-            messages.append(
-                dict(
-                    role="user",
-                    content=f"已达到本轮 {max_rounds} 步工具上限，请先切回最佳候选视角（如有）并基于已有观测总结。",
+                    content="检测到连续重复相同工具调用，请勿死循环，直接基于已有观测总结并结束本轮。",
                 )
             )

@@ -1056,19 +1056,6 @@ class TestBioCodex(unittest.TestCase):
             self.assertEqual(api.load_state(), (config, mode == "api"))
             self.assertFalse(api.vision_enabled())
 
-    def test_tool_rounds(self):
-        config = ("https://example.org", "mock", "")
-        self.assertEqual(api.tool_rounds(), 16)
-        for value, expected in [(2, 6), (21, 21), (99, 30), ("bad", 16)]:
-            api.save_settings(config, max_rounds=value)
-            api.select_engine("offline", "", True)
-            api.save_settings(config)
-            self.assertEqual(api.preferences()["max_rounds"], expected)
-            self.assertEqual(api.tool_rounds(), expected)
-        api.select_engine("codex", "", False, max_rounds=12)
-        api.save_settings(None)
-        self.assertEqual(api.tool_rounds(), 12)
-
     def test_preference_storage(self):
         config = ("https://example.org", "mock", "")
         api.save_settings(config, bio_prefs="色盲友好" * 100)
@@ -1366,18 +1353,13 @@ class TestWorkbench(unittest.TestCase):
         w.prompt.setPlainText("/结构解读")
         body = w.feed.toPlainText()
         self.addCleanup(setattr, w, "bio_prefs", "")
-        self.addCleanup(setattr, w, "max_rounds", 16)
-        self.addCleanup(api.save_settings, self.config, bio_prefs="", max_rounds=16)
+        self.addCleanup(api.save_settings, self.config, bio_prefs="")
 
         def select(dialog):
             self.assertEqual(dialog.windowTitle(), "Codex 生物助手设置")
             self.assertEqual(dialog.key.echoMode(), W.QLineEdit.Password)
+            self.assertFalse(hasattr(dialog, "max_rounds"))
             if target == "codex":
-                self.assertEqual(dialog.max_rounds.value(), 16)
-                self.assertEqual(dialog.max_rounds.minimum(), 6)
-                self.assertEqual(dialog.max_rounds.maximum(), 30)
-                self.assertEqual(dialog.max_rounds.suffix(), " 步")
-                dialog.max_rounds.setValue(23)
                 dialog.bio_prefs.setPlainText("蓝" * 301)
                 self.assertEqual(len(dialog.bio_prefs.toPlainText()), 300)
                 dialog.bio_prefs.setPlainText("蓝橙配色")
@@ -1400,8 +1382,6 @@ class TestWorkbench(unittest.TestCase):
             for target in ("codex", "offline", "api"):
                 w.settings()
                 self.assertEqual(w.engine, target)
-                self.assertEqual(api.tool_rounds(), 23)
-                self.assertEqual(w.max_rounds, 23)
                 self.assertEqual(api.engine_settings()[0], target)
                 self.assertEqual(w.feed.toPlainText(), body)
                 self.assertEqual(w.chat, [("设置前的会话", "保留回答")])
@@ -1730,32 +1710,30 @@ class TestWorkbench(unittest.TestCase):
             self.assertNotIn("note_1", c.get_names())
             self.assertEqual(w.state["sequence"]["B"]["63"], "T")
 
-    def test_agent_round_limit(self):
-        from studio import C
-
+    def test_agent_unbounded_and_loop_guard(self):
         w = self.window
-        step = [("inspect_structure_summary", {})]
-        self.addCleanup(setattr, w, "max_rounds", 16)
-        for limit in (16, 6):
-            w.max_rounds = limit
-            with AgentServer(*([step] * limit), "已达到上限", "复查完成") as server:
-                self.ask_agent(server)
-                self.wait_agent(lambda: not w.request)
-                self.assertEqual(len(server.requests), limit + 1)
-                self.assertIn("tools", server.requests[-2])
-                self.assertNotIn("tools", server.requests[-1])
-                self.assertIn(
-                    f"{limit} 步工具上限",
-                    server.requests[-1]["messages"][-1]["content"],
-                )
-                self.assertIn("ask:continue", w.feed.toHtml())
-                self.assertFalse(w.history)
-                w.feed.anchorClicked.emit(C.QUrl("ask:continue"))
-                self.wait_agent(lambda: not w.request)
-                self.assertIn(
-                    "最佳无裁切视角", server.requests[-1]["messages"][-1]["content"]
-                )
-                self.assertEqual(w.last_message, "复查完成")
+        # 20 distinct steps run smoothly without any artificial 6- or 16-step cap.
+        distinct = [
+            [("inspect_and_adjust_view", dict(turn_y=i + 1, capture_image=False))]
+            for i in range(20)
+        ]
+        with AgentServer(*distinct, "二十步连续调整完成") as server:
+            self.ask_agent(server)
+            self.wait_agent(lambda: not w.request)
+            self.assertEqual(len(server.requests), 21)
+            self.assertIn("tools", server.requests[-2])
+            self.assertEqual(w.last_message, "二十步连续调整完成")
+            w.undo()
+        # 3 identical consecutive calls trigger the dead-loop circuit breaker.
+        same = [("inspect_structure_summary", {})]
+        with AgentServer(same, same, same, "已跳出重复循环并总结") as server:
+            self.ask_agent(server)
+            self.wait_agent(lambda: not w.request)
+            self.assertEqual(len(server.requests), 4)
+            self.assertNotIn("tools", server.requests[-1])
+            self.assertIn("死循环", server.requests[-1]["messages"][-1]["content"])
+            self.assertEqual(w.last_message, "已跳出重复循环并总结")
+            self.assertFalse(w.history)
 
     def test_style_region_and_undo(self):
         w, c = self.window, self.cmd

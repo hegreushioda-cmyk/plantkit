@@ -172,14 +172,9 @@ class ModelRequest(C.QThread):
         self.history = parent.chat[:]
         self.vision = parent.vision
         self.bio_prefs = parent.bio_prefs
-        self.max_rounds = parent.max_rounds
-        self.hit_limit = False
         self.stop = threading.Event()
         self.error = self.answer = None
         self.dirty = False
-
-    def mark_limit(self):
-        self.hit_limit = True
 
     def invoke(self, name, args, payload):
         if self.stop.is_set():
@@ -212,8 +207,6 @@ class ModelRequest(C.QThread):
                 self.step_finished.emit,
                 self.token_delta.emit,
                 bio_prefs=self.bio_prefs,
-                max_rounds=self.max_rounds,
-                on_limit=self.mark_limit,
             )
         except InterruptedError:
             pass
@@ -337,17 +330,6 @@ class CodexSettingsDialog(W.QDialog):
         self.vision = vision = W.QCheckBox("允许发送画布预览截图供模型视觉审图与自动调视角")
         vision.setChecked(owner.vision)
         v.addWidget(vision)
-        limits = row()
-        v.addLayout(limits)
-        label(limits, "单轮最大工具步数", "field")
-        self.max_rounds = W.QSpinBox()
-        self.max_rounds.setRange(6, 30)
-        self.max_rounds.setSuffix(" 步")
-        self.max_rounds.setValue(owner.max_rounds)
-        self.max_rounds.setAccessibleName("单轮最大工具步数")
-        limits.addWidget(self.max_rounds)
-        label(limits, "适用于在线模型 Agent", "small")
-        limits.addStretch()
         label(v, "自定义生物绘图偏好", "field")
         self.bio_prefs = prefs = W.QPlainTextEdit()
         prefs.setPlaceholderText("可选：例如默认白底、色盲友好配色、残基采用三字母编号、图注附英文缩写…")
@@ -391,7 +373,6 @@ class CodexSettingsDialog(W.QDialog):
                         vision=vision.isChecked(),
                         codex_model=codex_model,
                         bio_prefs=style,
-                        max_rounds=self.max_rounds.value(),
                     )
                 else:
                     if mode == "codex":
@@ -400,14 +381,12 @@ class CodexSettingsDialog(W.QDialog):
                         codex_engine.command(codex_engine.workspace(), codex_model)
                     assistant_api.select_engine(
                         mode, codex_model, vision.isChecked(), bio_prefs=style,
-                        max_rounds=self.max_rounds.value(),
                     )
             except (ValueError, OSError) as err:
                 note.setText(str(err))
                 repaint_role(note, "error")
                 return
             owner.bio_prefs = style
-            owner.max_rounds = self.max_rounds.value()
             owner.config = proposed
             owner.engine, owner.codex_model = mode, codex_model
             owner.vision = vision.isChecked()
@@ -1086,7 +1065,6 @@ class Studio(W.QWidget):
         self.pending_saves = {}
         self.pending_step = False
         self.bio_prefs = assistant_api.drawing_preferences()
-        self.max_rounds = assistant_api.tool_rounds()
         self.bookmarks = {}
         self.first_atom = None
         self.menu = None
@@ -1705,10 +1683,6 @@ class Studio(W.QWidget):
             return
         if url.path() == "help":
             self.show_capabilities()
-        elif url.path() == "continue":
-            self.fill_prompt("请基于刚才的审图结论，切回或调整到最佳无裁切视角并做最终复查")
-            if self.engine != "offline" and not self.attachment:
-                self.submit()
         elif url.path() in ("0", "1", "2"):
             self.fill_prompt(self.examples[int(url.path())])
 
@@ -3912,12 +3886,6 @@ class Studio(W.QWidget):
             self.record_turn(request.answer)
             self.last_message, self.last_error = request.answer, False
             self.prompt.clear()
-        if request.hit_limit and not request.stop.is_set():
-            self.feed.append(
-                '<p style="margin:8px 0"><a style="color:#10654f;text-decoration:none" '
-                'href="ask:continue">↗ 继续完成画面调整</a></p>'
-            )
-            self.scroll_feed()
 
     @C.Slot()
     def end_request(self):

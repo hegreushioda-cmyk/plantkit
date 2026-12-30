@@ -162,9 +162,7 @@ class CapabilitiesDialog(W.QDialog):
         tools.setMenu(menu)
         footer.addWidget(tools)
         footer.addStretch()
-        line(
-            footer, f"在线模型 · 单轮最大工具步数：{owner.max_rounds} 步", "description"
-        )
+        line(footer, "点选残基后可直接提问 · Ctrl+Z 整轮撤销", "description")
 
     def choose(self, text):
         self.example = text
