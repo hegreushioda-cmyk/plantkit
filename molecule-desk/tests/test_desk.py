@@ -316,8 +316,12 @@ class TestActions(unittest.TestCase):
                 secret not in api.settings_path().read_text(encoding="utf-8")
             )
             self.assertTrue(api.load_settings() == config)
+            self.assertEqual(api.load_state(), (config, True))
+            api.save_settings(config, True, enabled=False)
+            self.assertEqual(api.load_state(), (config, False))
             api.save_settings(config, False)
             self.assertFalse(api.load_settings()[2])
+            self.assertEqual(api.load_state()[1], True)
             api.save_settings(None)
             self.assertFalse(api.settings_path().exists())
 

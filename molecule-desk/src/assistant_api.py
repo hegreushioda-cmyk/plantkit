@@ -156,7 +156,7 @@ def settings_path():
     return Path(os.environ["LOCALAPPDATA"]) / "PlantKit/MoleculeDesk/settings.json"
 
 
-def save_settings(config, remember_key=False):
+def save_settings(config, remember_key=False, enabled=True):
     import base64
 
     path = settings_path()
@@ -167,7 +167,7 @@ def save_settings(config, remember_key=False):
     endpoint(base)
     if key and (key in base or key in model):
         raise ValueError("请勿将密钥写入模型名称或地址。")
-    obj = dict(endpoint=base, model=model)
+    obj = dict(endpoint=base, model=model, enabled=bool(enabled))
     if remember_key and key:
         obj["protected"] = base64.b64encode(crypt(key.encode())).decode("ascii")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -176,19 +176,23 @@ def save_settings(config, remember_key=False):
     tmp.replace(path)
 
 
-def load_settings():
+def load_state():
     import base64
 
     try:
         obj = json.loads(settings_path().read_text(encoding="utf-8"))
         endpoint(obj["endpoint"])
-        if not isinstance(obj["model"], str):
-            return None
+        if not isinstance(obj["model"], str) or not obj["model"].strip():
+            return None, False
         key = (
             crypt(base64.b64decode(obj["protected"]), True).decode()
             if obj.get("protected")
             else ""
         )
-        return obj["endpoint"], obj["model"], key
+        return (obj["endpoint"], obj["model"], key), bool(obj.get("enabled", True))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None
+        return None, False
+
+
+def load_settings():
+    return load_state()[0]

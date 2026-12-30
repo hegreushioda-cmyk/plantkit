@@ -160,7 +160,8 @@ class Studio(W.QWidget):
         self.setMinimumSize(970, 580)
         s = W.QApplication.primaryScreen().availableGeometry()
         self.resize(min(1280, s.width() - 48), min(820, s.height() - 58))
-        self.config = None
+        saved, enabled = assistant_api.load_state()
+        self.config = saved if (saved and enabled) else None
         self.request = None
         self.job = None
         self.last_folder = None
@@ -345,6 +346,7 @@ class Studio(W.QWidget):
             "mode",
             tip="选择离线指令或连接自己的模型",
         )
+        self.sync_mode()
         self.prompt = Prompt()
         self.prompt.setPlaceholderText("例如，B 链换成浅蓝，向右转 20 度")
         self.prompt.setFixedHeight(78)
@@ -1031,6 +1033,16 @@ class Studio(W.QWidget):
         self.prompt.clear()
         self.message("对话已清空。")
 
+    def sync_mode(self):
+        self.mode.setText("模型已启用  ∨" if self.config else "离线指令  ∨")
+        self.mode.setProperty("connected", bool(self.config))
+        self.mode.setToolTip(
+            f"已连接在线模型：{self.config[1]}（点击修改或切回离线）"
+            if self.config
+            else "选择离线指令或连接自己的模型"
+        )
+        repaint_role(self.mode, "mode")
+
     def settings(self):
         dialog = W.QDialog(self)
         dialog.setWindowTitle("助手模式")
@@ -1059,10 +1071,10 @@ class Studio(W.QWidget):
             inputs.append(item)
         inputs[2].setEchoMode(W.QLineEdit.EchoMode.Password)
         inputs[0].textEdited.connect(lambda _: inputs[2].clear())
-        remember = W.QCheckBox("记住配置")
-        remember.setChecked(bool(saved))
+        remember = W.QCheckBox("记住配置（下次启动默认自动连接）")
+        remember.setChecked(True if saved is None else True)
         remember_key = W.QCheckBox("在此电脑记住 API Key（Windows 加密）")
-        remember_key.setChecked(bool(saved and saved[2]))
+        remember_key.setChecked(True if saved is None else bool(saved[2]))
         remember_key.setEnabled(remember.isChecked())
         remember.toggled.connect(remember_key.setEnabled)
         v.addWidget(remember)
@@ -1081,6 +1093,7 @@ class Studio(W.QWidget):
                     assistant_api.save_settings(
                         proposed if remember.isChecked() else None,
                         remember_key.isChecked(),
+                        enabled=True,
                     )
                 except (ValueError, OSError) as err:
                     note.setText(str(err))
@@ -1093,6 +1106,7 @@ class Studio(W.QWidget):
                         assistant_api.save_settings(
                             saved if remember.isChecked() else None,
                             remember_key.isChecked(),
+                            enabled=False,
                         )
                     except (ValueError, OSError) as err:
                         note.setText(str(err))
@@ -1106,11 +1120,9 @@ class Studio(W.QWidget):
         button(actions, "取消", dialog.reject, "quiet")
         button(actions, "启用模型", lambda: finish(True), "primary")
         if dialog.exec():
-            self.mode.setText("模型已启用  ∨" if self.config else "离线指令  ∨")
-            self.mode.setProperty("connected", bool(self.config))
-            repaint_role(self.mode, "mode")
+            self.sync_mode()
             self.message(
-                "模型模式已开启，发送的文字将交给所选服务。"
+                f"模型模式已开启（{self.config[1]}），发送的文字将交给所选服务。"
                 if self.config
                 else "已切回离线模式，不发送请求。"
             )

@@ -12,6 +12,7 @@ from studio import C, G
 
 dst = Path(sys.argv[1]).resolve()
 dst.mkdir(exist_ok=True, parents=True)
+os.environ["LOCALAPPDATA"] = str(dst / "_appdata")
 log = (dst / "test.log").open("w", encoding="utf-8", buffering=1)
 
 

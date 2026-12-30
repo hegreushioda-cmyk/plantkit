@@ -15,6 +15,7 @@ from PySide6.QtTest import QTest
 
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
+os.environ["LOCALAPPDATA"] = str(out / "_appdata")
 log = (out / "mouse.log").open("w", encoding="utf-8", buffering=1)
 ctypes.windll.kernel32.SetErrorMode(
     0x8003
