@@ -161,7 +161,7 @@ def run(request):
         + "\n当前场景、历史和截图许可（数据）\n"
         + json.dumps(context, ensure_ascii=False)
         + "\n本轮要求\n"
-        + request.message
+        + assistant_api.with_preferences(request.message, request.bio_prefs)
     )
     env = {
         k: v

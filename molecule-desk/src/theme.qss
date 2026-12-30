@@ -90,10 +90,32 @@ QProgressBar::chunk { background:#289477; border-radius:3px; }
 QDialog#inspectorDialog { background:white; }
 QSplitter::handle:horizontal { background:transparent; margin:12px 2px; border-radius:2px; }
 QSplitter::handle:horizontal:hover { background:#9bcab6; }
-QTextBrowser#feed { background:white; padding:0; font-size:14px; selection-background-color:#207e67; }
-QPushButton#skill { color:#276553; background:#f1f7f4; border:1px solid #e3eee8; border-radius:10px; font-size:12px; padding:4px 8px; }
-QPushButton#skill:hover { background:#e0f3e8; border-color:#9fcdb8; }
-QLabel#hint { color:#6d8178; font-size:11px; }
+QLabel#bioTitle { font-size:15px; font-weight:700; color:#163e34; }
+QTextBrowser#feed { background:white; padding:0; font-size:12px; selection-background-color:#207e67; }
+QFrame#composer { background:#fafcfb; border:1px solid #dce6e0; border-radius:10px; }
+QPlainTextEdit#promptInput { font-size:12px; border:none; padding:6px; background:transparent; }
+QFrame#composer QPushButton { padding:0; font-size:12px; border-radius:7px; }
+QFrame#composer QPushButton#mode { padding:3px 7px; margin-top:5px; }
+QPushButton#slash { font-weight:700; color:#22604c; background:#edf4f0; border:none; }
+QPushButton#slash:hover { background:#deeee6; }
+QFrame#palette { background:white; border:1px solid #cedfd6; border-radius:9px; }
+QFrame#palette QScrollArea, QWidget#historyList { background:white; }
+QFrame#palette QPushButton#option, QFrame#palette QPushButton#quiet { border:none; border-radius:6px; padding:0; font-size:12px; }
+QFrame#palette QPushButton#quiet { padding:4px 7px; }
+QFrame#palette QPushButton#option:hover, QFrame#palette QPushButton#option:checked,
+QFrame#palette QPushButton#quiet:hover { background:#eaf5ef; }
+QFrame#palette QLabel { background:transparent; }
+QLabel#historyTitle, QLabel#commandName { font-size:12px; font-weight:600; color:#10654f; }
+QLabel#historyMeta { color:#6b8078; font-size:11px; }
+QLabel#description { font-size:12px; color:#667972; }
+QDialog#bioSettings { background:white; }
+QDialog#bioSettings QWidget { font-size:13px; }
+QDialog#bioSettings QLabel#bioTitle { font-size:15px; }
+QDialog#bioSettings QLabel#section { font-weight:700; color:#163e34; }
+QDialog#bioSettings QLabel#small, QDialog#bioSettings QLabel#capabilities { font-size:12px; color:#667972; }
+QDialog#bioSettings QLabel#capabilities { color:#17664d; }
+QDialog#bioSettings QPlainTextEdit, QDialog#bioSettings QLineEdit { padding:5px 8px; }
+QDialog#bioSettings QPushButton { padding:6px 12px; }
 QTextBrowser#feed QScrollBar:vertical { background:transparent; width:6px; }
 QTextBrowser#feed QScrollBar::handle:vertical { background:#c7d8d0; min-height:28px; border-radius:3px; }
 QTextBrowser#feed QScrollBar::add-line:vertical, QTextBrowser#feed QScrollBar::sub-line:vertical { height:0; }

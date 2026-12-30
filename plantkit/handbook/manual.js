@@ -70,9 +70,9 @@ const PlantManual = ((catalog,book) => {
   function scriptLink(ch,label){
     return `<a download="overview.pml" href="data:text/plain;charset=utf-8,${encodeURIComponent(chapterScript(ch))}">${str(label)}</a>`;
   }
-  const moleculeDesk=out('https://github.com/hegreushioda-cmyk/plantkit/releases/download/moleculedesk-v0.7.0/PlantKit-MoleculeDesk-0.7.0-win-x64.zip','下载植研集分子绘图 0.7.0 .zip（Windows 免安装）');
-  const deskLicense='<aside class="hm-license"><strong>没有 License？</strong> Schrödinger 官网安装包需商业或教育许可证，无证使用带水印。植研集分子绘图 0.7.0 内置开源 PyMOL 3.2，永久免 License、无水印，含中文 AI 工作台与原版经典界面。支持搜植物基因名（如 BAK1、AT4G33430）直拉实验与 AlphaFold 结构。</aside>';
-  const deskRelease=out('https://github.com/hegreushioda-cmyk/plantkit/releases/tag/moleculedesk-v0.7.0','版本说明与校验值 ↗');
+  const moleculeDesk=out('https://github.com/hegreushioda-cmyk/plantkit/releases/download/moleculedesk-v0.7.1/PlantKit-MoleculeDesk-0.7.1-win-x64.zip','下载植研集分子绘图 0.7.1 .zip（Windows 免安装）');
+  const deskLicense='<aside class="hm-license"><strong>没有 License？</strong> Schrödinger 官网安装包需商业或教育许可证，无证使用带水印。植研集分子绘图 0.7.1 内置开源 PyMOL 3.2，永久免 License、无水印，含中文 AI 工作台与原版经典界面。支持搜植物基因名（如 BAK1、AT4G33430）直拉实验与 AlphaFold 结构。</aside>';
+  const deskRelease=out('https://github.com/hegreushioda-cmyk/plantkit/releases/tag/moleculedesk-v0.7.1','版本说明与校验值 ↗');
   function exampleLinks(p,walk=false){
     const demo=p.demo?out(p.demo[1],str(p.demo[0])+' ↗'):'';
     if(p.key==='openalex'||p.key==='paper/1'){

@@ -1056,6 +1056,33 @@ class TestBioCodex(unittest.TestCase):
             self.assertEqual(api.load_state(), (config, mode == "api"))
             self.assertFalse(api.vision_enabled())
 
+    def test_preference_storage(self):
+        config = ("https://example.org", "mock", "")
+        api.save_settings(config, bio_prefs="色盲友好" * 100)
+        self.assertEqual(len(api.drawing_preferences()), 300)
+        api.select_engine("offline", "", False)
+        api.save_settings(config)
+        self.assertEqual(api.drawing_preferences(), ("色盲友好" * 100)[:300])
+        api.save_settings(None, bio_prefs="白底")
+        self.assertIsNone(api.load_settings())
+        self.assertEqual(api.drawing_preferences(), "白底")
+
+    def test_recent_conversation_limits(self):
+        import conversations as history
+
+        history.path().parent.mkdir(parents=True, exist_ok=True)
+        history.path().write_text("bad data", encoding="utf8")
+        self.assertEqual(history.load(), [])
+        for i in range(31):
+            session = history.new("8WEC", str(i) * 80)
+            session["turns"].append(history.clean_turn(dict(user=str(i), payload="unused")))
+            history.save(session)
+        saved = history.load()
+        self.assertEqual(len(saved), 30)
+        self.assertEqual(len(saved[0]["title"]), 60)
+        self.assertEqual(saved[-1]["turns"][0]["user"], "1")
+        self.assertNotIn("unused", history.path().read_text(encoding="utf8"))
+
     def test_skill_bundle(self):
         import bio_skills as bio, codex_engine as ce
 
@@ -1147,6 +1174,7 @@ class TestBioCodex(unittest.TestCase):
             """import sys,json,time,os
 text=sys.stdin.buffer.read().decode()
 assert '资料标记' in text and '资料标记' not in str(sys.argv)
+assert '绘图偏好' in text and '三字母编号' in text and '三字母编号' not in str(sys.argv)
 assert 'PLANTKIT_MCP_SESSION' in os.environ
 print(json.dumps(dict(type="thread.started",thread_id="test")),flush=True)
 if '阻塞测试' in text: time.sleep(20)
@@ -1158,6 +1186,7 @@ print(json.dumps(dict(type="item.completed",item=dict(type="agent_message",text=
             context={},
             history=[],
             message="资料标记",
+            bio_prefs="三字母编号",
             vision=False,
             connection={},
             stop=threading.Event(),
@@ -1290,7 +1319,7 @@ class TestWorkbench(unittest.TestCase):
         self.assertEqual([r["id"] for r in replies], [0, 2, 3, 4, 5, 6, 7])
         items = {r["id"]: r["result"] for r in replies}
         self.assertEqual(items[0]["protocolVersion"], "2024-11-05")
-        self.assertEqual(items[0]["serverInfo"]["version"], "0.7.0")
+        self.assertEqual(items[0]["serverInfo"]["version"], "0.7.1")
         self.assertEqual(items[2], {})
         self.assertEqual(
             {t["name"]: t["inputSchema"] for t in items[3]["tools"]}, agent.SCHEMAS
@@ -1305,6 +1334,8 @@ class TestWorkbench(unittest.TestCase):
         self.assertTrue(image["data"].startswith("iVBOR"))
         self.assertTrue(items[7]["isError"])
         self.assertEqual(len(w.history), 1)
+        self.assertEqual(len(w.session["turns"]), 3)
+        self.assertIn("视觉审图", w.session["turns"][-1]["steps"][0]["text"])
         w.undo()
 
     def test_engine_selector(self):
@@ -1312,9 +1343,21 @@ class TestWorkbench(unittest.TestCase):
         from studio import W
 
         w = self.window
+        w.begin_turn("设置前的会话")
+        w.record_turn("保留回答")
         w.prompt.setPlainText("/结构解读")
+        body = w.feed.toPlainText()
+        self.addCleanup(setattr, w, "bio_prefs", "")
+        self.addCleanup(api.save_settings, self.config, bio_prefs="")
 
         def select(dialog):
+            self.assertEqual(dialog.windowTitle(), "Codex 生物助手设置")
+            self.assertEqual(dialog.key.echoMode(), W.QLineEdit.Password)
+            if target == "codex":
+                dialog.bio_prefs.setPlainText("蓝" * 301)
+                self.assertEqual(len(dialog.bio_prefs.toPlainText()), 300)
+                dialog.bio_prefs.setPlainText("蓝橙配色")
+            self.assertEqual(dialog.bio_prefs.toPlainText(), "蓝橙配色")
             selector = next(
                 combo
                 for combo in dialog.findChildren(W.QComboBox)
@@ -1334,6 +1377,10 @@ class TestWorkbench(unittest.TestCase):
                 w.settings()
                 self.assertEqual(w.engine, target)
                 self.assertEqual(api.engine_settings()[0], target)
+                self.assertEqual(w.feed.toPlainText(), body)
+                self.assertEqual(w.chat, [("设置前的会话", "保留回答")])
+                self.assertEqual(api.drawing_preferences(), "蓝橙配色")
+                self.assertEqual(w.bio_prefs, "蓝橙配色")
                 self.assertEqual(api.load_settings(), self.config)
                 self.assertEqual(w.prompt.toPlainText(), "/结构解读")
         self.assertEqual(w.config, self.config)
@@ -1346,6 +1393,16 @@ class TestWorkbench(unittest.TestCase):
         self.assertEqual(w.splitter.count(), 2)
         self.assertEqual(w.splitter.handleWidth(), 8)
         self.assertTrue(w.splitter.widget(1).isAncestorOf(w.feed))
+        self.assertFalse(hasattr(w, "mode"))
+        for btn, tip in zip(
+            (w.history_btn, w.new_chat_btn, w.settings_btn),
+            ("历史会话", "新建会话", "Codex 生物助手设置"),
+        ):
+            self.assertEqual(btn.toolTip(), tip)
+            self.assertEqual(btn.size(), C.QSize(28, 28))
+            self.assertFalse(btn.text())
+        self.assertEqual(w.feed.font().pixelSize(), 12)
+        self.assertTrue(w.composer.isAncestorOf(w.prompt))
         self.assertTrue(w.inspector.isAncestorOf(w.tabs))
         self.assertFalse(w.inspector.isModal())
         w.inspector.setWindowOpacity(0)
@@ -1361,9 +1418,128 @@ class TestWorkbench(unittest.TestCase):
         self.assertTrue(w.prompt.toPlainText().startswith("/结构解读"))
         w.clear_chat()
 
+    def test_skill_palette(self):
+        from studio import W, Qt
+        from PySide6.QtTest import QTest
+
+        w = self.window
+        W.QApplication.setActiveWindow(w)
+        w.prompt.setFocus()
+        p = w.skill_palette
+        QTest.keyClick(w.prompt, Qt.Key_Slash)
+        self.assertTrue(p.isVisible())
+        self.assertEqual(len(p.matches), 5)
+        QTest.keyClick(w.prompt, Qt.Key_Down)
+        QTest.keyClick(w.prompt, Qt.Key_Return)
+        self.assertEqual(w.prompt.toPlainText(), "/结合面 ")
+        self.assertIsNone(w.request)
+        w.prompt.setPlainText("/氢键")
+        self.assertEqual(p.matches, ["/结合面"])
+        w.prompt.setPlainText("/点")
+        QTest.keyClick(w.prompt, Qt.Key_Tab)
+        self.assertEqual(w.prompt.toPlainText(), "/点突变 ")
+        w.prompt.setPlainText("/结合")
+        self.assertEqual(p.matches, ["/结合面"])
+        QTest.keyClick(w.prompt, Qt.Key_Escape)
+        self.assertFalse(p.isVisible())
+        w.prompt.setPlainText("/没有匹配项")
+        self.assertFalse(p.isVisible())
+        w.prompt.setPlainText("保留草稿")
+        QTest.mouseClick(w.slash_btn, Qt.LeftButton)
+        self.assertTrue(p.isVisible())
+        self.assertEqual(len(p.matches), 5)
+        QTest.mouseClick(p.rows["/顶刊插画"], Qt.LeftButton)
+        self.assertTrue(w.prompt.hasFocus())
+        self.assertEqual(w.prompt.toPlainText(), "/顶刊插画 保留草稿")
+        self.assertFalse(p.isVisible())
+        w.prompt.setPlainText("/点 ")
+        self.assertFalse(p.isVisible())
+        w.prompt.setPlainText("/")
+        w.feed.setFocus()
+        self.assertFalse(p.isVisible())
+        self.assertIsNone(w.request)
+
+    def test_history_retries_and_mcp_error(self):
+        import conversations
+
+        w = self.window
+        ticket = dict(name="inspect_structure_summary", args={}, payload=None,
+                      turn=None, ready=threading.Event())
+        with (
+            mock.patch.object(agent, "execute", side_effect=ValueError("工具未完成")),
+            mock.patch.object(conversations, "save", side_effect=OSError),
+        ):
+            w.perform_tool(ticket)
+            self.assertTrue(ticket["ready"].is_set())
+            self.assertTrue(w.pending_saves)
+            w.clear_chat()
+        w.show_history()
+        self.addCleanup(w.history_popup.hide)
+        self.assertFalse(w.pending_saves)
+        latest = conversations.load()[0]
+        self.assertEqual(latest["turns"][0]["error"], "工具未完成")
+        w.restore_chat(latest)
+        self.assertIn("工具未完成", w.feed.toPlainText())
+        self.assertFalse(w.chat)
+
+    def test_conversation_history(self):
+        from studio import W
+        import conversations
+
+        w = self.window
+        conversations.write([])
+        w.attachment = ("参考.txt", "仅当轮资料")
+        with AgentServer(
+            [("inspect_structure_summary", {})], "## 结果\n**首轮**", "第二轮", "继续"
+        ) as server:
+            for q in ("/结构解读 当前结构", "补充说明"):
+                self.ask_agent(server, q)
+                self.wait_agent(lambda: not w.request)
+            saved = conversations.load()[0]
+            self.assertEqual(len(saved["turns"]), 2)
+            self.assertTrue(saved["turns"][0]["steps"])
+            self.assertNotIn("仅当轮资料", conversations.path().read_text(encoding="utf8"))
+            w.new_chat_btn.click()
+            self.assertTrue(w.fresh)
+            self.assertFalse(w.chat)
+            w.history_btn.click()
+            popup = w.history_popup
+            self.addCleanup(popup.hide)
+            popup.scroll.widget().findChild(W.QPushButton, "option").click()
+            self.assertFalse(popup.isVisible())
+            self.assertIn("参考.txt", w.feed.toPlainText())
+            self.assertIn("首轮", w.feed.toPlainText())
+            self.assertNotIn("**", w.feed.toPlainText())
+            self.assertIn("✓", w.feed.toPlainText())
+            self.assertEqual(len(w.chat), 2)
+            self.ask_agent(server, "恢复之后")
+            self.wait_agent(lambda: not w.request)
+            self.assertIn("第二轮", str(server.requests[-1]["messages"]))
+            self.assertEqual(conversations.load()[0]["id"], saved["id"])
+            self.assertEqual(len(conversations.load()[0]["turns"]), 3)
+        w.open_file(SAMPLE)
+        self.assertIsNone(w.session)
+        w.engine = "offline"
+        self.addCleanup(setattr, w, "engine", "api")
+        for text in ("黑色背景", "/点突变"):
+            w.prompt.setPlainText(text)
+            w.submit()
+        sessions = conversations.load()
+        self.assertTrue(sessions[0]["turns"][0]["assistant"])
+        self.assertTrue(sessions[0]["turns"][1]["error"])
+        self.assertEqual(len(sessions), 2)
+        w.history_btn.click()
+        popup.scroll.widget().findChild(W.QPushButton, "quiet").click()
+        self.assertEqual(len(conversations.load()), 1)
+        popup.clear_btn.click()
+        self.assertFalse(conversations.load())
+        self.assertTrue(w.fresh)
+
     def test_bio_context_single_turn(self):
         w = self.window
         w.attachment = ("test.txt", "上下文标记")
+        w.bio_prefs = "残基三字母编号"
+        self.addCleanup(setattr, w, "bio_prefs", "")
         with AgentServer(
             "## 结构解读\n|链|数目|\n|---|---|\n|A|1|", "下一轮"
         ) as server:
@@ -1371,6 +1547,8 @@ class TestWorkbench(unittest.TestCase):
             self.wait_agent(lambda: not w.request)
             msg = server.requests[0]["messages"][-1]["content"]
             self.assertIn("上下文标记", msg)
+            self.assertIn("残基三字母编号", msg)
+            self.assertNotIn("残基三字母编号", server.requests[0]["messages"][0]["content"])
             self.assertIn("inspect_structure_summary", msg)
             self.assertNotIn("##", w.feed.toPlainText())
             self.assertIsNone(w.attachment)
@@ -1580,7 +1758,19 @@ class TestWorkbench(unittest.TestCase):
             self.addCleanup(w.setMinimumSize, 970, 580)
             QTest.qWait(200)
         before = c.get_view()
-        answer = "**4 Å 内有 45 个接触残基**\nC 链有 11 个残基参与接触，A 链有 31 个，B 链有 3 个。\n**代表性极性接触**\n- C 链 Ser5 ↔ A 链 Asp246　2.68 Å\n- C 链 Gly12 ↔ B 链 Val54　2.78 Å\n青色虚线标出候选接触。仅凭这些距离无法判断结合亲和力。"
+        answer = (
+            "## 8WEC · 结合界面\n"
+            "在 **4 Å** 范围内，共有 **45 个接触残基**。C 链贡献 11 个，A 链 31 个，B 链 3 个。\n"
+            "## 代表性极性接触\n"
+            "| C 链 · SCOOP12 | 受体侧原子 | 距离 |\n"
+            "|---|---|---|\n"
+            "| Ser7 · OG | A · Ser292 · OG | 2.40 Å |\n"
+            "| Ser5 · OG | A · Asp246 · OD1 | 2.68 Å |\n"
+            "| Gly12 · O | B · Val54 · N | 2.78 Å |\n"
+            "## 如何解读\n"
+            "小肽主要与 **MIK2（A 链）** 接触，末端也靠近 BAK1（B 链）。青色虚线标出候选极性接触。\n"
+            "距离筛选不能确证氢键，也不能据此判断结合亲和力。"
+        )
         with (
             AgentServer(
                 [("analyze_interface", dict(target_a="C", target_b="A,B"))],
