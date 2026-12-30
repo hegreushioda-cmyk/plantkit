@@ -83,6 +83,13 @@ test('preferences retain an exploration slot outside the dominant direction',()=
   assert.equal(ranked.at(-1).item.directions[0],adjacent);
 });
 
+test('fresh collection can link a paper to a PDB ID before it has a release date',()=>{
+  const paper={...snapshot.papers.find(item=>item.doi==='10.1126/science.aei5238'),pdbEntries:[{pdbId:'47TP'}]};
+  const {items}=N.build([paper],{},digests);
+  assert(items.has('paper:'+paper.doi));
+  assert(!items.has('pdb:47TP'));
+});
+
 test('public news data stay flat and both delivery files are byte-identical within budget',()=>{
   const html=read('../dist/index.html');
   assert(Buffer.byteLength(html)<=2.2*1024*1024);

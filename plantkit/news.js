@@ -63,6 +63,7 @@
       };
       if(dayPattern.test(date)&&url&&status!=='撤稿'&&!(record.source==='PDB'&&!record.pmid&&!record.doi))papers.set(key,paper);
       for(const entry of (record.pdbEntries||[])){
+        if(!dayPattern.test(entry.releaseDate))continue;
         const label=editorial.structures?.[entry.pdbId]||editorial.structures?.[record.pdbEntries[0].pdbId];
         const item=structure(entry,paper,label);
         if(!papers.has(key))item.paper=undefined;
@@ -71,6 +72,7 @@
     }
     for(const entry of snapshot.structures||[]){
       const item=structure(entry,papers.get(entry.doi),{title:entry.title,...editorial.structures?.[entry.pdbId||entry.code]});
+      if(!dayPattern.test(item.date||item.modelDate))continue;
       structures.set(item.code,item);
     }
     const clusters=(editorial.clusters||[]).flatMap(spec=>{
