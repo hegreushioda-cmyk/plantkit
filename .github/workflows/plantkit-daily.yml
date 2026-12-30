@@ -67,6 +67,18 @@ jobs:
           fi
           node pipeline/collect.mjs --days "$DAYS" --profile ci
 
+      - name: Collect multi-source research news and calendar
+        env:
+          INPUT_DAYS: ${{ inputs.days }}
+        run: |
+          set -euo pipefail
+          DAYS="${INPUT_DAYS:-30}"
+          if ! [[ "$DAYS" =~ ^([1-9]|[1-8][0-9]|90)$ ]]; then
+            echo "::warning::Invalid days input, defaulting to 30."
+            DAYS=30
+          fi
+          node pipeline/news/collect.mjs --days "$DAYS" --profile ci
+
       - name: Optional AI digest analysis (Mode A skip / Mode B generate)
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -89,8 +101,10 @@ jobs:
               echo "Mode B active: abstract digest enabled (limit=${LIMIT})."
               DIGEST_LIMIT="$LIMIT" node pipeline/analyze.mjs || echo "::warning::Using previously validated digests after transient provider error."
             fi
+            node pipeline/news/agent.mjs --mode auto || { echo "::warning::News agent Mode B failed, running Mode A fallback."; node pipeline/news/agent.mjs --mode a; }
           else
             echo "Mode A active (zero-cost): AI skipped. Using cached digests and rule-based screening."
+            node pipeline/news/agent.mjs --mode a
           fi
 
       - name: Build single-file site and run verification tests

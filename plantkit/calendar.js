@@ -23,7 +23,7 @@
     const deadline=isDeadline(event);
     if(expired(event,now))return deadline?'已截止':'已结束';
     const today=dayAt(now,event.precision==='day'?event.zone:beijing);
-    const days=ordinal(displayDay(event))-ordinal(today);
+    const days=ordinal(displayDay(event,deadline?endOf(event):event.start))-ordinal(today);
     if(days<0||days===0&&!deadline&&event.precision==='instant'&&now>=Date.parse(event.start))return '进行中';
     if(days===0)return deadline?'今日截止':'今日开始';
     return '剩 '+days+' 天';

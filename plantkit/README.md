@@ -2,6 +2,12 @@
 
 [打开植研集](https://hegreushioda-cmyk.github.io/plantkit/)，在这里追新论文、查蛋白结构、记文献笔记。也可双击本地构建的 `dist/index.html`。页面筛选、收藏、研究笔记和工具手册可离线使用，实时检索、数据库查询与外部教程需要联网。
 
+- `#portal` 查看今日头条、荐读、同行追踪、学术日历和结构速递。
+- `#morning` 按刊期浏览科研早报，可导出 Markdown。
+- `#news` 按分类、专题、研究方向和来源浏览全部已收录资讯，并查看数据源状态。
+- `#subscriptions` 设置方向、关键词、期刊、五维荐读权重和关注对象，设置保存在本机。
+- `#home` 打开原有科研工作台，继续使用文献筛选、全文速读和组会提纲。
+
 ## 科研工具手册
 
 从工作台的「查手册」或工具库的「手册目录」进入全册。点工具名称、界面缩略图或「看图解」进入对应章节。章号与目录、打印版一致。官网、下载页、站内工具和收藏有独立按钮。自定义工具保留原来的网址入口。
@@ -74,9 +80,13 @@ AI 中文速读仅依据原始摘要，含题名翻译、方法、结论、局�
 
 ```sh
 node pipeline/collect.mjs --days 30 --profile ci
+node pipeline/news/collect.mjs --days 30 --profile ci
+node pipeline/news/agent.mjs --mode a
 node build.mjs
 PLANTKIT_ALLOW_PARTIAL_DIGESTS=1 node --test tests/*.test.mjs
 ```
+
+`pipeline/news/collect.mjs` 从期刊、预印本平台、数据库、科研机构、学会及软件发布渠道收录资讯与日历，更新 `data/news-snapshot.json`，保留来源健康状态和最近成功时间。`pipeline/news/agent.mjs` 依据两份公开快照合并专题和版本线索，更新 `data/news-digests.json`。Mode A 依据规则与公开来源生成速览，缺证据时标为待核实。每日任务启用模型分析后使用 `--mode auto`，模型调用失败时使用可复用的解读或规则速览。构建时按预算选入滚动资讯，专题保留可回查的来源。
 
 在 `--profile ci` 下，可通过环境变量 `OPENALEX_API_KEY` 让主检索、引用追踪和摘要补全使用账号额度。不设置时匿名访问。浏览器不读取此密钥。GitHub Actions 的配置见[部署指南](GITHUB_PAGES_SETUP.md)。
 

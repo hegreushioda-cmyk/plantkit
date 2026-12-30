@@ -1,7 +1,7 @@
 (() => {
   const N=PlantNews,C=PlantCalendar,S=PlantSubscriptions;
   const wireTabs=['全部','科研进展','同行动态','AI 科研','学术机会'];
-  const directions=[['','全部方向'],...S.directions];
+  const directions=[['','全部方向'],...S.directions.map(direction=>[direction,direction])];
   const structures=[['all','全部'],['exp','实验结构'],['pred','预测模型']];
   const divider='<div class="mp-vrule" aria-hidden="true"></div>';
   const today=()=>C.dayAt(Date.now());
@@ -12,34 +12,59 @@
   const msg=label=>'<p class="mp-empty">'+label+'</p>';
   const urgent=value=>/今日|剩 [1-3] 天/.test(value);
   const hasMeeting=item=>frontier.getCompareSelection().some(r=>PlantDiscovery.identity(r)===PlantDiscovery.identity(item.record));
-  function headline(item){
-    const model=N.catalog();
-    const tabs=model.clusters.map(cluster=>`<button type="button" class="mp-cluster-num" data-mp-cluster="${esc(cluster.id)}"
+  const clusterPlaceholder=/已收录\s*\d+\s*条来源记录[\s\S]*(?:共同)?结论待核实|^适合对照论文、来源记录与结构证据的对应关系/;
+  const chinese=/[\u3400-\u9fff]/;
+  const evidencePlaceholder=/(?:原始资料|公告)要点[（(]原文[）)]|来源仅提供题录|摘要未收录|^(?:研究结果与证据细节待核实|值得关注|便于追踪来源及后续更新)[。\s]*$/;
+  const researchPaper=paper=>paper.kind==='paper'&&!['期刊更正','撤稿','关注声明'].includes(paper.status);
+  function isCompleteLeadCluster(cluster){
+    return cluster.papers.filter(researchPaper).length>=2&&cluster.structures.length>=1&&
+      !!cluster.title?.trim()&&!/^关联研究/.test(cluster.title.trim())&&
+      [cluster.summary,cluster.why].every(text=>text?.trim()&&!clusterPlaceholder.test(text));
+  }
+  function leadClusters(model){
+    const verified=cluster=>Number(cluster.curated===true||cluster.mode==='curated');
+    return model.clusters.filter(isCompleteLeadCluster).sort((a,b)=>verified(b)-verified(a)||byDate(a,b)).slice(0,6);
+  }
+  function isCompleteEssentialRead(paper){
+    const title=paper.title?.trim()||'';
+    const prefixed=title.match(/^(?:正式发表|预印本|发表状态待核对|编辑评论|期刊更正)\s*[·•]\s*[^｜|]+[｜|]\s*(.+)$/s);
+    return paper.kind==='paper'&&['正式发表','预印本'].includes(paper.status)&&
+      chinese.test(title)&&!(prefixed&&!chinese.test(prefixed[1]))&&!!N.englishTitle(paper)&&
+      !!paper.record?.authorString?.trim()&&!!paper.affiliation?.trim()&&
+      (paper.analysis?.mode==='curated'||paper.digest||paper.analysis?.mode==='b')&&
+      [paper.summary,paper.why].every(text=>text?.trim()&&chinese.test(text)&&!evidencePlaceholder.test(text));
+  }
+  function headline(item,clusters){
+    const tabs=clusters.map(cluster=>`<button type="button" class="mp-cluster-num" data-mp-cluster="${esc(cluster.id)}"
       aria-pressed="${item.id===cluster.id}" title="${esc(cluster.title)}">${esc(cluster.short)}</button>`).join('');
+    const plate=item.plate||item.structures[0];
     return `<div class="mp-lead-bar"><span class="mp-lead-tag">${icon('layers')}今日头条</span>
       <div class="mp-cluster-switcher" role="group" aria-label="切换头条专题">${tabs}</div></div>
       <article class="mp-lead-card">
         <figure class="mp-lead-media">
-          <button type="button" class="mp-lead-figure-btn" data-mp-detail="${esc(item.plate.id)}" aria-label="查看 ${esc(item.plate.code)} 结构">
-            ${N.plate(item.plate)}
-          </button>
-          <figcaption class="mp-lead-figcap"><code>${esc(item.plate.code)}</code>
-            RCSB PDB 组装体 · 离线视图为 Cα 骨架投影</figcaption>
+          ${plate.external?N.out(plate.url,'查看 '+plate.code+' 结构'):
+            `<button type="button" class="mp-lead-figure-btn" data-mp-detail="${esc(plate.id)}" aria-label="查看 ${esc(plate.code)} 结构">
+              ${N.plate(plate)}</button>`}
+          <figcaption class="mp-lead-figcap"><code>${esc(plate.code)}</code>
+            ${item.plate?'PDBe / RCSB PDB 生物组装体 · 离线视图为 Cα 骨架投影':esc(plate.source)}</figcaption>
         </figure>
         <div class="mp-lead-body">${N.meta(item)}
           <h2 class="mp-lead-title">${detail(item.title,item,'mp-lead-title-link')}</h2>
           <p class="mp-lead-summary">${esc(item.summary)}</p>
           <p class="mp-why-watch"><strong>为什么值得关注</strong> ${esc(item.why)}</p>
-          ${N.linked(item)}
+          ${N.linked(item,4)}
           <div class="mp-lead-foot"><div class="mp-action-links">
-            ${N.out(item.url,'阅读原文','mp-action-solid')}${detail('专题详情',item,'mp-text-action')}${read(item.lead)}
+            ${N.out(item.url,'阅读原文','mp-action-solid')}${detail('专题详情',item,'mp-text-action')}
+            ${item.lead.kind==='paper'&&!item.lead.external?read(item.lead):''}
           </div>${N.pin(item)}</div>
         </div>
       </article>`;
   }
   function wireItems(model,category,now=Date.now()){
-    const papers=model.papers.filter(item=>item.digest||item.why).filter(item=>item.date<=C.dayAt(now));
-    const research=[...model.clusters,...papers].sort(byDate);
+    const cutoff=C.dayAt(now);
+    const papers=model.papers.filter(item=>item.date<=cutoff&&(item.digest||item.why||item.priority>=3));
+    const stories=model.stories.filter(item=>item.category==='科研进展');
+    const research=[...model.clusters,...papers,...stories].sort(byDate);
     const peers=model.stories.filter(item=>item.category==='同行动态').sort(byDate);
     const tools=[...model.tools].sort(byDate);
     const upcoming=C.upcoming(model.events.map(item=>item.event),'all',()=>false,now);
@@ -47,33 +72,32 @@
       ...model.stories.filter(item=>item.category==='学术机会')];
     const pools=[research,peers,tools,calendar];
     if(category!=='全部')return (pools[wireTabs.indexOf(category)-1]||[]).slice(0,8);
-    const leadIds=new Set(model.clusters.map(item=>item.lead.id));
+    const leadIds=new Set(leadClusters(model).map(item=>item.lead.id));
     const mix=[research.filter(item=>!leadIds.has(item.id)),peers,tools,calendar];
     return [0,1].flatMap(index=>mix.map(pool=>pool[index]).filter(Boolean)).slice(0,8);
   }
   const wireItem=item=>`<article class="mp-wire-item">
     <div class="mp-wire-meta"><span class="mp-cat-dot ${({'同行动态':'is-peer','AI 科研':'is-ai','学术机会':'is-opp'})[item.category]||''}"></span>
-      <span class="mp-wire-cat">${esc(item.source)}</span><time class="mp-wire-date">${esc(item.date)}</time></div>
+    <span class="mp-wire-cat" title="${esc(item.source)}">${esc(N.sourceLabel(item))}</span><time class="mp-wire-date">${esc(item.date)}</time></div>
     ${detail(item.title,item,'mp-wire-title')}${N.pin(item,'mp-wire-save',false)}</article>`;
   function recommended(direction='',limit=5,cutoff=today()){
     const model=N.catalog();
-    const pool=model.papers.filter(item=>item.date<=cutoff&&item.summary&&item.why&&
-      ['正式发表','预印本'].includes(item.status)&&(!direction||item.directions.includes(direction)));
-    const attributed=pool.filter(item=>item.affiliation&&item.record.authorString);
-    return N.recommend(attributed.length>=limit?attributed:pool,{direction,limit,now:Date.parse(cutoff+'T15:59:59Z')});
+    const pool=model.papers.filter(item=>item.date<=cutoff&&isCompleteEssentialRead(item));
+    return N.recommend(pool,{direction,limit,now:Date.parse(cutoff+'T15:59:59Z')});
   }
   function readRow({item,reason,explore},index){
     const related=N.catalog().structures.find(plate=>plate.paper===item.id&&plate.evidence==='exp');
     const inMeeting=hasMeeting(item);
+    const en=N.englishTitle(item);
     return `<article class="mp-read-item">
       <div class="mp-read-rank"><span class="mp-read-num">${String(index+1).padStart(2,'0')}</span>
         <span class="mp-read-kind ${item.status==='预印本'?'is-preprint':''}">${esc(item.status)}</span></div>
       <div class="mp-read-main">${N.meta(item)}
         <h3 class="mp-read-zh">${detail(item.title,item,'mp-read-title-btn')}</h3>
-        ${item.en!==item.title?`<p class="mp-read-en">${esc(item.en)}</p>`:''}
-        <p class="mp-read-authors">${esc([item.record.authorString,item.affiliation||'作者机构见原文'].filter(Boolean).join(' · '))}</p>
+        ${en?`<p class="mp-read-en">${esc(en)}</p>`:''}
+        <p class="mp-read-authors">${esc([item.record.authorString,item.affiliation].join(' · '))}</p>
         <p class="mp-direction-label">${esc(item.directions.join(' · '))}</p>
-        <div class="mp-read-grid"><div class="mp-read-col"><strong>核心发现</strong><p>${esc(item.summary)}</p></div>
+        <div class="mp-read-grid"><div class="mp-read-col"><strong>速览</strong><p>${esc(item.summary)}</p></div>
           <div class="mp-read-col"><strong>推荐理由</strong><p>${esc(item.why)}</p>
             ${reason||explore?`<small>${esc(explore?'跨方向探索':reason)}</small>`:''}</div></div>
       </div>
@@ -88,9 +112,28 @@
   }
   function peers(selected){
     const model=N.catalog();
-    const matching=[...model.stories,...model.papers,...model.events].sort(byDate).flatMap(item=>
-      N.peerMatches(item).filter(match=>!selected||S.entityKey(match.entity)===selected).slice(0,1).map(match=>({item,...match})));
-    return matching.slice(0,6).map(({item,entity,reason})=>`<article class="mp-peer-item">
+    const buckets=new Map(S.following().map(entity=>[S.entityKey(entity),[]]));
+    for(const item of [...model.stories,...model.papers,...model.events,...model.structures,...model.tools].sort(byDate)){
+      for(const match of N.peerMatches(item)){
+        buckets.get(S.entityKey(match.entity))?.push({item,...match});
+      }
+    }
+    const pools=selected?[buckets.get(selected)||[]]:[...buckets.values()];
+    const verified=match=>Number(match?.reason.includes('ORCID')||false);
+    for(const pool of pools)pool.sort((a,b)=>verified(b)-verified(a));
+    pools.sort((a,b)=>verified(b[0])-verified(a[0]));
+    const matching=[], used=new Set();
+    while(matching.length<6&&pools.some(pool=>pool.length)){
+      for(const pool of pools){
+        while(pool.length&&used.has(pool[0].item.id))pool.shift();
+        if(!pool.length)continue;
+        const match=pool.shift();
+        matching.push(match);
+        used.add(match.item.id);
+        if(matching.length===6)break;
+      }
+    }
+    return matching.map(({item,entity,reason})=>`<article class="mp-peer-item">
       <div class="mp-peer-top"><b class="mp-peer-entity">${esc(entity.name)}</b><span class="mp-verify-tag">${icon('check')}${esc(reason)}</span></div>
       ${detail(item.title,item,'mp-peer-title')}${N.meta(item)}
       ${item.summary?`<p class="mp-peer-desc">${esc(item.summary)}</p>`:''}
@@ -136,7 +179,7 @@
       <div class="mp-tool-head"><span class="mp-tool-brand"><i class="mp-tool-mark">${window.toolMarks[item.mark]||icon('lab')}</i>${esc(item.tool)}</span>
         <code class="mp-tool-ver">${esc(item.version)}</code></div>
       ${detail(item.title,item,'mp-tool-title')}
-      <div class="mp-tool-points"><div><strong>更新内容</strong> ${esc(item.summary)}</div>
+      <div class="mp-tool-points"><div><strong>更新内容</strong> ${esc(item.sourceSummary||item.summary)}</div>
         <div class="is-impact"><strong>实际影响</strong> ${esc(item.impact)}</div></div>
       <div class="mp-tool-foot"><time>${esc(item.date)}</time>${N.out(item.url,'官方发布')}${N.guide(item)}</div>
     </article>`;
@@ -146,7 +189,7 @@
     portalRoot=root;portalState=state;
     const model=N.catalog();
     const date=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyle:'full'}).format(Date.now());
-    const pending=N.sourceRows().some(s=>s.state==='partial'||s.state==='failed');
+    const pending=N.sourceRows().some(s=>['partial','failed','stale'].includes(s.state));
     const prefs=S.preferences();
     root.innerHTML=`<header class="mp-masthead">
       <div class="mp-mast-left"><span class="mp-mast-kicker">植研集</span><h1 class="mp-mast-title">植物科学科研门户</h1>
@@ -173,10 +216,10 @@
     updateLead();updateWire();updateReads();updatePeers();updateCalendar();updateStructures();
   }
   function updateLead(){
-    const {clusters}=N.catalog();
+    const clusters=leadClusters(N.catalog());
     const item=clusters.find(x=>x.id===portalState.cluster)||
-      N.recommend(clusters,{direction:portalState.focus,limit:1,explore:false})[0]?.item||clusters[0];
-    $('.mp-lead',portalRoot).innerHTML=item?headline(item):msg('当前快照没有可用专题。');
+      (portalState.focus&&N.recommend(clusters,{direction:portalState.focus,limit:1,explore:false})[0]?.item)||clusters[0];
+    $('.mp-lead',portalRoot).innerHTML=item?headline(item,clusters):msg('当前快照暂无证据完整的头条专题。');
   }
   function updateWire(){
     const selected=portalState.wire||'全部',items=wireItems(N.catalog(),selected);
@@ -188,7 +231,7 @@
     $('#mpReads',portalRoot).innerHTML=section('今日荐读','book',
       '<button type="button" class="mp-action-outline" data-mp-meeting-export> '+icon('download')+'组会提纲 .md</button>')+
       N.tabs(directions,focus,'focus','mp-read-tabs')+
-      '<div class="mp-reads-list">'+(list.map(readRow).join('')||msg('该方向暂未收录带解读的论文。'))+'</div>';
+      '<div class="mp-reads-list">'+(list.map(readRow).join('')||msg('该方向暂未收录资料完整的双语荐读。'))+'</div>';
     syncMeeting();
   }
   function updatePeers(){
@@ -196,7 +239,7 @@
     const entries=following.map(entity=>[S.entityKey(entity),entity.name]);
     $('#mpPeers',portalRoot).innerHTML=section('同行课题组追踪','people',N.route('subscriptions','关注管理','mp-more-link','arrow'))+
       N.tabs([['','全部'],...entries],selected,'peer')+
-      '<p class="mp-peer-note">'+icon('info')+'身份匹配优先使用 ORCID，并核对姓名与机构。'+
+      '<p class="mp-peer-note">'+icon('info')+'身份匹配优先核对 ORCID、姓名和机构。方向和关键词按条目内容匹配。'+
       '</p><div class="mp-peer-list">'+peers(selected)+'</div>';
   }
   function updateCalendar(){
@@ -225,45 +268,111 @@
     const download=$('[data-mp-meeting-export]');
     if(download)download.disabled=!frontier.getCompareSelection().length;
   }
-  function mountEdition(root,state){
-    const model=N.catalog(), available=[today(),newsData.snapshot.checked,...model.papers.filter(item=>item.digest&&item.date<=today())
+  function buildEditionView(state,now=Date.now()){
+    const currentDay=C.dayAt(now);
+    const model=N.catalog(), briefing=newsData.digests.briefing;
+    const isExpired=item=>{
+      const event=(item.kind==='calendar'&&model.items.get(item.id)?.event)||item.event;
+      return event?C.expired(event,now):item.kind==='calendar'&&item.date<currentDay;
+    };
+    const hasBriefing=Array.isArray(briefing?.itemIds)||Array.isArray(briefing?.sections);
+    const available=[currentDay,briefing?.date,newsData.snapshot.checked,...model.papers.filter(item=>item.digest&&item.date<=currentDay)
       .sort(byDate).slice(0,20).map(x=>x.date)];
-    const dates=[...new Set(available.filter(date=>date<=today()))].sort().reverse().slice(0,9);
-    const date=dates.includes(state.editionDate)?state.editionDate:dates[0];
+    const recent=[...new Set(available.filter(date=>date<=currentDay))].sort().reverse().slice(0,9);
+    const dates=briefing?.date<=currentDay&&!recent.includes(briefing.date)?[...recent,briefing.date]:recent;
+    const date=dates.includes(state.editionDate)?state.editionDate:hasBriefing&&dates.includes(briefing.date)?briefing.date:dates[0];
     const expanded=state.editionMode==='detail';
-    const cluster=[...model.clusters].sort(byDate).find(item=>item.date<=date);
-    const reads=recommended('',expanded?5:3,date);
-    const events=C.upcoming(model.events.map(item=>item.event),'all',()=>false,Date.parse(date+'T04:00:00Z')).slice(0,3)
-      .map(event=>model.items.get(event.id));
-    const tools=[...model.tools].sort(byDate).filter(item=>item.date<=date).slice(0,expanded?4:2);
-    const block=(title,items)=>items.length?`<section class="mp-edition-block"><h2>${title}</h2><ul>${items.map(item=>
-      `<li>${detail(item.title,item,'mp-text-action')}${N.meta(item)}
-        ${expanded&&item.summary?`<p>${esc(item.summary)}</p>`:''}</li>`).join('')}</ul></section>`:'';
+    const current=hasBriefing&&briefing.date===date;
+    const agent=current&&state.editionOrder!=='profile';
+    const lead=agent?model.items.get(briefing.topicIds?.[0]):
+      N.recommend(model.clusters.filter(item=>isCompleteLeadCluster(item)&&item.date<=date),{limit:1,explore:false,
+        now:Date.parse(date+'T15:59:59Z')})[0]?.item;
+    const cluster=lead&&!isExpired(lead)?lead:null;
+    const title=agent&&briefing.title||'科研早报';
+    const sections=agent?(briefing.sections||[]).filter(section=>Array.isArray(section.itemIds)):[];
+    if(agent){
+      const listed=new Set(sections.flatMap(section=>section.itemIds));
+      const remaining=(briefing.itemIds||[]).filter(id=>!listed.has(id));
+      if(remaining.length)sections.push({title:'重点阅读',itemIds:remaining});
+    }
+    const seen=new Set(), expired=new Set();
+    const reading=(agent?sections.map(section=>{
+      const explore=section.id==='explore'||/跨方向/.test(section.title||'');
+      const entries=section.itemIds.map(id=>model.editionItems.get(id)).filter(Boolean)
+        .map(item=>({item,explore:explore||item.explore}));
+      return [explore?'跨方向探索':section.title||'重点阅读',entries];
+    }):[['荐读论文',recommended('',expanded?5:3,date)]]).map(([heading,entries])=>[heading,entries.filter(({item})=>{
+      if(isExpired(item)){
+        expired.add(item.id);
+        return false;
+      }
+      if(seen.has(item.id))return false;
+      seen.add(item.id);
+      return true;
+    })]);
+    const expiredHidden=expired.size;
+    const activeEntries=reading.flatMap(([,entries])=>entries);
+    const summary=agent&&(expiredHidden===0?briefing.summary:activeEntries.length?
+      `本期选入 ${activeEntries.length} 条资讯（已自动隐藏 ${expiredHidden} 条已截止机会），其中 ${activeEntries.filter(entry=>entry.explore).length} 条为跨方向阅读。`:
+      '本期选入条目均已截止或暂无可选条目。');
+    const events=C.upcoming(model.events.map(item=>item.event),'all',()=>false,now)
+      .map(event=>model.items.get(event.id)).filter(item=>item&&!isExpired(item)&&!seen.has(item.id)).slice(0,3);
+    for(const item of events)seen.add(item.id);
+    const tools=[...model.tools].sort(byDate).filter(item=>item.date<=date&&!seen.has(item.id)).slice(0,expanded?4:2);
+    const blocks=[...reading,['近期学术机会',events.map(item=>({item}))],['工具动态',tools.map(item=>({item}))]];
+    const explanations=item=>expanded?[item.summary,item.why&&'为什么值得关注 '+item.why].filter(Boolean):[];
+    return {date,dates,current,agent,expanded,title,cluster,summary,blocks,explanations};
+  }
+  function mountEdition(root,state,view=buildEditionView(state)){
+    const {date,dates,current,agent,expanded,title,cluster,summary,blocks,explanations}=view;
+    const itemLink=(item,cls)=>item.external?N.out(item.url,item.title,cls):detail(item.title,item,cls);
+    const block=([heading,entries])=>entries.length?`<section class="mp-edition-block"><h2>${esc(heading)}</h2><ul>${entries.map(({item,explore})=>
+      `<li>${itemLink(item,'mp-text-action')}${explore&&heading!=='跨方向探索'?'<small>跨方向探索</small>':''}${N.meta(item)}
+        ${explanations(item).map(text=>`<p>${esc(text)}</p>`).join('')}</li>`).join('')}</ul></section>`:'';
     root.innerHTML=`<article class="mp-edition-paper">
       <header class="mp-edition-header"><a href="#portal" data-page="portal" class="mp-more-link">${icon('arrow')}返回首页</a>
-        <h1 class="mp-mast-title">${icon('sun')}科研早报</h1><time datetime="${date}">${date} · 北京时间</time></header>
+        <h1 class="mp-mast-title">${icon('sun')}${esc(title)}</h1><time datetime="${date}">${date} · 北京时间</time></header>
       <div class="mp-edition-controls">
         <label>刊期 <select class="field" id="mpEditionDate">${dates.map(d=>`<option ${d===date?'selected':''}>${d}</option>`).join('')}</select></label>
+        ${current?N.tabs([['agent','当期选编'],['profile','按我的画像重排']],agent?'agent':'profile','edition-order'):''}
         ${N.tabs([['quick','一分钟晨读'],['detail','展开解读']],expanded?'detail':'quick','edition-mode')}
         ${N.button('导出早报 .md','edition-export',date,'mp-action-outline','download')}
       </div>
-      <div class="mp-edition-summary-box">${cluster?`<h2>${detail(cluster.title,cluster,'mp-stream-title')}</h2><p>${esc(cluster.summary)}</p>`:
+      <div class="mp-edition-summary-box">${summary?`<p>${esc(summary)}</p>`:''}
+        ${cluster?`<h2>${itemLink(cluster,'mp-stream-title')}</h2><p>${esc(cluster.summary)}</p>`:
         '<p>该刊期暂无已核对的头条专题。</p>'}
-        <small>根据公开快照编排 · 记录日期与来源随条目列出</small></div>
-      ${block('荐读论文',reads.map(x=>x.item))}${block('近期学术机会',events)}${block('工具动态',tools)}
+        <small>${agent?'资讯 Agent 选编':'按我的画像重排'} · 记录日期与来源随条目列出</small></div>
+      ${blocks.map(block).join('')}
     </article>`;
     $('#mpEditionDate',root).onchange=event=>{state.editionDate=event.target.value;mountEdition(root,state);$('#mpEditionDate',root).focus();};
     root.onclick=event=>{
-      const mode=event.target.closest('[data-mp-edition-mode]');
-      if(mode){
-        state.editionMode=mode.dataset.mpEditionMode;mountEdition(root,state);
-        $$('[data-mp-edition-mode]',root).find(button=>button.dataset.mpEditionMode===state.editionMode)?.focus();
+      const control=event.target.closest('[data-mp-edition-mode],[data-mp-edition-order]');
+      if(control){
+        const {mpEditionMode,mpEditionOrder}=control.dataset;
+        if(mpEditionMode)state.editionMode=mpEditionMode;
+        if(mpEditionOrder)state.editionOrder=mpEditionOrder;
+        mountEdition(root,state);
+        const attribute=mpEditionMode?'mode':'order';
+        $(`[data-mp-edition-${attribute}][aria-pressed=true]`,root)?.focus();
+        return;
       }
       if(event.target.closest('[data-mp-edition-export]')){
-        const line=item=>`- [${item.title}](${item.url}) · ${item.source} · ${item.event?C.period(item.event):item.date} · ${item.status}`;
-        const md=[`# 植研集科研早报 · ${date}`,cluster&&`## ${cluster.title}\n\n${cluster.summary}\n\n${line(cluster)}`,
-          ...[['荐读论文',reads.map(x=>x.item)],['近期学术机会',events],['工具动态',tools]].map(([heading,items])=>
-            items.length?'## '+heading+'\n\n'+items.map(line).join('\n'):'')].filter(Boolean).join('\n\n')+'\n';
+        const freshView=buildEditionView(state,Date.now());
+        mountEdition(root,state,freshView);
+        $('[data-mp-edition-export]',root)?.focus();
+        const {title,date,summary,cluster,blocks,explanations}=freshView;
+        const link=item=>`[${item.title.replace(/[\\\[\]]/g,'\\$&')}](<${item.url}>)`;
+        const line=({item,explore},heading)=>{
+          const notice=N.correctionNotice(item);
+          const fields=[N.sourceLabel(item),N.dateLabel(item),item.status,explore&&heading!=='跨方向探索'&&'跨方向探索',
+            notice&&(notice.url?`原文有更正 · [核对更正通知](<${notice.url}>)`:'原文有更正')].filter(Boolean);
+          return `- ${link(item)}${fields.length?' · '+fields.join(' · '):''}`+
+            explanations(item).map(text=>'\n\n  '+text.replace(/\n/g,'\n  ')).join('');
+        };
+        const md=[`# ${title}`,`${date} · 北京时间`,summary,
+          cluster?`## ${link(cluster)}\n\n${cluster.summary}`:'该刊期暂无已核对的头条专题。',
+          ...blocks.map(([heading,entries])=>entries.length?'## '+heading+'\n\n'+entries.map(entry=>line(entry,heading)).join('\n'):'')]
+          .filter(Boolean).join('\n\n')+'\n';
         frontier.downloadText('PlantKit-科研早报-'+date+'.md',md,'text/markdown;charset=utf-8');
       }
     };

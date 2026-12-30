@@ -24,16 +24,23 @@ async function wait(exp,n=100){for(let i=0;i<n;i++){if(errors.length)throw Error
 const shot=async name=>fs.writeFileSync(path.join(os.tmpdir(),name+'.png'),Buffer.from((await call('Page.captureScreenshot')).data,'base64'));
 const click=async s=>js(`document.querySelector('${s}').click()`);
 async function size(width,height){await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})}
+async function checkPortalFit(page){
+ for(const width of [340,360,375,390,414,480,600,760,768,900,1020,1024,1119,1120,1280,1440]){
+   await size(width,960);
+   assert(await js("document.documentElement.scrollWidth<=innerWidth"),page+' horizontal fit '+width);
+ }
+}
 await call('Runtime.enable');await call('Network.enable');await call('Page.enable');
-// The expected seven-day counts and highlighted DOIs belong to the checked-in snapshot.
-// Keep its date window stable across midnight and reloads, only in the local fixture.
-const fixtureTime=Date.parse(require('../data/discovery.json').updatedAt);
-assert(Number.isFinite(fixtureTime),'snapshot needs an update timestamp');
-const clockOffset=fixtureTime-Date.now();
+// The portal uses the generated edition, while the workbench counts use the discovery snapshot.
+const discoveryTime=Date.parse(require('../data/discovery.json').updatedAt);
+const editionTime=Date.parse(require('../data/news-digests.json').briefing.date+'T04:00:00Z');
+assert(Number.isFinite(discoveryTime)&&Number.isFinite(editionTime),'fixtures need an update timestamp and an edition date');
+const testStarted=Date.now();
 await call('Page.addScriptToEvaluateOnNewDocument',{source:`
  if(location.protocol==='file:'){
    const now=Date.now;
-   Date.now=()=>now()+(${clockOffset});
+   Date.now=()=>now()-(${testStarted})+
+     (sessionStorage.getItem('plantkitQA:discoveryClock')?(${discoveryTime}):(${Math.max(discoveryTime,editionTime)}));
  }
 `});
 await size(1440,960);
@@ -46,13 +53,31 @@ assert(await js(`!localStorage.getItem('plantkit:seen:v1')&&
  &&!!$('.mp-struct-evidence.is-exp')&&!!$('.mp-struct-evidence.is-pred')`),'portal sections, research evidence and unchanged visit baseline');
 assert(await js(`(()=> {
  const art=$('.mp-lead-figure-btn .mp-plate-media'), image=$('img',art);
+ if(!image?.src.startsWith('https://www.ebi.ac.uk/pdbe/static/entry/'))return false;
+ image.dispatchEvent(new Event('load'));
+ const loaded=art.classList.contains('has-image');
  image?.dispatchEvent(new Event('error'));
- return !art.classList.contains('has-image')&&!!$('svg polyline',art);
+ return loaded&&!art.classList.contains('has-image')&&!!$('svg polyline',art);
 })()`),'Offline lead plate uses real coordinate projection');
-for(const width of [340,360,375,390,414,480,600,760,768,900,1020,1024,1119,1120,1280,1440]){
- await size(width,960);
- assert(await js("document.documentElement.scrollWidth<=innerWidth"),'portal horizontal fit '+width);
-}
+assert(await js(`$$('.mp-cluster-switcher button').length>=4&&$$('.mp-cluster-switcher button').length<=6&&
+ $$('.mp-cluster-switcher button').every(button=>!!PlantNews.get(button.dataset.mpCluster).plate)`),'Home shows up to six illustrated topics');
+await click('.mp-cluster-switcher [data-mp-cluster="topic:screw"]');
+await click('.mp-lead-title-link');
+assert(await js("$('.mp-dossier .mp-interpretation')?.textContent.includes('人工核验')"));
+await click('#dismiss');
+assert(await js("$$('.mp-focus-item').length===9&&$$('.mp-focus-item').every(item=>item.textContent.trim().length>=4)"),
+ 'Research direction controls show complete labels');
+assert(await js("new Set($$('.mp-peer-entity').slice(0,3).map(item=>item.textContent)).size===3"),
+ 'All peers view rotates through the three followed entities');
+await checkPortalFit('portal');
+await js(`(() => {
+ const item=[...PlantNews.catalog().items.values()].find(item=>
+   item.analysis?.mode==='A'&&item.versionLinks?.some(link=>/结构/.test(link.status)));
+ if(item)PlantNews.dossier(item);
+})()`);
+assert(await js(`$('.mp-dossier .mp-interpretation')?.textContent.includes('Mode A')&&
+ !!$('.mp-version-chain a[href*="rcsb.org"]')`),'Rule digest names its mode and exposes a traceable PDB version link');
+await click('#dismiss');
 await click('.mp-wire-tabs [data-mp-wire="AI 科研"]');
 assert(await js("$$('.mp-wire-item').length>=5&&$('.mp-wire-list').innerText.includes('Zotero')"));
 await click('.mp-wire-title');
@@ -100,8 +125,10 @@ await click('#mpStructures [data-mp-structure=exp]');
 assert(await js("!!$('.mp-struct-evidence.is-exp')&&!$('.mp-struct-evidence.is-pred')"));
 await click('#openMorningRoute');
 await wait("location.hash==='#morning'&&!!$('.mp-edition-paper')");
+assert(await js("$('[data-mp-edition-order=agent]')?.ariaPressed==='true'"));
 await click('[data-mp-edition-mode=detail]');
 assert(await js("$('[data-mp-edition-mode=detail]').ariaPressed==='true'"));
+await checkPortalFit('morning');
 await click('[data-mp-edition-export]');
 await wait("portalDownloads.some(file=>file.type.startsWith('text/markdown')&&file.body.includes('植研集科研早报'))");
 await call('Input.dispatchKeyEvent',{type:'keyDown',key:'/'});
@@ -111,16 +138,102 @@ assert(await js("!$('#portalSearchPop').hidden&&$('#portalSearchPop').innerText.
 await click('#portalSearchPop [data-mp-search=news]');
 await wait("location.hash.startsWith('#news?q=')&&!!$('.mp-stream-item')");
 assert(await js("!$('#newsPage').hidden&&$('.mp-news-searchbar input').value==='HAK5'&&!!$('.mp-news-rail')"));
+await click('#newsPage [data-mp-health]');
+assert(await js("dialog.open&&$$('.mp-health-wrap > table.mp-health-table tr').length>=30&&$('.mp-health-table').innerText.includes('最近成功')"));
+assert(await js(`(() => {
+ const sources=$$('.mp-health-table tbody tr');
+ const names=new Map(sources.map(row=>[row.cells[0].textContent.trim(),row.cells[1].innerText]));
+ return newsData.snapshot.sources.every(source=>!!names.get(source.name))&&
+   ['Europe PMC','PubMed','RCSB PDB','Zotero'].every(name=>names.has(name))&&
+   sources.some(row=>row.cells[4].textContent!=='—')&&sources.some(row=>row.cells[5].textContent!=='—');
+})()`),'Health dialog shows collection state and timestamps across sources');
+await click('#dismiss');
 await js('history.back()');await wait("location.hash==='#morning'");
 await js('history.forward()');await wait("location.hash.startsWith('#news?q=')");
 await click('nav [data-page=portal]');
 await click('#openPersonalize');
 await wait("location.hash==='#subscriptions'&&!!$('#mpAddFollow')");
-await js("$('#mpAddFollow input[name=name]').value='QA institution';$('#mpAddFollow').requestSubmit()");
+await js("$('#mpAddFollow').elements.kind.value='institution';$('#mpAddFollow').elements.name.value='QA institution';$('#mpAddFollow').requestSubmit()");
 assert(await js("PlantSubscriptions.following().some(item=>item.name==='QA institution')"));
-await js("$$('#mpAddFollow + .mp-sub-list [data-remove-follow]').at(-1).click()");
+await js(`(() => {
+ const entity=PlantSubscriptions.following().find(item=>item.name==='QA institution');
+ const key=PlantSubscriptions.entityKey(entity);
+ $$('[data-remove-follow]').find(button=>button.dataset.removeFollow===key).click();
+})()`);
 assert(await js("!PlantSubscriptions.following().some(item=>item.name==='QA institution')&& !localStorage.getItem('plantkit:seen:v1')"));
+const topicCount=await js('PlantNews.catalog().clusters.length');
+assert(topicCount>6,'The topic archive contains more than the headline switcher');
+await click('nav [data-page=news]');
+await wait("location.hash==='#news'&&!!$('#newsPage .mp-stream')");
+await click('#newsPage [data-filter=category][data-value="专题"]');
+const rolling=await js('({embedded:newsData.snapshot.embeddedRollingCount,total:newsData.snapshot.totalRollingCount})');
+assert.equal(await js("$('#newsPage .mp-stream-count').textContent"),
+ '共 '+topicCount+' 条 · 本页离线收录 '+rolling.embedded+' / '+rolling.total+' 条滚动资讯');
+await checkPortalFit('news');
+await click('nav [data-page=portal]');
+await click('#openPersonalize');
+await js(`window.qaPreferences=PlantSubscriptions.preferences();
+ for(const [kind,name] of [['direction','生物固氮'],['keyword','SCREW']]){
+   const form=$('#mpAddFollow');
+   form.elements.kind.value=kind;
+   form.elements.kind.dispatchEvent(new Event('change'));
+   form.elements.name.value=name;
+   form.requestSubmit();
+ }`);
+assert(await js(`(() => {
+ const kinds=PlantSubscriptions.following().map(item=>item.kind);
+ const select=$('#mpAddFollow select[name=kind]');
+ return select.options.length===5&&[...select.options].every(option=>
+   kinds.includes(option.value)&&$$('[data-following] .mp-sub-meta').some(row=>row.textContent.includes(option.textContent)));
+})()`),'Subscriptions display all five tracking types');
+await checkPortalFit('subscriptions');
+const portalReads=()=>js("$$('#mpReads .mp-read-title-btn').map(button=>button.dataset.mpDetail)");
+const morningReads=()=>js("$$('#morningPage .mp-edition-block:first-of-type [data-mp-detail]').map(button=>button.dataset.mpDetail)");
+const listsDiffer=(a,b)=>a.filter(id=>!b.includes(id)).length>=2;
+const presets=[];
+for(const index of [0,1,3]){
+ await click('#mpPrefs [data-direction-preset="'+index+'"]');
+ assert(await js(`$('#mpPrefs [data-direction-preset="${index}"]').ariaPressed==='true'`));
+ await click('#subscriptionsPage [data-page=portal]');
+ const portal=await portalReads();
+ if(index===0){
+   for(const [kind,name] of [['direction','生物固氮'],['keyword','SCREW']]){
+     await js(`$$('#mpPeers [data-mp-peer]').find(button=>button.dataset.mpPeer.startsWith('${kind}|')&&
+       button.textContent.trim()==='${name}').click()`);
+     assert(await js(`$$('#mpPeers .mp-peer-entity').some(entity=>entity.textContent==='${name}')`),
+       'Tracking matches '+kind);
+   }
+ }
+ await click('#openMorningRoute');
+ await wait("location.hash==='#morning'");
+ await click('[data-mp-edition-order=profile]');
+ await click('[data-mp-edition-mode=detail]');
+ const morning=await morningReads();
+ assert(portal.length>=5&&morning.length>=3,'Both views contain personalized reads');
+ for(const earlier of presets){
+   assert(listsDiffer(earlier.portal,portal),'Portal changes with research direction '+index);
+   assert(listsDiffer(earlier.morning,morning),'Morning changes with research direction '+index);
+ }
+ presets.push({portal,morning});
+ await click('#morningPage [data-page=portal]');
+ await click('#openPersonalize');
+}
+await js(`$$('#mpPrefs [name=weight]').forEach((input,i)=>{
+ input.value=i===3?100:0;
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+})`);
+assert.deepEqual(await js('PlantSubscriptions.preferences().weights'),[0,0,0,100,0]);
+await click('#subscriptionsPage [data-page=portal]');
+assert.notEqual((await portalReads())[0],presets.at(-1).portal[0],'Portal reranks its top read with recommendation weights');
+await click('#openMorningRoute');
+await click('[data-mp-edition-order=profile]');
+await click('[data-mp-edition-mode=detail]');
+assert.notEqual((await morningReads())[0],presets.at(-1).morning[0],'Morning reranks its top read with recommendation weights');
+await js(`PlantSubscriptions.setPreferences(window.qaPreferences);
+ for(const item of PlantSubscriptions.following().filter(item=>['direction','keyword'].includes(item.kind)))
+   PlantSubscriptions.removeFollow(PlantSubscriptions.entityKey(item));`);
 await js('HTMLAnchorElement.prototype.click=originalPortalAnchorClick');
+await js("sessionStorage.setItem('plantkitQA:discoveryClock','1')");
 await click('nav [data-page=home]');
 await wait("!!document.querySelector('#featured .front-card')");await delay(220);
 

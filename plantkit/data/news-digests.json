@@ -19,7 +19,28 @@
       "directions": [
         "植物信号传递",
         "蛋白质结构生物学"
-      ]
+      ],
+      "curated": true,
+      "contentHash": "78e41c009ab6d8444890a4309e4d7a4955432f2dbf0ebb3d32a1be488b0aa39e",
+      "sourceIds": [
+        "10.1126/science.aei5238",
+        "paper:10.1126/science.aei5238",
+        "paper:10.1111/nph.18913",
+        "paper:10.1126/sciadv.abq6161",
+        "structure:24YN",
+        "structure:47TP"
+      ],
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "recordIds": [
+        "10.1126/science.aei5238",
+        "paper:10.1111/nph.18913",
+        "paper:10.1126/sciadv.abq6161",
+        "structure:24YN",
+        "structure:47TP"
+      ],
+      "mode": "curated",
+      "stories": []
     },
     {
       "id": "topic:hak",
@@ -42,7 +63,29 @@
         "植物分子生物学",
         "蛋白质结构生物学",
         "AI 辅助科研"
-      ]
+      ],
+      "curated": true,
+      "contentHash": "79d9cada83beabbf04432722b58b3612a49a09c90121b5d58d37684c1dadb709",
+      "sourceIds": [
+        "paper:10.1016/j.molp.2026.08.017",
+        "paper:10.1016/j.molp.2026.12.002",
+        "structure:22WN",
+        "structure:22WW",
+        "structure:25MJ",
+        "structure:AF-Q9M7K4-F1"
+      ],
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "recordIds": [
+        "paper:10.1016/j.molp.2026.08.017",
+        "paper:10.1016/j.molp.2026.12.002",
+        "structure:22WN",
+        "structure:22WW",
+        "structure:25MJ",
+        "structure:AF-Q9M7K4-F1"
+      ],
+      "mode": "curated",
+      "stories": []
     },
     {
       "id": "topic:screw",
@@ -66,7 +109,32 @@
         "植物小肽与受体",
         "植物信号传递",
         "蛋白质结构生物学"
-      ]
+      ],
+      "curated": true,
+      "contentHash": "24d54d5a61a8926b4665efbb366a860dcd76bdcd737ebd132c342d9e9b2b5b25",
+      "sourceIds": [
+        "42754653",
+        "paper:10.1038/s41477-026-02377-7",
+        "paper:10.1038/s41477-026-02376-8",
+        "paper:10.1038/s41477-026-02380-y",
+        "structure:9T26",
+        "structure:9VH2",
+        "structure:9VH3",
+        "structure:9W1S"
+      ],
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "recordIds": [
+        "42754653",
+        "paper:10.1038/s41477-026-02376-8",
+        "paper:10.1038/s41477-026-02380-y",
+        "structure:9T26",
+        "structure:9VH2",
+        "structure:9VH3",
+        "structure:9W1S"
+      ],
+      "mode": "curated",
+      "stories": []
     },
     {
       "id": "topic:nodulation",
@@ -90,7 +158,186 @@
         "根瘤共生",
         "植物小肽与受体",
         "蛋白质结构生物学"
-      ]
+      ],
+      "curated": true,
+      "contentHash": "010cf7865481e0012d069a147fadc22cbdd6e20ada55b5b1364c7be83afd810b",
+      "sourceIds": [
+        "39511418",
+        "paper:10.1038/s41477-024-01836-3",
+        "42262896",
+        "paper:10.1093/plcell/koag161",
+        "paper:10.1038/s41477-024-01841-6",
+        "structure:8WEC",
+        "structure:8YAA",
+        "structure:9X2R"
+      ],
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "recordIds": [
+        "39511418",
+        "42262896",
+        "paper:10.1038/s41477-024-01841-6",
+        "structure:8WEC",
+        "structure:8YAA",
+        "structure:9X2R"
+      ],
+      "mode": "curated",
+      "stories": []
+    },
+    {
+      "id": "topic:spindly",
+      "short": "SPINDLY 的结构与底物识别",
+      "curated": false,
+      "contentHash": "e24757edfbfee5cce58eed74d228a476a23b4da1dcf88795e1549739b741fe1b",
+      "sourceIds": [
+        "10.1038/s41467-026-79801-1",
+        "36456586",
+        "paper:10.1038/s41467-022-35234-0",
+        "structure:7Y4I",
+        "structure:8DTF"
+      ],
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "title": "SPINDLY 的结构与底物识别专题",
+      "lead": "10.1038/s41467-026-79801-1",
+      "papers": [
+        "10.1038/s41467-026-79801-1",
+        "10.1038/s41467-022-35234-0"
+      ],
+      "structures": [
+        "7Y4I",
+        "8DTF"
+      ],
+      "stories": [],
+      "summary": "已收录 4 条来源记录。\n可按发表状态与证据类型对照原始记录，共同结论待核实。",
+      "why": "适合对照论文、来源记录与结构证据的对应关系。",
+      "directions": [
+        "酶学与作用机制",
+        "蛋白质结构生物学",
+        "酶的结构与作用机制"
+      ],
+      "recordIds": [
+        "10.1038/s41467-026-79801-1",
+        "36456586",
+        "structure:7Y4I",
+        "structure:8DTF"
+      ],
+      "mode": "a"
+    },
+    {
+      "id": "topic:nsp",
+      "short": "NSP1–NSP2 结瘤调控",
+      "curated": false,
+      "contentHash": "eb5eb7a770681c9f06d3d17d223eb9ccd9dffe244934e8ac6e139aab50bc2c33",
+      "sourceIds": [
+        "10.64898/2026.12.03.771091",
+        "42262896",
+        "paper:10.1093/plcell/koag161",
+        "structure:9X2R"
+      ],
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "title": "NSP1–NSP2 结瘤调控专题",
+      "lead": "10.1093/plcell/koag161",
+      "papers": [
+        "10.64898/2026.12.03.771091",
+        "10.1093/plcell/koag161"
+      ],
+      "structures": [
+        "9X2R"
+      ],
+      "stories": [],
+      "summary": "已收录 3 条来源记录。\n可按发表状态与证据类型对照原始记录，共同结论待核实。",
+      "why": "适合对照论文、来源记录与结构证据的对应关系。",
+      "directions": [
+        "根瘤共生",
+        "植物信号传递",
+        "生物固氮",
+        "蛋白质结构生物学"
+      ],
+      "recordIds": [
+        "10.64898/2026.12.03.771091",
+        "42262896",
+        "structure:9X2R"
+      ],
+      "mode": "a"
+    },
+    {
+      "id": "topic:gene-etr1",
+      "short": "ETR1",
+      "curated": false,
+      "contentHash": "fef155a56f4ee2eac2190c3c890e6088a220a98d086e69aa3f558ec314dd5b4a",
+      "sourceIds": [
+        "10.64898/2026.12.21.775881",
+        "43228828"
+      ],
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "title": "ETR1专题",
+      "lead": "10.1038/s42003-026-11530-z",
+      "papers": [
+        "10.1038/s42003-026-11530-z",
+        "10.64898/2026.12.21.775881"
+      ],
+      "structures": [],
+      "stories": [],
+      "summary": "已收录 2 条来源记录。\n可按发表状态与证据类型对照原始记录，共同结论待核实。",
+      "why": "适合对照论文、来源记录与结构证据的对应关系。",
+      "directions": [
+        "植物信号传递",
+        "植物小肽与受体",
+        "蛋白质结构生物学",
+        "胞外信号感知与传递"
+      ],
+      "recordIds": [
+        "10.64898/2026.12.21.775881",
+        "43228828"
+      ],
+      "mode": "a"
+    },
+    {
+      "id": "topic:mik2",
+      "short": "MIK2–BAK1 与 SCOOP 信号",
+      "curated": false,
+      "contentHash": "8c09702d1b5a9dea0b7292cdb39318fc29157fe6f8bc71717cbd1a32a06e0085",
+      "sourceIds": [
+        "39511418",
+        "paper:10.1038/s41477-024-01836-3",
+        "39609537",
+        "paper:10.1038/s41477-024-01879-6",
+        "paper:10.1038/s41477-024-01841-6",
+        "structure:8WEC",
+        "structure:8YAA"
+      ],
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "title": "MIK2–BAK1 与 SCOOP 信号专题",
+      "lead": "10.1038/s41477-024-01836-3",
+      "papers": [
+        "10.1038/s41477-024-01836-3",
+        "10.1038/s41477-024-01841-6"
+      ],
+      "structures": [
+        "8WEC",
+        "8YAA"
+      ],
+      "stories": [],
+      "summary": "已收录 5 条来源记录。\n先核对记录，结论待核实。",
+      "why": "适合对照论文、来源记录与结构证据的对应关系。 先核对记录。",
+      "directions": [
+        "植物小肽与受体",
+        "蛋白质结构生物学",
+        "植物信号传递",
+        "胞外信号感知与传递"
+      ],
+      "recordIds": [
+        "39511418",
+        "39609537",
+        "paper:10.1038/s41477-024-01841-6",
+        "structure:8WEC",
+        "structure:8YAA"
+      ],
+      "mode": "a"
     }
   ],
   "papers": {
@@ -734,5 +981,1190 @@
       "96,41 66,43 70,57 84,61 105,82 106,96 88,120 107,133 122,136 123,151 105,161 91,153 79,143 70,131 81,106 113,100 133,112 148,118 148,134 130,147 146,129 140,113 134,98 125,88 114,75 107,61 100,46 93,31 116,33 108,59 108,90 128,105 142,84 133,71 136,57 125,47 121,54 117,86 103,108 92,98 92,84 88,71 85,57 87,40 97,58 102,85 115,110 121,124 118,159 95,153 92,137 91,120 103,89 89,64 75,47 69,22 77,32 61,62 59,82 71,116 69,149 86,143 119,132 137,136 108,136 76,149 57,141 48,136 44,120 44,106 34,88 22,101 24,87 60,89 77,116 62,124 47,122 32,119 36,103 51,93 66,93 81,94 95,101 84,94 70,85 58,74 48,63 37,53 50,60 33,71 52,89 77,114 81,129 65,98 49,67 44,44 33,21 31,12",
       "54,73 73,60 99,77 114,103 138,129 161,138 191,126 198,139 196,149 202,141 219,128 213,117 204,106 193,98 176,116 155,134 170,157 171,166 170,151 181,131 156,141 146,140 133,137 126,130 118,124 107,120 97,117 88,114 71,119 86,101 120,104 132,122 102,126 97,125 91,136 81,126 78,111 107,105 132,93 130,90 114,88 99,83 85,79 67,78 91,96 124,107 153,124 166,129 195,122 194,104 182,104 171,108 139,119 109,100 84,76 79,87 86,95 111,75 111,55 136,56 164,52 167,76 151,105 161,129 164,103 184,78 177,60 168,48 148,38 132,36 117,28 142,30 142,45 139,76 160,88 170,75 168,60 167,46 169,67 159,83 159,98 161,114 148,108 142,99 140,92 136,86 133,83 132,82 122,78 130,58 133,62 148,77 152,70 131,63 115,61 112,77 111,82"
     ]
-  }
+  },
+  "items": [
+    {
+      "id": "paper:10.1093/plphys/kiag961",
+      "kind": "paper",
+      "title": "正式发表 · 植物分子生物学｜CsTOR regulates cucumber powdery mildew susceptibility via phosphorylation-dependent nuclear localization of CsbZIP61 to activate CsERF1B",
+      "status": "正式发表",
+      "source": "Plant Physiology",
+      "sourceIds": [
+        "paper:10.1093/plphys/kiag961"
+      ],
+      "date": "2026-12-30",
+      "url": "https://doi.org/10.1093/plphys/kiag961",
+      "doi": "10.1093/plphys/kiag961",
+      "directions": [
+        "植物分子生物学",
+        "植物信号传递"
+      ],
+      "category": "科研进展",
+      "score": 0.6926380343755449,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 1,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.38638034375544994
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递"
+      ],
+      "originalTitle": "CsTOR regulates cucumber powdery mildew susceptibility via phosphorylation-dependent nuclear localization of CsbZIP61 to activate CsERF1B",
+      "summary": "原始资料要点（原文）｜Here, we identified the basic leucine zipper transcription factor CsbZIP61 as a downstream component\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递方向相关。",
+      "contentHash": "263bdf052dbd8d08ad762cd8a6ac25dabdd34eb99e17c92c0a0374ad3ca40a5c",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "plant-physiology"
+      ],
+      "verification": []
+    },
+    {
+      "id": "paper:10.1093/plphys/kiag965",
+      "kind": "paper",
+      "title": "正式发表 · 酶学与作用机制｜Paralogous carotenoid acyltransferases LbaZAT1/LbaZAT2 of Lycium barbarum divergently orchestrate lipid homeostasis and plastid morphogenesis",
+      "status": "正式发表",
+      "source": "Plant Physiology",
+      "sourceIds": [
+        "paper:10.1093/plphys/kiag965"
+      ],
+      "date": "2026-12-30",
+      "url": "https://doi.org/10.1093/plphys/kiag965",
+      "doi": "10.1093/plphys/kiag965",
+      "directions": [
+        "酶学与作用机制"
+      ],
+      "category": "科研进展",
+      "score": 0.691631174057921,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 1,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3763117405792109
+      },
+      "explore": false,
+      "matchedDirections": [
+        "酶学与作用机制"
+      ],
+      "originalTitle": "Paralogous carotenoid acyltransferases LbaZAT1/LbaZAT2 of Lycium barbarum divergently orchestrate lipid homeostasis and plastid morphogenesis",
+      "summary": "原始资料要点（原文）｜Abstract Carotenoid esterification governs fruit pigmentation and nutritional quality in horticultural crops such as Lycium barbarum, yet the zeaxanthin-esterifying enzymes remain poorly characterized, constraining metabolic engineering of bioactive carotenoids.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与酶学与作用机制方向相关。",
+      "contentHash": "4324c18927dd4cafb292405287210bed14e27ce16e602c04be30179c574fa139",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "plant-physiology"
+      ],
+      "verification": []
+    },
+    {
+      "id": "paper:10.1093/plphys/kiag962",
+      "kind": "paper",
+      "title": "正式发表 · 植物信号传递｜Stepwise and lineage-specific divergence of a major immune co-chaperone complex in leptosporangiate ferns",
+      "status": "正式发表",
+      "source": "Plant Physiology",
+      "sourceIds": [
+        "paper:10.1093/plphys/kiag962"
+      ],
+      "date": "2026-12-29",
+      "url": "https://doi.org/10.1093/plphys/kiag962",
+      "doi": "10.1093/plphys/kiag962",
+      "directions": [
+        "植物信号传递"
+      ],
+      "category": "科研进展",
+      "score": 0.6652413643956121,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 0.875,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.362413643956122
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递"
+      ],
+      "originalTitle": "Stepwise and lineage-specific divergence of a major immune co-chaperone complex in leptosporangiate ferns",
+      "summary": "原始资料要点（原文）｜Abstract Protein-protein interactions are essential for proper cellular function and are often under strong evolutionary pressures to maintain their stability and specificity.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递方向相关。",
+      "contentHash": "a612e63132f51b081a752e33111454bdefe4df58bdb2f270d6fa2a59bad1056f",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "plant-physiology"
+      ],
+      "verification": []
+    },
+    {
+      "id": "43244373",
+      "kind": "paper",
+      "title": "正式发表 · 蛋白质结构生物学｜Functional Characterization and Sequence-Guided Optimization of β-Caryophyllene Synthase AlTPS34 from Atractylodes lancea.",
+      "status": "正式发表",
+      "source": "Journal of agricultural and food chemistry",
+      "sourceIds": [
+        "43244373"
+      ],
+      "date": "2026-12-28",
+      "url": "https://doi.org/10.1021/acs.jafc.6c12310",
+      "doi": "10.1021/acs.jafc.6c12310",
+      "pmid": "43244373",
+      "firstPublicationDate": "2026-12-28",
+      "electronicPublicationDate": "2026-12-28",
+      "firstIndexDate": "2026-12-29",
+      "directions": [
+        "蛋白质结构生物学",
+        "酶学与作用机制"
+      ],
+      "category": "科研进展",
+      "score": 0.6449645073912544,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 0.7777777777777779,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.35408951835698865
+      },
+      "explore": false,
+      "matchedDirections": [
+        "酶学与作用机制"
+      ],
+      "originalTitle": "Functional Characterization and Sequence-Guided Optimization of β-Caryophyllene Synthase AlTPS34 from Atractylodes lancea.",
+      "summary": "原始资料要点（原文）｜Atractylodes lancea is a traditional medicinal plant whose rhizomes contain diverse sesquiterpenoids, including β-caryophyllene, a bioactive sesquiterpene.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与酶学与作用机制方向相关。",
+      "contentHash": "eb946702b5a982681d252d8beddb8aa88d6e584af46819e37fbf48d4c92df18c",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "epmc"
+      ],
+      "verification": []
+    },
+    {
+      "id": "paper:10.1111/nph.71700",
+      "kind": "paper",
+      "title": "正式发表 · 植物信号传递｜Linear regression approaches to improve the understanding of oxygen and hydrogen isotope signals in tree rings",
+      "status": "正式发表",
+      "source": "New Phytologist",
+      "sourceIds": [
+        "paper:10.1111/nph.71700"
+      ],
+      "date": "2026-12-28",
+      "url": "https://doi.org/10.1111/nph.71700",
+      "doi": "10.1111/nph.71700",
+      "directions": [
+        "植物信号传递"
+      ],
+      "category": "科研进展",
+      "score": 0.6448246977289455,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 0.7777777777777779,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3526914217338998
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递"
+      ],
+      "originalTitle": "Linear regression approaches to improve the understanding of oxygen and hydrogen isotope signals in tree rings",
+      "summary": "来源仅提供题录，研究结果与证据细节待核实。\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递方向相关。",
+      "contentHash": "7ed03b7b6fbd5be28692f626e099ef23936494f890b2c5b8a2de11c879d5f84e",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "规则与题录",
+      "mode": "a",
+      "collectorIds": [
+        "new-phytologist"
+      ],
+      "verification": [
+        "证据细节待核实"
+      ]
+    },
+    {
+      "id": "W7254778302",
+      "kind": "paper",
+      "title": "正式发表 · 生物固氮｜Exposure to Elevated Carbon Dioxide Mitigates the Adverse Effect of Elevated Temperature and Salt Stress on Root Characteristics and Nodule Activity of Phosphoenol Pyruvate Carboxylase and Nitrogenase in Chickpea (Cicer arietinum L.)",
+      "status": "正式发表",
+      "source": "New Zealand Journal of Crop and Horticultural Science",
+      "sourceIds": [
+        "W7254778302"
+      ],
+      "date": "2026-12-26",
+      "url": "https://doi.org/10.1002/nzc2.70304",
+      "doi": "10.1002/nzc2.70304",
+      "directions": [
+        "生物固氮",
+        "根瘤共生",
+        "酶学与作用机制"
+      ],
+      "category": "科研进展",
+      "score": 0.63815903380503,
+      "factors": {
+        "directionRelevance": 0.95,
+        "recency": 0.6363636363636364,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3588630653230282
+      },
+      "explore": false,
+      "matchedDirections": [
+        "生物固氮",
+        "酶学与作用机制"
+      ],
+      "originalTitle": "Exposure to Elevated Carbon Dioxide Mitigates the Adverse Effect of Elevated Temperature and Salt Stress on Root Characteristics and Nodule Activity of Phosphoenol Pyruvate Carboxylase and Nitrogenase in Chickpea (Cicer arietinum L.)",
+      "summary": "原始资料要点（原文）｜Experiments were conducted to assess the interactive effect of elevated carbon dioxide (e[CO 2]; ∼560 ± 25 ppm) and elevated temperature (ambient temperature + 0.5–3.5 °C) on salt stress (0–200 mM NaCl, that is, soil ECe 0.47 −17.4 dSm −1) tolerance response of four…\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与生物固氮、酶学与作用机制方向相关。",
+      "contentHash": "b1af03e8ca73dc501d7fb8f7b0966d0ef78e85d6137834005506cd62cf1eab82",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "oa"
+      ],
+      "verification": []
+    },
+    {
+      "id": "10.1111/tpj.71317",
+      "kind": "paper",
+      "title": "正式发表 · 植物信号传递｜The CrRLK1L kinase OsLAI1 restricts leaf angle by phosphorylating OsRLCK176 to attenuate BR signaling in rice",
+      "status": "正式发表",
+      "source": "The Plant Journal",
+      "sourceIds": [
+        "10.1111/tpj.71317"
+      ],
+      "date": "2026-12-27",
+      "url": "https://doi.org/10.1111/tpj.71317",
+      "doi": "10.1111/tpj.71317",
+      "firstPublicationDate": "2026-12-27",
+      "electronicPublicationDate": "2026-12-27",
+      "directions": [
+        "植物信号传递"
+      ],
+      "category": "科研进展",
+      "score": 0.628491364395612,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 0.7,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.344913643956122
+      },
+      "explore": false,
+      "matchedDirections": [
+        "植物信号传递"
+      ],
+      "originalTitle": "The CrRLK1L kinase OsLAI1 restricts leaf angle by phosphorylating OsRLCK176 to attenuate BR signaling in rice",
+      "summary": "原始资料要点（原文）｜In this study, we identify a Catharanthus roseus RLK1‐like (CrRLK1L) receptor kinase, OsLAI1 (Leaf Angle inhibitor 1), which functions as a suppressor of brassinosteroid (BR)‐mediated leaf angle formation in rice.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与植物信号传递方向相关。",
+      "contentHash": "978d9b32b6912e162a8f9fe7e19ffc167bff5d97d778ad25ef4a86b37858457f",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "cross"
+      ],
+      "verification": []
+    },
+    {
+      "id": "43235985",
+      "kind": "paper",
+      "title": "百脉根根瘤共生中共生体及相关囊泡结构的二维与三维超微结构",
+      "status": "正式发表",
+      "source": "Microscopy and microanalysis : the official journal of Microscopy Society of America, Microbeam Analysis Society, Microscopical Society of Canada",
+      "sourceIds": [
+        "43235985"
+      ],
+      "date": "2026-12-24",
+      "url": "https://doi.org/10.1093/mam/ozag147",
+      "doi": "10.1093/mam/ozag147",
+      "pmid": "43235985",
+      "firstPublicationDate": "2026-12-24",
+      "electronicPublicationDate": "2026-12-24",
+      "firstIndexDate": "2026-12-24",
+      "directions": [
+        "根瘤共生",
+        "植物信号传递",
+        "蛋白质结构生物学",
+        "生物固氮"
+      ],
+      "category": "科研进展",
+      "score": 0.6175995932455894,
+      "factors": {
+        "directionRelevance": 0.95,
+        "recency": 0.5384615384615384,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3490728555328184
+      },
+      "explore": false,
+      "matchedDirections": [
+        "生物固氮",
+        "植物信号传递"
+      ],
+      "originalTitle": "The 2D and 3D Ultrastructure of Symbiosomes and Associated Vesicular Structures in Lotus japonicus Root Nodule Symbiosis.",
+      "summary": "三维重建显示成熟侵染细胞内共生体紧密嵌合，界面可见囊泡和管状连接。\n摘要未直接验证囊泡来源或其在信号交换中的功能。",
+      "why": "适合用来核对二维切片中看似独立的结构是否相连。",
+      "contentHash": "69f3b27223758fcf136a0e30b383d6c562c3f7531f745acc8bfd085361c5e67d",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "epmc",
+        "oa"
+      ],
+      "verification": []
+    },
+    {
+      "id": "W7254324879",
+      "kind": "paper",
+      "title": "生理和多组学分析揭示不同铜水平调控大豆根瘤固氮的机制",
+      "status": "正式发表",
+      "source": "Industrial Crops and Products",
+      "sourceIds": [
+        "W7254324879"
+      ],
+      "date": "2026-12-24",
+      "url": "https://doi.org/10.1016/j.indcrop.2026.125076",
+      "doi": "10.1016/j.indcrop.2026.125076",
+      "directions": [
+        "生物固氮",
+        "酶学与作用机制"
+      ],
+      "category": "科研进展",
+      "score": 0.6175995932455894,
+      "factors": {
+        "directionRelevance": 0.95,
+        "recency": 0.5384615384615384,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3490728555328184
+      },
+      "explore": false,
+      "matchedDirections": [
+        "生物固氮",
+        "酶学与作用机制"
+      ],
+      "originalTitle": "Integrated physiological and multi-omics analyses reveal the comprehensive mechanisms by which different copper levels regulate nitrogen fixation in soybean (Glycine max L.) root nodules",
+      "summary": "适量铜支持根瘤能量与抗氧化代谢，过量铜伴随共生体膜损伤。\n摘要未提供可直接外推至不同土壤的施铜范围。",
+      "why": "缺铜和铜毒害涉及不同过程，值得分开比较。",
+      "contentHash": "85445c423bfa1d609d5099f3d2f5bc60df22f718b782fba06f9b70897d3d168b",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "oa"
+      ],
+      "verification": []
+    },
+    {
+      "id": "W7254850324",
+      "kind": "paper",
+      "title": "正式发表 · 生物固氮｜The influence of agrotechnical practices on the development of the symbiotic system",
+      "status": "正式发表",
+      "source": "АгроЭкоИнфо",
+      "sourceIds": [
+        "W7254850324"
+      ],
+      "date": "2026-12-26",
+      "url": "https://doi.org/10.51419/202166692.",
+      "doi": "10.51419/202166692.",
+      "directions": [
+        "生物固氮",
+        "根瘤共生"
+      ],
+      "category": "科研进展",
+      "score": 0.61715903380503,
+      "factors": {
+        "directionRelevance": 0.8899999999999999,
+        "recency": 0.6363636363636364,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.3588630653230282
+      },
+      "explore": false,
+      "matchedDirections": [
+        "生物固氮"
+      ],
+      "originalTitle": "The influence of agrotechnical practices on the development of the symbiotic system",
+      "summary": "原始资料要点（原文）｜The influence of the type of cover crop, methods of applying *Nitragin* (rhizobial inoculant), and the sowing pattern of alfalfa grown under a cover crop on the development of the plants' symbiotic apparatus has been investigated.\n可对照原论文确认方法、对照与结论适用范围。",
+      "why": "与生物固氮方向相关。",
+      "contentHash": "06d96d4103ebba036279b7ce196a0b7614836dd9d0f2fb7553ba27bcbde6a442",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "基于摘要",
+      "mode": "a",
+      "collectorIds": [
+        "oa"
+      ],
+      "verification": []
+    },
+    {
+      "id": "structure:22WN",
+      "kind": "structure",
+      "title": "玉米钠转运体 HAK4（ATP 结合）",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "sourceIds": [
+        "structure:22WN"
+      ],
+      "date": "2026-12-30",
+      "url": "https://www.rcsb.org/structure/22WN",
+      "doi": "10.1016/j.molp.2026.12.002",
+      "code": "22WN",
+      "evidence": "exp",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 3.13,
+      "related": [
+        "paper:10.1016/j.molp.2026.12.002",
+        "structure:22WW"
+      ],
+      "directions": [
+        "蛋白质结构生物学"
+      ],
+      "category": "蛋白结构",
+      "score": 0.4148145502494314,
+      "factors": {
+        "directionRelevance": 0,
+        "recency": 1,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.7231455024943138
+      },
+      "explore": true,
+      "matchedDirections": [],
+      "originalTitle": "玉米钠转运体 HAK4（ATP 结合）",
+      "summary": "数据库收录 22WN，实验方法为 ELECTRON MICROSCOPY，分辨率为 3.13 Å。\n可核对实验方法、构建体、配体和结构坐标。",
+      "why": "作为跨方向阅读，可和本方向的研究问题或方法对照。",
+      "contentHash": "01415a2a54a39d77abc39a948f5ae76db1e4b211c50ce32db026edb9be69add4",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "规则与题录",
+      "mode": "a",
+      "collectorIds": [
+        "RCSB PDB"
+      ],
+      "verification": [
+        "证据细节待核实"
+      ]
+    },
+    {
+      "id": "structure:22WW",
+      "kind": "structure",
+      "title": "拟南芥高亲和性钾转运体 HAK5",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "sourceIds": [
+        "structure:22WW"
+      ],
+      "date": "2026-12-30",
+      "url": "https://www.rcsb.org/structure/22WW",
+      "doi": "10.1016/j.molp.2026.12.002",
+      "code": "22WW",
+      "evidence": "exp",
+      "method": "ELECTRON MICROSCOPY",
+      "resolution": 3.04,
+      "related": [
+        "paper:10.1016/j.molp.2026.12.002",
+        "structure:22WN"
+      ],
+      "directions": [
+        "蛋白质结构生物学"
+      ],
+      "category": "蛋白结构",
+      "score": 0.4148145502494314,
+      "factors": {
+        "directionRelevance": 0,
+        "recency": 1,
+        "followedPeers": 0,
+        "sourceReliability": 0.95,
+        "novelty": 0.7231455024943138
+      },
+      "explore": true,
+      "matchedDirections": [],
+      "originalTitle": "拟南芥高亲和性钾转运体 HAK5",
+      "summary": "数据库收录 22WW，实验方法为 ELECTRON MICROSCOPY，分辨率为 3.04 Å。\n可核对实验方法、构建体、配体和结构坐标。",
+      "why": "作为跨方向阅读，可和本方向的研究问题或方法对照。",
+      "contentHash": "60007af91c0a76cbc79ec40055a9850c525ee7c2e58197b146014126b7ce3d2e",
+      "promptVersion": "pk-news-7",
+      "analysisScope": "规则与题录",
+      "mode": "a",
+      "collectorIds": [
+        "RCSB PDB"
+      ],
+      "verification": [
+        "证据细节待核实"
+      ]
+    }
+  ],
+  "records": [
+    {
+      "id": "paper:10.1093/plphys/kiag961",
+      "kind": "paper",
+      "title": "CsTOR regulates cucumber powdery mildew susceptibility via phosphorylation-dependent nuclear localization of CsbZIP61 to activate CsERF1B",
+      "status": "正式发表",
+      "source": "Plant Physiology",
+      "date": "2026-12-30",
+      "url": "https://doi.org/10.1093/plphys/kiag961",
+      "doi": "10.1093/plphys/kiag961"
+    },
+    {
+      "id": "paper:10.1093/plphys/kiag965",
+      "kind": "paper",
+      "title": "Paralogous carotenoid acyltransferases LbaZAT1/LbaZAT2 of Lycium barbarum divergently orchestrate lipid homeostasis and plastid morphogenesis",
+      "status": "正式发表",
+      "source": "Plant Physiology",
+      "date": "2026-12-30",
+      "url": "https://doi.org/10.1093/plphys/kiag965",
+      "doi": "10.1093/plphys/kiag965"
+    },
+    {
+      "id": "paper:10.1093/plphys/kiag962",
+      "kind": "paper",
+      "title": "Stepwise and lineage-specific divergence of a major immune co-chaperone complex in leptosporangiate ferns",
+      "status": "正式发表",
+      "source": "Plant Physiology",
+      "date": "2026-12-29",
+      "url": "https://doi.org/10.1093/plphys/kiag962",
+      "doi": "10.1093/plphys/kiag962"
+    },
+    {
+      "id": "43244373",
+      "kind": "paper",
+      "title": "Functional Characterization and Sequence-Guided Optimization of β-Caryophyllene Synthase AlTPS34 from Atractylodes lancea.",
+      "status": "正式发表",
+      "source": "Journal of agricultural and food chemistry",
+      "date": "2026-12-28",
+      "url": "https://doi.org/10.1021/acs.jafc.6c12310",
+      "doi": "10.1021/acs.jafc.6c12310",
+      "pmid": "43244373",
+      "firstPublicationDate": "2026-12-28",
+      "electronicPublicationDate": "2026-12-28",
+      "firstIndexDate": "2026-12-29"
+    },
+    {
+      "id": "paper:10.1111/nph.71700",
+      "kind": "paper",
+      "title": "Linear regression approaches to improve the understanding of oxygen and hydrogen isotope signals in tree rings",
+      "status": "正式发表",
+      "source": "New Phytologist",
+      "date": "2026-12-28",
+      "url": "https://doi.org/10.1111/nph.71700",
+      "doi": "10.1111/nph.71700"
+    },
+    {
+      "id": "W7254778302",
+      "kind": "paper",
+      "title": "Exposure to Elevated Carbon Dioxide Mitigates the Adverse Effect of Elevated Temperature and Salt Stress on Root Characteristics and Nodule Activity of Phosphoenol Pyruvate Carboxylase and Nitrogenase in Chickpea (Cicer arietinum L.)",
+      "status": "正式发表",
+      "source": "New Zealand Journal of Crop and Horticultural Science",
+      "date": "2026-12-26",
+      "url": "https://doi.org/10.1002/nzc2.70304",
+      "doi": "10.1002/nzc2.70304"
+    },
+    {
+      "id": "10.1111/tpj.71317",
+      "kind": "paper",
+      "title": "The CrRLK1L kinase OsLAI1 restricts leaf angle by phosphorylating OsRLCK176 to attenuate BR signaling in rice",
+      "status": "正式发表",
+      "source": "The Plant Journal",
+      "date": "2026-12-27",
+      "url": "https://doi.org/10.1111/tpj.71317",
+      "doi": "10.1111/tpj.71317",
+      "firstPublicationDate": "2026-12-27",
+      "electronicPublicationDate": "2026-12-27"
+    },
+    {
+      "id": "43235985",
+      "kind": "paper",
+      "title": "The 2D and 3D Ultrastructure of Symbiosomes and Associated Vesicular Structures in Lotus japonicus Root Nodule Symbiosis.",
+      "status": "正式发表",
+      "source": "Microscopy and microanalysis : the official journal of Microscopy Society of America, Microbeam Analysis Society, Microscopical Society of Canada",
+      "date": "2026-12-24",
+      "url": "https://doi.org/10.1093/mam/ozag147",
+      "doi": "10.1093/mam/ozag147",
+      "pmid": "43235985",
+      "firstPublicationDate": "2026-12-24",
+      "electronicPublicationDate": "2026-12-24",
+      "firstIndexDate": "2026-12-24"
+    },
+    {
+      "id": "W7254324879",
+      "kind": "paper",
+      "title": "Integrated physiological and multi-omics analyses reveal the comprehensive mechanisms by which different copper levels regulate nitrogen fixation in soybean (Glycine max L.) root nodules",
+      "status": "正式发表",
+      "source": "Industrial Crops and Products",
+      "date": "2026-12-24",
+      "url": "https://doi.org/10.1016/j.indcrop.2026.125076",
+      "doi": "10.1016/j.indcrop.2026.125076"
+    },
+    {
+      "id": "W7254850324",
+      "kind": "paper",
+      "title": "The influence of agrotechnical practices on the development of the symbiotic system",
+      "status": "正式发表",
+      "source": "АгроЭкоИнфо",
+      "date": "2026-12-26",
+      "url": "https://doi.org/10.51419/202166692.",
+      "doi": "10.51419/202166692."
+    },
+    {
+      "id": "structure:22WN",
+      "kind": "structure",
+      "title": "玉米钠转运体 HAK4（ATP 结合）",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-12-30",
+      "url": "https://www.rcsb.org/structure/22WN",
+      "doi": "10.1016/j.molp.2026.12.002",
+      "code": "22WN",
+      "evidence": "exp",
+      "related": [
+        "paper:10.1016/j.molp.2026.12.002",
+        "structure:22WW"
+      ]
+    },
+    {
+      "id": "structure:22WW",
+      "kind": "structure",
+      "title": "拟南芥高亲和性钾转运体 HAK5",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-12-30",
+      "url": "https://www.rcsb.org/structure/22WW",
+      "doi": "10.1016/j.molp.2026.12.002",
+      "code": "22WW",
+      "evidence": "exp",
+      "related": [
+        "paper:10.1016/j.molp.2026.12.002",
+        "structure:22WN"
+      ]
+    },
+    {
+      "id": "10.1126/science.aei5238",
+      "kind": "paper",
+      "title": "Structural basis of CO 2 /HCO 3 − perception by plant protein kinase heterodimer",
+      "status": "正式发表",
+      "source": "Science",
+      "date": "2026-12-10",
+      "url": "https://doi.org/10.1126/science.aei5238",
+      "doi": "10.1126/science.aei5238",
+      "pmid": "43165623",
+      "firstPublicationDate": "2026-12-10",
+      "electronicPublicationDate": "2026-12-10",
+      "related": [
+        "structure:24YN",
+        "structure:47TP"
+      ]
+    },
+    {
+      "id": "paper:10.1111/nph.18913",
+      "kind": "paper",
+      "title": "MPK12 in stomatal CO2 signaling: function beyond its kinase activity.",
+      "status": "编辑评论",
+      "source": "New Phytologist",
+      "date": "2023-04-22",
+      "url": "https://doi.org/10.1111/nph.18913",
+      "doi": "10.1111/nph.18913",
+      "pmid": "36978283",
+      "firstPublicationDate": "2023-04-22"
+    },
+    {
+      "id": "paper:10.1126/sciadv.abq6161",
+      "kind": "paper",
+      "title": "Stomatal CO2/bicarbonate sensor consists of two interacting protein kinases, Raf-like HT1 and non-kinase-activity requiring MPK12/MPK4.",
+      "status": "正式发表",
+      "source": "Science Advances",
+      "date": "2022-12-07",
+      "url": "https://doi.org/10.1126/sciadv.abq6161",
+      "doi": "10.1126/sciadv.abq6161",
+      "pmid": "36475789",
+      "firstPublicationDate": "2022-12-07"
+    },
+    {
+      "id": "structure:24YN",
+      "kind": "structure",
+      "title": "Structural basis of CO 2 /HCO 3 − perception by plant protein kinase heterodimer",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-12-16",
+      "url": "https://www.rcsb.org/structure/24YN",
+      "doi": "10.1126/science.aei5238",
+      "code": "24YN",
+      "evidence": "exp",
+      "related": [
+        "10.1126/science.aei5238",
+        "structure:47TP"
+      ]
+    },
+    {
+      "id": "structure:47TP",
+      "kind": "structure",
+      "title": "Structural basis of CO 2 /HCO 3 − perception by plant protein kinase heterodimer",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-12-16",
+      "url": "https://www.rcsb.org/structure/47TP",
+      "doi": "10.1126/science.aei5238",
+      "code": "47TP",
+      "evidence": "exp",
+      "related": [
+        "10.1126/science.aei5238",
+        "structure:24YN"
+      ]
+    },
+    {
+      "id": "paper:10.1016/j.molp.2026.08.017",
+      "kind": "paper",
+      "title": "Structural insights into the transport and gating mechanisms of the plant high-affinity K+ transporter AtHAK5.",
+      "status": "正式发表",
+      "source": "Molecular Plant",
+      "date": "2026-08-20",
+      "url": "https://doi.org/10.1016/j.molp.2026.08.017",
+      "doi": "10.1016/j.molp.2026.08.017",
+      "pmid": "42625367",
+      "firstPublicationDate": "2026-08-20",
+      "related": [
+        "structure:25MJ",
+        "structure:AF-Q9M7K4-F1"
+      ]
+    },
+    {
+      "id": "paper:10.1016/j.molp.2026.12.002",
+      "kind": "paper",
+      "title": "AI-guided discovery of a novel ATP/ADP binding domain in plant HAK transporters.",
+      "status": "正式发表",
+      "source": "Molecular Plant",
+      "date": "2026-12-08",
+      "url": "https://doi.org/10.1016/j.molp.2026.12.002",
+      "doi": "10.1016/j.molp.2026.12.002",
+      "pmid": "43155992",
+      "firstPublicationDate": "2026-12-08",
+      "related": [
+        "structure:22WN",
+        "structure:22WW"
+      ]
+    },
+    {
+      "id": "structure:25MJ",
+      "kind": "structure",
+      "title": "拟南芥 HAK5 三位点突变体",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-09-02",
+      "url": "https://www.rcsb.org/structure/25MJ",
+      "doi": "10.1016/j.molp.2026.08.017",
+      "code": "25MJ",
+      "evidence": "exp",
+      "related": [
+        "paper:10.1016/j.molp.2026.08.017",
+        "structure:AF-Q9M7K4-F1"
+      ]
+    },
+    {
+      "id": "structure:AF-Q9M7K4-F1",
+      "kind": "structure",
+      "title": "拟南芥 HAK5 单体预测模型",
+      "status": "预测模型",
+      "source": "AlphaFold DB",
+      "date": "2025-10-21",
+      "url": "https://alphafold.ebi.ac.uk/entry/Q9M7K4",
+      "doi": "10.1016/j.molp.2026.08.017",
+      "code": "AF-Q9M7K4-F1",
+      "evidence": "pred",
+      "related": [
+        "paper:10.1016/j.molp.2026.08.017",
+        "structure:25MJ"
+      ]
+    },
+    {
+      "id": "42754653",
+      "kind": "paper",
+      "title": "Disulfide-bond-driven neck-ring-like conformation mediates SCREW recognition in plant immunity.",
+      "status": "正式发表",
+      "source": "Nature plants",
+      "date": "2026-09-17",
+      "url": "https://doi.org/10.1038/s41477-026-02377-7",
+      "doi": "10.1038/s41477-026-02377-7",
+      "pmid": "42754653",
+      "firstPublicationDate": "2026-09-17",
+      "electronicPublicationDate": "2026-09-17",
+      "firstIndexDate": "2026-09-18",
+      "related": [
+        "structure:9W1S"
+      ]
+    },
+    {
+      "id": "paper:10.1038/s41477-026-02376-8",
+      "kind": "paper",
+      "title": "Cross-ribbon conformation defines peptide recognition in SCREW/CTNIP-NUT/HSL3 signalling.",
+      "status": "正式发表",
+      "source": "Nature Plants",
+      "date": "2026-09-17",
+      "url": "https://doi.org/10.1038/s41477-026-02376-8",
+      "doi": "10.1038/s41477-026-02376-8",
+      "pmid": "42754654",
+      "firstPublicationDate": "2026-09-17",
+      "related": [
+        "structure:9VH2",
+        "structure:9VH3"
+      ]
+    },
+    {
+      "id": "paper:10.1038/s41477-026-02380-y",
+      "kind": "paper",
+      "title": "A disulfide bond sculpts the CTNIP4 phytocytokine fold for recognition by the receptor kinase HSL3.",
+      "status": "正式发表",
+      "source": "Nature Plants",
+      "date": "2026-09-17",
+      "url": "https://doi.org/10.1038/s41477-026-02380-y",
+      "doi": "10.1038/s41477-026-02380-y",
+      "pmid": "42754655",
+      "firstPublicationDate": "2026-09-17",
+      "related": [
+        "structure:9T26"
+      ]
+    },
+    {
+      "id": "structure:9T26",
+      "kind": "structure",
+      "title": "拟南芥 HSL3–CTNIP4 复合物",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-09-30",
+      "url": "https://www.rcsb.org/structure/9T26",
+      "doi": "10.1038/s41477-026-02380-y",
+      "code": "9T26",
+      "evidence": "exp",
+      "related": [
+        "paper:10.1038/s41477-026-02380-y"
+      ]
+    },
+    {
+      "id": "structure:9VH2",
+      "kind": "structure",
+      "title": "拟南芥 NUT–SCREW2–BAK1 复合物",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-09-23",
+      "url": "https://www.rcsb.org/structure/9VH2",
+      "doi": "10.1038/s41477-026-02376-8",
+      "code": "9VH2",
+      "evidence": "exp",
+      "related": [
+        "paper:10.1038/s41477-026-02376-8",
+        "structure:9VH3"
+      ]
+    },
+    {
+      "id": "structure:9VH3",
+      "kind": "structure",
+      "title": "拟南芥 NUT 受体胞外结构域",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-09-23",
+      "url": "https://www.rcsb.org/structure/9VH3",
+      "doi": "10.1038/s41477-026-02376-8",
+      "code": "9VH3",
+      "evidence": "exp",
+      "related": [
+        "paper:10.1038/s41477-026-02376-8",
+        "structure:9VH2"
+      ]
+    },
+    {
+      "id": "structure:9W1S",
+      "kind": "structure",
+      "title": "拟南芥 NUT–SCREW1–BAK1 复合物",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-07-29",
+      "url": "https://www.rcsb.org/structure/9W1S",
+      "doi": "10.1038/s41477-026-02377-7",
+      "code": "9W1S",
+      "evidence": "exp",
+      "related": [
+        "42754653"
+      ]
+    },
+    {
+      "id": "39511418",
+      "kind": "paper",
+      "title": "Mechanistic study of SCOOPs recognition by MIK2-BAK1 complex reveals the role of N-glycans in plant ligand-receptor-coreceptor complex formation.",
+      "status": "正式发表",
+      "source": "Nature plants",
+      "date": "2024-11-07",
+      "url": "https://doi.org/10.1038/s41477-024-01836-3",
+      "doi": "10.1038/s41477-024-01836-3",
+      "pmid": "39511418",
+      "firstPublicationDate": "2024-11-07",
+      "electronicPublicationDate": "2024-11-07",
+      "firstIndexDate": "2024-11-13",
+      "related": [
+        "39609537",
+        "structure:8WEC"
+      ]
+    },
+    {
+      "id": "42262896",
+      "kind": "paper",
+      "title": "Structural basis of NSP1-NSP2 heterodimerization and its regulatory mechanism in legume nodulation.",
+      "status": "正式发表",
+      "source": "The Plant cell",
+      "date": "2026-06-01",
+      "url": "https://doi.org/10.1093/plcell/koag161",
+      "doi": "10.1093/plcell/koag161",
+      "pmid": "42262896",
+      "firstPublicationDate": "2026-06-01",
+      "firstIndexDate": "2026-06-10",
+      "related": [
+        "structure:9X2R"
+      ]
+    },
+    {
+      "id": "paper:10.1038/s41477-024-01841-6",
+      "kind": "paper",
+      "title": "N-glycosylation facilitates the activation of a plant cell-surface receptor.",
+      "status": "正式发表",
+      "source": "Nature Plants",
+      "date": "2024-11-07",
+      "url": "https://doi.org/10.1038/s41477-024-01841-6",
+      "doi": "10.1038/s41477-024-01841-6",
+      "pmid": "39511417",
+      "firstPublicationDate": "2024-11-07",
+      "related": [
+        "structure:8YAA"
+      ]
+    },
+    {
+      "id": "structure:8WEC",
+      "kind": "structure",
+      "title": "拟南芥 MIK2–SCOOP12–BAK1 晶体结构",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2024-11-06",
+      "url": "https://www.rcsb.org/structure/8WEC",
+      "doi": "10.1038/s41477-024-01836-3",
+      "code": "8WEC",
+      "evidence": "exp",
+      "related": [
+        "39511418"
+      ]
+    },
+    {
+      "id": "structure:8YAA",
+      "kind": "structure",
+      "title": "拟南芥 MIK2–SCOOP12–BAK1 冷冻电镜结构",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2024-10-30",
+      "url": "https://www.rcsb.org/structure/8YAA",
+      "doi": "10.1038/s41477-024-01841-6",
+      "code": "8YAA",
+      "evidence": "exp",
+      "related": [
+        "paper:10.1038/s41477-024-01841-6"
+      ]
+    },
+    {
+      "id": "structure:9X2R",
+      "kind": "structure",
+      "title": "蒺藜苜蓿 NSP1–NSP2 异二聚体",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2026-06-24",
+      "url": "https://www.rcsb.org/structure/9X2R",
+      "doi": "10.1093/plcell/koag161",
+      "code": "9X2R",
+      "evidence": "exp",
+      "related": [
+        "42262896"
+      ]
+    },
+    {
+      "id": "10.1038/s41467-026-79801-1",
+      "kind": "paper",
+      "title": "Protein O-fucosylation mediated by SPINDLY regulates mucilage cellulose synthesis in Arabidopsis",
+      "status": "正式发表",
+      "source": "Nature Communications",
+      "date": "2026-12-01",
+      "url": "https://www.nature.com/articles/s41467-026-79801-1_reference.pdf",
+      "doi": "10.1038/s41467-026-79801-1",
+      "firstPublicationDate": "2026-12-01",
+      "electronicPublicationDate": "2026-12-01"
+    },
+    {
+      "id": "36456586",
+      "kind": "paper",
+      "title": "Structural insights into mechanism and specificity of the plant protein O-fucosyltransferase SPINDLY.",
+      "status": "正式发表",
+      "source": "Nature communications",
+      "date": "2022-12-02",
+      "url": "https://doi.org/10.1038/s41467-022-35234-0",
+      "doi": "10.1038/s41467-022-35234-0",
+      "pmid": "36456586",
+      "firstPublicationDate": "2022-12-02",
+      "electronicPublicationDate": "2022-12-02",
+      "firstIndexDate": "2022-12-04",
+      "related": [
+        "structure:7Y4I"
+      ]
+    },
+    {
+      "id": "structure:7Y4I",
+      "kind": "structure",
+      "title": "Crystal structure of SPINDLY in complex with GDP",
+      "status": "实验结构",
+      "source": "RCSB PDB",
+      "date": "2022-12-07",
+      "url": "https://www.rcsb.org/structure/7Y4I",
+      "doi": "10.1038/s41467-022-35234-0",
+      "code": "7Y4I",
+      "evidence": "exp",
+      "related": [
+        "36456586"
+      ]
+    },
+    {
+      "id": "structure:8DTF",
+      "kind": "structure",
+      "title": "Cryo-EM structure of the full length Arabidopsis SPY with complete TPRs",
+      "status": "待发表结构",
+      "source": "RCSB PDB",
+      "date": "2023-03-08",
+      "url": "https://www.rcsb.org/structure/8DTF",
+      "code": "8DTF",
+      "evidence": "exp"
+    },
+    {
+      "id": "10.64898/2026.12.03.771091",
+      "kind": "paper",
+      "title": "Comparative transcriptomics in Aeschynomene legumes suggests a distinct rhizobial infection underlying Nod-independent symbiosis",
+      "status": "预印本",
+      "source": "bioRxiv",
+      "date": "2026-12-08",
+      "url": "https://www.biorxiv.org/content/biorxiv/early/2026/12/08/2026.12.03.771091.full.pdf",
+      "doi": "10.64898/2026.12.03.771091",
+      "firstPublicationDate": "2026-12-08"
+    },
+    {
+      "id": "10.64898/2026.12.21.775881",
+      "kind": "paper",
+      "title": "Electronic Signatures of Antagonist and Inverse Agonist Binding at the Cu(I) Site of the Plant Ethylene Receptor ETR1",
+      "status": "预印本",
+      "source": "bioRxiv",
+      "date": "2026-12-22",
+      "url": "https://doi.org/10.64898/2026.12.21.775881",
+      "doi": "10.64898/2026.12.21.775881",
+      "firstPublicationDate": "2026-12-22"
+    },
+    {
+      "id": "43228828",
+      "kind": "paper",
+      "title": "Competitive calcium and regulatory peptide binding suggest that the ETR1 GAF domain possibly acts as a regulatory node upstream of the key ethylene regulator EIN2.",
+      "status": "正式发表",
+      "source": "Communications biology",
+      "date": "2026-12-23",
+      "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/13896170",
+      "doi": "10.1038/s42003-026-11530-z",
+      "pmid": "43228828",
+      "firstPublicationDate": "2026-12-23",
+      "electronicPublicationDate": "2026-12-23",
+      "firstIndexDate": "2026-12-23"
+    },
+    {
+      "id": "39609537",
+      "kind": "paper",
+      "title": "Author Correction: Mechanistic study of SCOOPs recognition by MIK2-BAK1 complex reveals the role of N-glycans in plant ligand-receptor-coreceptor complex formation.",
+      "status": "期刊更正",
+      "source": "Nature plants",
+      "date": "2024-12-01",
+      "url": "https://doi.org/10.1038/s41477-024-01879-6",
+      "doi": "10.1038/s41477-024-01879-6",
+      "pmid": "39609537",
+      "firstPublicationDate": "2024-12-01",
+      "firstIndexDate": "2024-11-29",
+      "related": [
+        "39511418"
+      ]
+    }
+  ],
+  "briefing": {
+    "date": "2026-12-30",
+    "title": "2026-12-30 植研集科研早报",
+    "summary": "本期选入 12 条资讯，其中 2 条为跨方向阅读。",
+    "itemIds": [
+      "paper:10.1093/plphys/kiag961",
+      "paper:10.1093/plphys/kiag965",
+      "paper:10.1093/plphys/kiag962",
+      "43244373",
+      "paper:10.1111/nph.71700",
+      "W7254778302",
+      "10.1111/tpj.71317",
+      "43235985",
+      "W7254324879",
+      "W7254850324",
+      "structure:22WN",
+      "structure:22WW"
+    ],
+    "topicIds": [
+      "topic:hak"
+    ],
+    "sections": [
+      {
+        "id": "recommended",
+        "title": "重点阅读",
+        "itemIds": [
+          "paper:10.1093/plphys/kiag961",
+          "paper:10.1093/plphys/kiag965",
+          "paper:10.1093/plphys/kiag962",
+          "43244373",
+          "paper:10.1111/nph.71700",
+          "W7254778302",
+          "10.1111/tpj.71317",
+          "43235985",
+          "W7254324879",
+          "W7254850324"
+        ]
+      },
+      {
+        "id": "explore",
+        "title": "跨方向阅读",
+        "itemIds": [
+          "structure:22WN",
+          "structure:22WW"
+        ]
+      },
+      {
+        "id": "topics",
+        "title": "专题解读",
+        "topicIds": [
+          "topic:hak"
+        ]
+      }
+    ]
+  },
+  "mode": "a",
+  "weights": {
+    "directionRelevance": 0.35,
+    "recency": 0.2,
+    "followedPeers": 0.2,
+    "sourceReliability": 0.15,
+    "novelty": 0.1
+  },
+  "exploreRatio": 0.2,
+  "modelStats": {
+    "failed": 0,
+    "reused": 0,
+    "generated": 0
+  },
+  "agentCache": {}
 }

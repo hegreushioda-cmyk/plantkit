@@ -317,6 +317,17 @@
   color: var(--mp-ink-2);
 }
 
+.mp-action-outline,
+.mp-action-solid,
+.mp-more-link,
+.mp-text-action,
+.mp-verify-tag,
+.mp-health-btn {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
 .mp-action-outline {
   font-size: 0.83rem;
   font-weight: 600;
@@ -326,6 +337,13 @@
   padding: 6px 13px;
   border-radius: 4px;
   gap: 6px;
+}
+
+.mp-action-outline .ico,
+.mp-action-solid .ico,
+.mp-more-link .ico {
+  width: 15px;
+  height: 15px;
 }
 
 .mp-action-outline:hover {
@@ -650,6 +668,8 @@
   font-family: var(--mp-mono);
   font-weight: 700;
   color: var(--mp-slate);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .mp-lead-body {
@@ -901,6 +921,7 @@
   font-size: 0.76rem;
   color: var(--mp-muted);
   font-variant-numeric: tabular-nums;
+  min-width: 0;
 }
 
 .mp-cat-dot {
@@ -925,15 +946,32 @@
 .mp-wire-cat {
   font-weight: 650;
   color: var(--mp-ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .mp-wire-date {
   margin-left: auto;
   color: var(--mp-subtle);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mp-wire-title,
+.mp-peer-title,
+.mp-cal-title,
+.mp-struct-name,
+.mp-tool-title,
+.mp-stream-title,
+.mp-lead-title button,
+.mp-read-zh button {
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .mp-wire-title {
-  text-align: left;
   font-size: 0.92rem;
   font-weight: 600;
   line-height: 1.46;
@@ -1652,6 +1690,10 @@
   font-size: 0.9rem;
   line-height: 1.66;
   color: var(--mp-ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* ==========================================================================
@@ -1698,6 +1740,17 @@
   text-transform: uppercase;
   color: var(--mp-green-dark);
   margin: 0 0 8px;
+}
+
+.mp-version-chain ul {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+}
+
+.mp-interpretation strong {
+  color: var(--mp-green-dark);
 }
 
 .mp-provenance-box {
@@ -2166,6 +2219,12 @@
 
 .mp-edition-block li + li {
   border-top: 1px solid var(--mp-rule-soft);
+}
+
+.mp-edition-block .mp-text-action {
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
 }
 
 .mp-edition-block li p, .mp-dossier-section p {

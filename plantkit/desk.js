@@ -171,7 +171,10 @@ function openGuide(key){
 let activeState,serial=0;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 window.addEventListener('plantkit:news:preferences',()=>{
-  if(deskMode.page==='portal'&&activeState)PlantMorning.mountPortal($('#portalPage'),sessionPages.get(activeState.id));
+  if(!activeState)return;
+  const opts=sessionPages.get(activeState.id)||{};
+  if(deskMode.page==='portal')PlantMorning.mountPortal($('#portalPage'),opts);
+  if(deskMode.page==='morning')PlantMorning.mountEdition($('#morningPage'),opts);
 });
 function showPage(state,restore=false){
   const {page,id}=state, opts=sessionPages.get(id)||{};
@@ -448,4 +451,4 @@ document.addEventListener('error',e=>{
     e.target.remove();
   }
 },true);
-render();libraryUpdate();fromURL();
+render();libraryUpdate();PlantNews.loadEdition().then(fromURL);
