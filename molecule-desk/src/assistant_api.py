@@ -21,6 +21,8 @@ def endpoint(value):
     ):
         raise ValueError("远程服务需要 HTTPS，本机服务可用 http://127.0.0.1。")
     base = value.strip().rstrip("/")
+    if u.path in ("", "/"):
+        return base + "/v1/chat/completions"
     return base if base.endswith("/chat/completions") else base + "/chat/completions"
 
 

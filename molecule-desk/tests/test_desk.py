@@ -96,6 +96,10 @@ class TestOffline(unittest.TestCase):
 class TestModel(unittest.TestCase):
     def test_endpoint(self):
         self.assertEqual(
+            api.endpoint("https://example.com"),
+            "https://example.com/v1/chat/completions",
+        )
+        self.assertEqual(
             api.endpoint("https://example.com/v1/"),
             "https://example.com/v1/chat/completions",
         )
